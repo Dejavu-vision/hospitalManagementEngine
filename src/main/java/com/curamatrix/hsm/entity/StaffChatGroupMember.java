@@ -10,7 +10,7 @@ import java.time.LocalDateTime;
 @Table(
         name = "staff_chat_group_members",
         uniqueConstraints = {
-                @UniqueConstraint(name = "uk_staff_chat_group_member", columnList = "group_id, user_id")
+                @UniqueConstraint(name = "uk_staff_chat_group_member", columnNames = {"group_id", "user_id"})
         },
         indexes = {
                 @Index(name = "idx_group_member_user", columnList = "tenant_id, user_id")
