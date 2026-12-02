@@ -43,6 +43,18 @@ public class SchemaConstraintMigration implements CommandLineRunner {
 
         // Drop legacy tenant_id column from role_pages if it exists
         dropTenantIdFromRolePages();
+
+        // Ensure staff_chat_messages.recipient_id allows NULL for group messages
+        ensureStaffChatColumns();
+    }
+
+    private void ensureStaffChatColumns() {
+        try {
+            jdbc.execute("ALTER TABLE staff_chat_messages ALTER COLUMN recipient_id DROP NOT NULL");
+            log.info("SchemaConstraintMigration: ensured staff_chat_messages.recipient_id is nullable");
+        } catch (Exception e) {
+            log.debug("SchemaConstraintMigration: staff_chat_messages alter skipped: {}", e.getMessage());
+        }
     }
 
     private void ensureTenantBrandingColumns() {

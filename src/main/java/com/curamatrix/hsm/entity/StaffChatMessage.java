@@ -11,6 +11,7 @@ import java.time.LocalDateTime;
         name = "staff_chat_messages",
         indexes = {
                 @Index(name = "idx_staff_chat_tenant_pair", columnList = "tenant_id, sender_id, recipient_id, created_at"),
+                @Index(name = "idx_staff_chat_group", columnList = "tenant_id, group_id, created_at"),
                 @Index(name = "idx_staff_chat_unread", columnList = "tenant_id, recipient_id, is_read")
         }
 )
@@ -31,8 +32,11 @@ public class StaffChatMessage extends TenantAwareEntity {
     @Column(name = "sender_name", nullable = false, length = 150)
     private String senderName;
 
-    @Column(name = "recipient_id", nullable = false)
+    @Column(name = "recipient_id")
     private Long recipientId;
+
+    @Column(name = "group_id")
+    private Long groupId;
 
     @Column(nullable = false, columnDefinition = "TEXT")
     private String content;
