@@ -12,11 +12,16 @@ import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry
 public class WebSocketConfig implements WebSocketConfigurer {
 
     private final TranscriptionWebSocketHandler transcriptionWebSocketHandler;
+    private final StaffCommunicationWebSocketHandler staffCommunicationWebSocketHandler;
     private final WebSocketAuthInterceptor webSocketAuthInterceptor;
 
     @Override
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
         registry.addHandler(transcriptionWebSocketHandler, "/ws/transcription")
+                .addInterceptors(webSocketAuthInterceptor)
+                .setAllowedOrigins("*");
+
+        registry.addHandler(staffCommunicationWebSocketHandler, "/ws/comm")
                 .addInterceptors(webSocketAuthInterceptor)
                 .setAllowedOrigins("*");
     }
