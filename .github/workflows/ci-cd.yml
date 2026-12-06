@@ -80,6 +80,7 @@ jobs:
         run: |
           JAR=$(ls build/libs/*.jar | grep -v plain | head -1)
           echo "Deploying: $JAR"
+          ssh -i ~/.ssh/deploy_key ${{ env.EC2_USER }}@${{ env.EC2_HOST }} "sudo mkdir -p /opt/hsm/logs && sudo chown -R ec2-user:ec2-user /opt/hsm"
           scp -i ~/.ssh/deploy_key "$JAR" ${{ env.EC2_USER }}@${{ env.EC2_HOST }}:${{ env.REMOTE_JAR }}
 
       - name: Ensure Java 17 is installed on EC2
