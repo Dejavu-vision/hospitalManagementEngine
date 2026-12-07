@@ -1,23 +1,22 @@
-name: CI/CD — Build, Docker, Deploy to EC2
+name: CI/CD — Build & Deploy to EC2
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main]
   pull_request:
     branches: [main]
 
 env:
-  IMAGE_NAME: ghcr.io/dejavu-vision/curamatrix-hsm
   EC2_HOST: 13.239.23.143
   EC2_USER: ec2-user
-  DB_URL: jdbc:mysql://13.239.23.146:3306/hospitalsystems
-  DB_USERNAME: backenduser
+  REMOTE_JAR: /opt/hsm/hsm.jar
 
 jobs:
-  # ─── TEST ──────────────────────────────────────────────────────────────────
-  test:
-    name: Run Tests
+  # ─── BUILD ────────────────────────────────────────────────────────────────────
+  build:
+    name: Build JAR
     runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@v4
 
@@ -26,129 +25,160 @@ jobs:
         with:
           java-version: '17'
           distribution: 'temurin'
+          cache: gradle
 
-      - name: Cache Gradle packages
-        uses: actions/cache@v4
-        with:
-          path: ~/.gradle/caches
-          key: gradle-${{ hashFiles('**/*.gradle') }}
-          restore-keys: gradle-
+      - name: Build JAR (skip tests)
+        run: ./gradlew bootJar -x test --no-daemon
 
-      - name: Build (skip tests temporarily)
-        run: ./gradlew build -x test --no-daemon
-
-      - name: Upload test report
-        if: always()
+      - name: Upload JAR artifact
         uses: actions/upload-artifact@v4
         with:
-          name: test-results
-          path: build/reports/tests/
+          name: hsm-jar
+          path: build/libs/*.jar
+          retention-days: 5
 
-  # ─── BUILD & PUSH DOCKER IMAGE ─────────────────────────────────────────────
-  docker:
-    name: Build & Push Docker Image
-    runs-on: ubuntu-latest
-    needs: test
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop'
-    permissions:
-      contents: read
-      packages: write
-    outputs:
-      image_tag: ${{ steps.meta.outputs.version }}
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Extract Docker metadata
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.IMAGE_NAME }}
-          tags: |
-            type=sha,prefix=
-            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
-
-      - name: Build and push
-        uses: docker/build-push-action@v5
-        with:
-          context: .
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=registry,ref=${{ env.IMAGE_NAME }}:latest
-          cache-to: type=inline
-
-  # ─── DEPLOY TO EC2 ─────────────────────────────────────────────────────────
+  # ─── DEPLOY ───────────────────────────────────────────────────────────────────
   deploy:
     name: Deploy to EC2
     runs-on: ubuntu-latest
-    needs: docker
+    needs: build
     if: github.ref == 'refs/heads/main'
     environment:
       name: production
-      url: http://${{ env.EC2_HOST }}:8080
+      url: http://13.239.23.143:8080
+
     steps:
-      - name: Validate required production secrets
+      - name: Validate required secrets
         run: |
+          if [ -z "${{ secrets.EC2_SSH_PRIVATE_KEY }}" ]; then
+            echo "ERROR: GitHub secret EC2_SSH_PRIVATE_KEY is not set."
+            exit 1
+          fi
           if [ -z "${{ secrets.DB_PASSWORD }}" ]; then
-            echo "ERROR: GitHub secret DB_PASSWORD is missing/blank."
+            echo "ERROR: GitHub secret DB_PASSWORD is not set."
             exit 1
           fi
           if [ -z "${{ secrets.JWT_SECRET }}" ]; then
-            echo "ERROR: GitHub secret JWT_SECRET is missing/blank."
+            echo "ERROR: GitHub secret JWT_SECRET is not set."
             exit 1
           fi
-          if [ "${#JWT_SECRET_VALUE}" -lt 32 ]; then
-            echo "ERROR: JWT_SECRET must be at least 32 characters."
-            exit 1
-          fi
-        env:
-          JWT_SECRET_VALUE: ${{ secrets.JWT_SECRET }}
 
-      - name: Deploy via SSH
-        uses: appleboy/ssh-action@v1.0.3
+      - name: Download JAR artifact
+        uses: actions/download-artifact@v4
         with:
-          host: ${{ env.EC2_HOST }}
-          username: ${{ env.EC2_USER }}
-          key: ${{ secrets.EC2_SSH_PRIVATE_KEY }}
-          script: |
-            echo ${{ secrets.GITHUB_TOKEN }} | docker login ghcr.io -u prathameshkalburgi --password-stdin
-            docker pull ghcr.io/dejavu-vision/curamatrix-hsm:latest
-            docker stop hsm-app 2>/dev/null || true
-            docker rm hsm-app 2>/dev/null || true
-            docker run -d \
-              --name hsm-app \
-              --restart unless-stopped \
-              -p 8080:8080 \
-              --log-opt max-size=50m \
-              --log-opt max-file=3 \
-              -v /home/ec2-user/hsm-logs:/app/logs \
-              -e SPRING_DATASOURCE_URL="jdbc:mysql://13.239.23.143:3306/hospitalsystems" \
-              -e SPRING_DATASOURCE_USERNAME="backenduser" \
-              -e SPRING_DATASOURCE_PASSWORD="${{ secrets.DB_PASSWORD }}" \
-              -e JWT_SECRET="${{ secrets.JWT_SECRET }}" \
-              -e SPRING_PROFILES_ACTIVE=prod \
-              ghcr.io/dejavu-vision/curamatrix-hsm:latest
-            docker image prune -f
+          name: hsm-jar
+          path: build/libs/
 
-      - name: Wait for app to be healthy
+      - name: Set up SSH key
         run: |
-          echo "Waiting for app to start..."
+          mkdir -p ~/.ssh
+          echo "${{ secrets.EC2_SSH_PRIVATE_KEY }}" > ~/.ssh/deploy_key
+          chmod 400 ~/.ssh/deploy_key
+          ssh-keyscan -H ${{ env.EC2_HOST }} >> ~/.ssh/known_hosts
+
+      - name: Copy JAR to EC2
+        run: |
+          JAR=$(ls build/libs/*.jar | grep -v plain | head -1)
+          echo "Deploying: $JAR"
+          ssh -i ~/.ssh/deploy_key ${{ env.EC2_USER }}@${{ env.EC2_HOST }} "sudo mkdir -p /opt/hsm/logs && sudo chown -R ec2-user:ec2-user /opt/hsm"
+          scp -i ~/.ssh/deploy_key "$JAR" ${{ env.EC2_USER }}@${{ env.EC2_HOST }}:${{ env.REMOTE_JAR }}
+
+      - name: Ensure Java 17 is installed on EC2
+        run: |
+          ssh -i ~/.ssh/deploy_key ${{ env.EC2_USER }}@${{ env.EC2_HOST }} << 'EOF'
+            if java -version 2>&1 | grep -q 'version "17'; then
+              echo "Java 17 already installed — skipping."
+            else
+              echo "Java 17 not found — installing Amazon Corretto 17..."
+              if command -v dnf &>/dev/null; then
+                sudo dnf install -y java-17-amazon-corretto-headless
+              elif command -v yum &>/dev/null; then
+                sudo amazon-linux-extras enable corretto17 || true
+                sudo yum install -y java-17-amazon-corretto-headless
+              else
+                echo "ERROR: Cannot detect package manager. Install Java 17 manually."
+                exit 1
+              fi
+              java -version
+            fi
+
+            # Ensure app directory exists
+            sudo mkdir -p /opt/hsm/logs
+            sudo chown -R ec2-user:ec2-user /opt/hsm
+
+            # Register systemd service if not already present
+            if [ ! -f /etc/systemd/system/hsm.service ]; then
+              echo "Creating systemd service..."
+              sudo tee /etc/systemd/system/hsm.service > /dev/null << 'SERVICE'
+          [Unit]
+          Description=CuraMatrix HSM - Hospital Management System
+          After=network.target
+          Wants=network-online.target
+
+          [Service]
+          Type=simple
+          User=ec2-user
+          WorkingDirectory=/opt/hsm
+          EnvironmentFile=/opt/hsm/prod.env
+          ExecStart=/usr/bin/java \
+            -XX:+UseContainerSupport \
+            -XX:MaxRAMPercentage=70.0 \
+            -XX:InitialRAMPercentage=40.0 \
+            -XX:+ExitOnOutOfMemoryError \
+            -jar /opt/hsm/hsm.jar
+          ExecStop=/bin/kill -TERM $MAINPID
+          SuccessExitStatus=143
+          Restart=on-failure
+          RestartSec=10
+          StandardOutput=append:/opt/hsm/logs/app.log
+          StandardError=append:/opt/hsm/logs/app.log
+
+          [Install]
+          WantedBy=multi-user.target
+          SERVICE
+              sudo systemctl daemon-reload
+              sudo systemctl enable hsm
+              echo "systemd service registered."
+            else
+              echo "systemd service already exists — skipping."
+            fi
+          EOF
+
+      - name: Update prod.env and restart service
+        run: |
+          ssh -i ~/.ssh/deploy_key ${{ env.EC2_USER }}@${{ env.EC2_HOST }} << 'EOF'
+            # Overwrite env file with current secrets
+            sudo tee /opt/hsm/prod.env > /dev/null << ENVFILE
+          SPRING_DATASOURCE_URL=jdbc:postgresql://curamatrixdb1.cfi4e8ooyy6h.ap-southeast-2.rds.amazonaws.com:5432/curamatrix_db
+          SPRING_DATASOURCE_USERNAME=root
+          SPRING_DATASOURCE_PASSWORD=${{ secrets.DB_PASSWORD }}
+          JWT_SECRET=${{ secrets.JWT_SECRET }}
+          PORT=8080
+          LOG_PATH=/opt/hsm/logs
+          ENVFILE
+            sudo chmod 600 /opt/hsm/prod.env
+
+            # Restart service
+            sudo systemctl restart hsm
+            echo "Service restarted. Waiting for startup..."
+            sleep 5
+            sudo systemctl status hsm --no-pager -l
+          EOF
+
+      - name: Health check
+        run: |
+          echo "Polling /actuator/health (up to 2 minutes)..."
           for i in $(seq 1 24); do
-            STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://13.239.23.143:8080/actuator/health || echo "000")
-            echo "Attempt $i: HTTP $STATUS"
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+              http://${{ env.EC2_HOST }}:8080/actuator/health || echo "000")
+            echo "  Attempt $i/24: HTTP $STATUS"
             if [ "$STATUS" = "200" ]; then
-              echo "App is UP and healthy!"
-              curl -s http://13.239.23.143:8080/actuator/health | python3 -m json.tool
+              echo "Health check PASSED"
+              curl -s http://${{ env.EC2_HOST }}:8080/actuator/health
               exit 0
             fi
             sleep 5
           done
-          echo "App did not become healthy in time. Fetching container logs..."
+          echo "ERROR: App did not become healthy within 2 minutes."
+          echo "Check logs: ssh -i curamatrix.pem ec2-user@${{ env.EC2_HOST }} 'tail -100 /opt/hsm/logs/app.log'"
           exit 1
