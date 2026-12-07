@@ -46,6 +46,28 @@ public class SchemaConstraintMigration implements CommandLineRunner {
 
         // Ensure staff_chat_messages.recipient_id allows NULL for group messages
         ensureStaffChatColumns();
+
+        // Ensure lab_services.category accepts all extended ServiceCategory enum values
+        ensureLabServiceCategoryColumn();
+    }
+
+    private void ensureLabServiceCategoryColumn() {
+        try {
+            jdbc.execute("ALTER TABLE lab_services DROP CONSTRAINT IF EXISTS lab_services_category_check");
+            log.info("SchemaConstraintMigration: ensured lab_services_category_check constraint is dropped (PostgreSQL)");
+        } catch (Exception e) {
+            log.debug("SchemaConstraintMigration: postgres lab_services check drop skipped: {}", e.getMessage());
+        }
+        try {
+            jdbc.execute("ALTER TABLE lab_services ALTER COLUMN category TYPE VARCHAR(50)");
+        } catch (Exception e) {
+            try {
+                jdbc.execute("ALTER TABLE lab_services MODIFY COLUMN category VARCHAR(50) NOT NULL");
+                log.info("SchemaConstraintMigration: modified lab_services.category to VARCHAR(50) (MySQL)");
+            } catch (Exception ex) {
+                log.debug("SchemaConstraintMigration: lab_services.category alter skipped: {}", ex.getMessage());
+            }
+        }
     }
 
     private void ensureStaffChatColumns() {
