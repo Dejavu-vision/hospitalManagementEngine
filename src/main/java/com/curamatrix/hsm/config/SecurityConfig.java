@@ -93,6 +93,8 @@ public class SecurityConfig {
             "https://d2tk3bvjphwh9y.cloudfront.net",
             "https://*.cloudfront.net",
             "https://dnry1vs9w5nkw.cloudfront.net",
+            "https://13.239.23.143",
+            "http://13.239.23.143:8080",
             "https://43.204.168.146",
             "http://43.204.168.146:8080",
             "https://hospitalmanagment.manjuvp284.workers.dev",

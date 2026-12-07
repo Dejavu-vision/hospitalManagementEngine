@@ -8,9 +8,9 @@ on:
 
 env:
   IMAGE_NAME: ghcr.io/dejavu-vision/curamatrix-hsm
-  EC2_HOST: 43.204.168.146
+  EC2_HOST: 13.239.23.143
   EC2_USER: ec2-user
-  DB_URL: jdbc:mysql://43.204.168.146:3306/hospitalsystems
+  DB_URL: jdbc:mysql://13.239.23.146:3306/hospitalsystems
   DB_USERNAME: backenduser
 
 jobs:
@@ -129,7 +129,7 @@ jobs:
               --log-opt max-size=50m \
               --log-opt max-file=3 \
               -v /home/ec2-user/hsm-logs:/app/logs \
-              -e SPRING_DATASOURCE_URL="jdbc:mysql://43.204.168.146:3306/hospitalsystems" \
+              -e SPRING_DATASOURCE_URL="jdbc:mysql://13.239.23.143:3306/hospitalsystems" \
               -e SPRING_DATASOURCE_USERNAME="backenduser" \
               -e SPRING_DATASOURCE_PASSWORD="${{ secrets.DB_PASSWORD }}" \
               -e JWT_SECRET="${{ secrets.JWT_SECRET }}" \
@@ -141,11 +141,11 @@ jobs:
         run: |
           echo "Waiting for app to start..."
           for i in $(seq 1 24); do
-            STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://43.204.168.146:8080/actuator/health || echo "000")
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://13.239.23.143:8080/actuator/health || echo "000")
             echo "Attempt $i: HTTP $STATUS"
             if [ "$STATUS" = "200" ]; then
               echo "App is UP and healthy!"
-              curl -s http://43.204.168.146:8080/actuator/health | python3 -m json.tool
+              curl -s http://13.239.23.143:8080/actuator/health | python3 -m json.tool
               exit 0
             fi
             sleep 5
