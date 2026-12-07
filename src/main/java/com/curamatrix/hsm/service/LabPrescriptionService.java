@@ -184,19 +184,7 @@ public class LabPrescriptionService {
     private List<LabService> validateAndFetchLabServices(List<LabPrescriptionItemRequest> items, Long tenantId) {
         List<LabService> labServices = new ArrayList<>();
         for (LabPrescriptionItemRequest item : items) {
-            Optional<LabService> opt = labServiceRepository.findByIdAndTenantId(item.getLabServiceId(), tenantId);
-            if (opt.isEmpty()) {
-                labServiceService.ensureDefaultLabServices(tenantId);
-                opt = labServiceRepository.findByIdAndTenantId(item.getLabServiceId(), tenantId);
-                if (opt.isEmpty()) {
-                    List<LabService> all = labServiceRepository.findByTenantId(tenantId, Pageable.ofSize(50)).getContent();
-                    if (!all.isEmpty()) {
-                        int idx = (int) Math.min(Math.max(0, (item.getLabServiceId() != null ? item.getLabServiceId() : 1L) - 1), all.size() - 1);
-                        opt = Optional.of(all.get(idx));
-                    }
-                }
-            }
-            LabService labService = opt.orElseThrow(() -> new ResourceNotFoundException("LabService", "id", item.getLabServiceId()));
+            LabService labService = resolveLabService(item, tenantId);
             if (!labService.isActive()) {
                 throw new IllegalArgumentException(
                         "Lab service '" + labService.getServiceName() + "' (ID: " + labService.getId() + ") is inactive");
@@ -204,6 +192,75 @@ public class LabPrescriptionService {
             labServices.add(labService);
         }
         return labServices;
+    }
+
+    /**
+     * Resolves a requested lab item deterministically by ID (verified against code when provided),
+     * by serviceCode, or by materializing the catalog/custom test with its exact price.
+     * Never falls back to an unrelated service index in the database.
+     */
+    private LabService resolveLabService(LabPrescriptionItemRequest item, Long tenantId) {
+        String reqCode = item.getServiceCode() != null && !item.getServiceCode().isBlank()
+                ? item.getServiceCode().trim().toUpperCase()
+                : null;
+
+        if (item.getLabServiceId() != null) {
+            Optional<LabService> byId = labServiceRepository.findByIdAndTenantId(item.getLabServiceId(), tenantId);
+            if (byId.isPresent()) {
+                LabService found = byId.get();
+                if (reqCode == null || (found.getServiceCode() != null && found.getServiceCode().equalsIgnoreCase(reqCode))) {
+                    return found;
+                }
+            }
+        }
+
+        if (reqCode != null) {
+            Optional<LabService> byCode = labServiceRepository.findByServiceCodeAndTenantId(reqCode, tenantId);
+            if (byCode.isPresent()) {
+                return byCode.get();
+            }
+            labServiceService.ensureDefaultLabServices(tenantId);
+            byCode = labServiceRepository.findByServiceCodeAndTenantId(reqCode, tenantId);
+            if (byCode.isPresent()) {
+                return byCode.get();
+            }
+        }
+
+        if (item.getLabServiceId() != null) {
+            labServiceService.ensureDefaultLabServices(tenantId);
+            Optional<LabService> retryById = labServiceRepository.findByIdAndTenantId(item.getLabServiceId(), tenantId);
+            if (retryById.isPresent()) {
+                LabService found = retryById.get();
+                if (reqCode == null || (found.getServiceCode() != null && found.getServiceCode().equalsIgnoreCase(reqCode))) {
+                    return found;
+                }
+            }
+        }
+
+        if (item.getServiceName() != null && !item.getServiceName().isBlank()) {
+            BigDecimal price = item.getCustomPrice();
+            if (price == null || price.compareTo(BigDecimal.ZERO) <= 0) {
+                throw new IllegalArgumentException(
+                        "Price must be greater than 0 for new lab service '" + item.getServiceName().trim() + "'");
+            }
+            String sanitized = item.getServiceName().trim().toUpperCase().replaceAll("[^A-Z0-9]", "");
+            String prefix = sanitized.isEmpty() ? "TEST" : sanitized.substring(0, Math.min(8, sanitized.length()));
+            String generatedCode = reqCode != null
+                    ? reqCode
+                    : "LAB-" + prefix + "-" + UUID.randomUUID().toString().substring(0, 4).toUpperCase();
+
+            LabService created = LabService.builder()
+                    .serviceName(item.getServiceName().trim())
+                    .serviceCode(generatedCode)
+                    .category(com.curamatrix.hsm.enums.ServiceCategory.fromString(item.getCategory()))
+                    .defaultPrice(price)
+                    .active(true)
+                    .build();
+            created.setTenantId(tenantId);
+            return labServiceRepository.save(created);
+        }
+
+        throw new ResourceNotFoundException("LabService", "id", item.getLabServiceId());
     }
 
     private List<LabTest> createLabTests(List<LabPrescriptionItemRequest> items,
@@ -214,7 +271,9 @@ public class LabPrescriptionService {
         for (int i = 0; i < items.size(); i++) {
             LabPrescriptionItemRequest item = items.get(i);
             LabService labService = labServices.get(i);
-            BigDecimal resolvedPrice = labServiceService.resolvePrice(labService.getId(), tenantId);
+            BigDecimal resolvedPrice = (item.getCustomPrice() != null && item.getCustomPrice().compareTo(BigDecimal.ZERO) > 0)
+                    ? item.getCustomPrice()
+                    : labServiceService.resolvePrice(labService.getId(), tenantId);
 
             LabTest labTest = LabTest.builder()
                     .labPrescription(prescription)

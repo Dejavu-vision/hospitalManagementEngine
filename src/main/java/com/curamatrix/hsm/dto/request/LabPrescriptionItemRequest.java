@@ -1,12 +1,22 @@
 package com.curamatrix.hsm.dto.request;
 
-import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.DecimalMin;
 import lombok.Data;
+
+import java.math.BigDecimal;
 
 @Data
 public class LabPrescriptionItemRequest {
-    @NotNull(message = "Lab service ID is required")
     private Long labServiceId;
+
+    private String serviceCode;
+
+    private String serviceName;
+
+    private String category;
+
+    @DecimalMin(value = "0.01", message = "Custom price must be greater than 0")
+    private BigDecimal customPrice;
 
     private String notes;
 }
