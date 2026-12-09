@@ -4,7 +4,7 @@ spring:
 
   datasource:
     url: jdbc:postgresql://curamatrixdb1.cfi4e8ooyy6h.ap-southeast-2.rds.amazonaws.com:5432/curamatrix_db
-    username: root
+    username: curamatrix_db
     password: Curamatix99
     driver-class-name: org.postgresql.Driver
     hikari:
