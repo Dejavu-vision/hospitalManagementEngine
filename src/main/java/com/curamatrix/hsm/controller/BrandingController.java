@@ -1,5 +1,6 @@
 package com.curamatrix.hsm.controller;
 
+import com.curamatrix.hsm.config.CacheConfig;
 import com.curamatrix.hsm.context.TenantContext;
 import com.curamatrix.hsm.entity.Tenant;
 import com.curamatrix.hsm.repository.TenantRepository;
@@ -30,6 +31,7 @@ public class BrandingController {
     @PutMapping("/tenants/current/branding")
     @Transactional
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN', 'ROLE_SUPER_ADMIN')")
+    @org.springframework.cache.annotation.CacheEvict(cacheNames = {CacheConfig.CACHE_TENANT_RATE_LIMIT, CacheConfig.CACHE_TENANT_BRANDING}, allEntries = true)
     @Operation(summary = "Update Current Hospital Branding & Theme", description = "Allows Hospital Admin or Super Admin to update their hospital's theme, logo, and identity")
     public ResponseEntity<Map<String, Object>> updateCurrentBranding(
             @RequestBody Map<String, Object> payload) {

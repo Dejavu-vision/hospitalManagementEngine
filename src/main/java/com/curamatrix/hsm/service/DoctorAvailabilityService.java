@@ -125,7 +125,7 @@ public class DoctorAvailabilityService {
     }
 
     /** Update real-time status (used by receptionist or doctor during the day) */
-    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
+    @Transactional
     public DoctorAvailabilityResponse updateStatus(Long doctorId, DoctorStatusUpdateRequest request) {
         Long tenantId = TenantContext.getTenantId();
         LocalDate today = LocalDate.now();

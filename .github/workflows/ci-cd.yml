@@ -167,18 +167,33 @@ jobs:
 
       - name: Health check
         run: |
-          echo "Polling /actuator/health (up to 2 minutes)..."
-          for i in $(seq 1 24); do
-            STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
-              http://${{ env.EC2_HOST }}:8080/actuator/health || echo "000")
-            echo "  Attempt $i/24: HTTP $STATUS"
-            if [ "$STATUS" = "200" ]; then
-              echo "Health check PASSED"
-              curl -s http://${{ env.EC2_HOST }}:8080/actuator/health
-              exit 0
-            fi
-            sleep 5
-          done
-          echo "ERROR: App did not become healthy within 2 minutes."
-          echo "Check logs: ssh -i curamatrix.pem ec2-user@${{ env.EC2_HOST }} 'tail -100 /opt/hsm/logs/app.log'"
-          exit 1
+          echo "Polling localhost:8080/actuator/health on EC2 (up to 2 minutes)..."
+          ssh -i ~/.ssh/deploy_key ${{ env.EC2_USER }}@${{ env.EC2_HOST }} << 'EOF'
+            for i in $(seq 1 24); do
+              STATUS=$(curl -s --max-time 3 -o /tmp/health.json -w "%{http_code}" http://127.0.0.1:8080/actuator/health || true)
+              echo "  Local attempt $i/24: HTTP $STATUS"
+              if [ "$STATUS" = "200" ]; then
+                echo "Local health check PASSED:"
+                cat /tmp/health.json
+                echo ""
+                exit 0
+              fi
+              sleep 5
+            done
+            echo "ERROR: App did not become healthy on EC2 127.0.0.1:8080 within 2 minutes."
+            echo "=== systemctl status hsm ==="
+            sudo systemctl status hsm --no-pager -l || true
+            echo "=== Last 100 lines of /opt/hsm/logs/app.log ==="
+            tail -n 100 /opt/hsm/logs/app.log || true
+            exit 1
+          EOF
+
+          echo "Verifying public reachability at http://${{ env.EC2_HOST }}:8080/actuator/health..."
+          EXT_STATUS=$(curl -s --connect-timeout 8 --max-time 10 -o /dev/null -w "%{http_code}" \
+            http://${{ env.EC2_HOST }}:8080/actuator/health || true)
+          echo "Public health check status: HTTP $EXT_STATUS"
+          if [ "$EXT_STATUS" != "200" ]; then
+            echo "ERROR: App is healthy on EC2 localhost:8080, but external check to http://${{ env.EC2_HOST }}:8080/actuator/health returned HTTP $EXT_STATUS."
+            echo "Ensure AWS EC2 Security Group allows inbound TCP port 8080."
+            exit 1
+          fi

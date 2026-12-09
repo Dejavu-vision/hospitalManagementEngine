@@ -108,9 +108,8 @@ public class BlockedTokenService {
 
     // ── Assign a blocked token to an appointment ──────────────────────────────
 
-    // Uses REQUIRES_NEW so this commits independently — the blocked token record
-    // is updated even if the outer createWalkIn transaction has issues.
-    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
+    // Participates in the caller's transaction to avoid holding two Hikari connections simultaneously.
+    @Transactional
     public void assignBlockedToken(Integer tokenNumber, Long appointmentId, Long tenantId, Long doctorId) {
         blockedTokenRepository
                 .findByTokenNumberAndAppointmentDateAndTenantIdAndDoctorIdAndStatus(

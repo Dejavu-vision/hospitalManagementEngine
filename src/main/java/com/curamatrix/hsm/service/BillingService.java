@@ -322,7 +322,7 @@ public class BillingService {
 
     @Transactional
     public BillingResponse collectPayment(Long billingId, CollectPaymentRequest request, Long tenantId) {
-        Billing billing = billingRepository.findByIdAndTenantId(billingId, tenantId)
+        Billing billing = billingRepository.findByIdAndTenantIdForUpdate(billingId, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Billing", "id", billingId));
 
         if (billing.getPaymentStatus() == PaymentStatus.PAID) {
@@ -534,7 +534,7 @@ public class BillingService {
 
     @Transactional
     public BillingResponse applyDiscount(Long billingId, BigDecimal discount, Long tenantId, String appliedBy) {
-        Billing billing = billingRepository.findByIdAndTenantId(billingId, tenantId)
+        Billing billing = billingRepository.findByIdAndTenantIdForUpdate(billingId, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Billing", "id", billingId));
 
         if (billing.getPaymentStatus() == PaymentStatus.PAID) {
@@ -881,7 +881,7 @@ public class BillingService {
 
     @Transactional
     public void markAsPaid(Long billingId, Long tenantId) {
-        Billing billing = billingRepository.findById(billingId)
+        Billing billing = billingRepository.findByIdAndTenantIdForUpdate(billingId, tenantId)
                 .orElseThrow(() -> new RuntimeException("Billing not found"));
 
         if (billing.getPaymentStatus() != PaymentStatus.PAID) {

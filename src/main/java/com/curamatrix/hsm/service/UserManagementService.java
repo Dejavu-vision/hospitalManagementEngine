@@ -14,6 +14,9 @@ import com.curamatrix.hsm.repository.*;
 import com.curamatrix.hsm.context.TenantContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -140,10 +143,22 @@ public class UserManagementService {
 
     // ─── Update ──────────────────────────────────────────────────
 
-    @Transactional
-    public UserResponse updateUser(Long id, UpdateUserRequest request) {
+    private User findUserScoped(Long id) {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", id));
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        boolean isSuperAdmin = auth != null && auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_SUPER_ADMIN".equals(a.getAuthority()));
+        Long tenantId = TenantContext.getTenantId();
+        if (!isSuperAdmin && tenantId != null && !Objects.equals(user.getTenantId(), tenantId)) {
+            throw new AccessDeniedException("Cross-tenant user access denied");
+        }
+        return user;
+    }
+
+    @Transactional
+    public UserResponse updateUser(Long id, UpdateUserRequest request) {
+        User user = findUserScoped(id);
 
         if (request.getFullName() != null && !request.getFullName().isBlank()) {
             user.setFullName(request.getFullName());
@@ -285,8 +300,7 @@ public class UserManagementService {
 
     @Transactional
     public void deactivateUser(Long id) {
-        User user = userRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("User", "id", id));
+        User user = findUserScoped(id);
         user.setIsActive(false);
         userRepository.save(user);
         log.info("User deactivated: {}", user.getEmail());
@@ -294,8 +308,7 @@ public class UserManagementService {
 
     @Transactional
     public void activateUser(Long id) {
-        User user = userRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("User", "id", id));
+        User user = findUserScoped(id);
         user.setIsActive(true);
         userRepository.save(user);
         log.info("User activated: {}", user.getEmail());
@@ -305,8 +318,7 @@ public class UserManagementService {
 
     @Transactional
     public void deleteUser(Long id, Long actorUserId) {
-        User user = userRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("User", "id", id));
+        User user = findUserScoped(id);
 
         // Clear user-specific page overrides
         accessControlService.resetUserPages(user.getId(), user.getTenantId(), actorUserId);
@@ -319,6 +331,7 @@ public class UserManagementService {
 
     // ─── Read ────────────────────────────────────────────────────
 
+    @Transactional(readOnly = true)
     public List<UserResponse> getAllUsers() {
         return userRepository.findAll().stream()
                 .map(this::mapToResponse)
@@ -328,23 +341,24 @@ public class UserManagementService {
     /**
      * Get all users belonging to a specific tenant (hospital).
      */
+    @Transactional(readOnly = true)
     public List<UserResponse> getUsersByTenantId(Long tenantId) {
         return userRepository.findAllByTenantId(tenantId).stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
     }
 
+    @Transactional(readOnly = true)
     public UserResponse getUserById(Long id) {
-        User user = userRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("User", "id", id));
+        User user = findUserScoped(id);
         return mapToResponse(user);
     }
 
     // ─── Audit Log ───────────────────────────────────────────────
 
+    @Transactional(readOnly = true)
     public List<UserAccessAudit> getAuditLog(Long userId) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new ResourceNotFoundException("User", "id", userId));
+        User user = findUserScoped(userId);
         return accessControlService.getAuditLog(userId, user.getTenantId());
     }
 

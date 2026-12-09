@@ -1,5 +1,6 @@
 package com.curamatrix.hsm.service;
 
+import com.curamatrix.hsm.config.CacheConfig;
 import com.curamatrix.hsm.entity.HospitalService;
 import com.curamatrix.hsm.enums.BedType;
 import com.curamatrix.hsm.enums.BillingItemType;
@@ -7,10 +8,9 @@ import com.curamatrix.hsm.exception.ResourceNotFoundException;
 import com.curamatrix.hsm.repository.HospitalServiceRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.Optional;
 
 @Service
@@ -19,7 +19,6 @@ import java.util.Optional;
 public class CatalogResolverService {
 
     private final HospitalServiceRepository hospitalServiceRepository;
-    private final Map<String, HospitalService> bedChargeCache = new ConcurrentHashMap<>();
 
     /**
      * Resolves REGISTRATION fee for a specific department.
@@ -59,23 +58,16 @@ public class CatalogResolverService {
      * Resolves BED_CHARGE for a specific room type.
      * Convention: service code = "BED_CHARGE_{ROOM_TYPE}" (e.g., BED_CHARGE_ICU)
      */
+    @Cacheable(cacheNames = CacheConfig.CACHE_HOSPITAL_SERVICES, key = "'bed_' + #tenantId + '_' + #roomType.name()")
     public HospitalService resolveBedCharge(BedType roomType, Long tenantId) {
-        String cacheKey = tenantId + "_" + roomType.name();
-        if (bedChargeCache.containsKey(cacheKey)) {
-            return bedChargeCache.get(cacheKey);
-        }
-
         String serviceCode = "BED_CHARGE_" + roomType.name();
-        HospitalService service = hospitalServiceRepository.findByServiceCodeAndTenantIdAndActiveTrue(serviceCode, tenantId)
+        return hospitalServiceRepository.findByServiceCodeAndTenantIdAndActiveTrue(serviceCode, tenantId)
                 .orElseThrow(() -> {
                     log.error("Bed charge service '{}' not configured for tenant {}", serviceCode, tenantId);
                     return new ResourceNotFoundException(
                             "Bed charge service (" + serviceCode + ") is not configured for this hospital. " +
                             "Please add a BED_CHARGE service for room type '" + roomType.name() + "' in the Service Catalog.");
                 });
-
-        bedChargeCache.put(cacheKey, service);
-        return service;
     }
 
     /**

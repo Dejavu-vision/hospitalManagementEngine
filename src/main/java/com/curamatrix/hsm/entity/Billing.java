@@ -12,7 +12,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Table(name = "billings")
+@Table(name = "billings", indexes = {
+    @Index(name = "idx_billing_tenant_status_created", columnList = "tenant_id, payment_status, created_at"),
+    @Index(name = "idx_billing_tenant_patient", columnList = "tenant_id, patient_id"),
+    @Index(name = "idx_billing_tenant_paid_at", columnList = "tenant_id, paid_at"),
+    @Index(name = "idx_billing_appt", columnList = "appointment_id"),
+    @Index(name = "idx_billing_ipd", columnList = "ipd_admission_id")
+})
 @Getter
 @Setter
 @NoArgsConstructor
@@ -100,6 +106,11 @@ public class Billing extends TenantAwareEntity {
 
     @Column(name = "discount_feedback", length = 500)
     private String discountFeedback;
+
+    @Version
+    @org.hibernate.annotations.ColumnDefault("0")
+    @Builder.Default
+    private Long version = 0L;
 
     public java.util.Map<String, BigDecimal> getSectionDiscountsMap() {
         if (this.sectionDiscounts == null || this.sectionDiscounts.trim().isEmpty()) {

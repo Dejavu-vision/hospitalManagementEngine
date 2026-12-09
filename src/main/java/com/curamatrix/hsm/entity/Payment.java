@@ -9,7 +9,10 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "payments")
+@Table(name = "payments", indexes = {
+    @Index(name = "idx_payment_tenant_patient", columnList = "tenant_id, patient_id"),
+    @Index(name = "idx_payment_tenant_bill_ts", columnList = "tenant_id, bill_id, timestamp")
+})
 @Getter
 @Setter
 @NoArgsConstructor

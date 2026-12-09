@@ -36,6 +36,7 @@ public class RateLimitingFilter extends OncePerRequestFilter {
 
     private final JwtUtil jwtUtil;
     private final org.springframework.beans.factory.ObjectProvider<TenantRepository> tenantRepositoryProvider;
+    private final org.springframework.beans.factory.ObjectProvider<org.springframework.cache.CacheManager> cacheManagerProvider;
 
     private static final long WINDOW_MILLIS = 60 * 60 * 1000L; // 1 hour
 
@@ -54,8 +55,9 @@ public class RateLimitingFilter extends OncePerRequestFilter {
         }
 
         try {
-            String jwt = bearerToken.substring(7);
-            Claims claims = jwtUtil.getAllClaims(jwt);
+            Claims claims = (request.getAttribute("hsm.jwtClaims") instanceof Claims cachedClaims)
+                    ? cachedClaims
+                    : jwtUtil.getAllClaims(bearerToken.substring(7));
             Object tenantIdObj = claims.get("tenantId");
 
             if (tenantIdObj == null) {
@@ -97,11 +99,20 @@ public class RateLimitingFilter extends OncePerRequestFilter {
     }
 
     private int getMaxCallsForTenant(Long tenantId) {
+        org.springframework.cache.CacheManager cacheManager = cacheManagerProvider.getIfAvailable();
+        org.springframework.cache.Cache cache = cacheManager != null ? cacheManager.getCache(CacheConfig.CACHE_TENANT_RATE_LIMIT) : null;
+        if (cache != null) {
+            Integer cachedLimit = cache.get(tenantId, Integer.class);
+            if (cachedLimit != null) {
+                return cachedLimit;
+            }
+        }
+
         TenantRepository tenantRepository = tenantRepositoryProvider.getIfAvailable();
         if (tenantRepository == null) {
             return 1000;
         }
-        return tenantRepository.findById(tenantId)
+        int limit = tenantRepository.findById(tenantId)
                 .map(tenant -> {
                     try {
                         SubscriptionPlan plan = SubscriptionPlan.valueOf(tenant.getSubscriptionPlan());
@@ -111,17 +122,21 @@ public class RateLimitingFilter extends OncePerRequestFilter {
                     }
                 })
                 .orElse(1000); // Default to BASIC limit
+        if (cache != null) {
+            cache.put(tenantId, limit);
+        }
+        return limit;
     }
 
     /**
-     * Simple sliding window rate bucket using atomic operations.
-     * Thread-safe for concurrent access.
+     * Thread-safe sliding window rate bucket using per-bucket synchronization
+     * so window reset + counter reset happen atomically.
      */
     private static class RateBucket {
         private final AtomicInteger counter = new AtomicInteger(0);
         private final AtomicLong windowStart = new AtomicLong(Instant.now().toEpochMilli());
 
-        boolean tryConsume(int maxCalls) {
+        synchronized boolean tryConsume(int maxCalls) {
             long now = Instant.now().toEpochMilli();
             long start = windowStart.get();
 

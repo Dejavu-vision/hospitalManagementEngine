@@ -9,16 +9,27 @@ import org.springframework.data.repository.query.Param;
 
 public interface PatientRepository extends JpaRepository<Patient, Long> {
     
-    @Query("SELECT p FROM Patient p WHERE " +
+    @Query("SELECT p FROM Patient p WHERE p.tenantId = :tenantId AND (" +
            "LOWER(CONCAT(p.firstName, ' ', p.lastName)) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')) OR " +
-           "p.phone LIKE CONCAT('%', CAST(:search AS string), '%')")
-    Page<Patient> searchPatients(@Param("search") String search, Pageable pageable);
-    
+           "p.phone LIKE CONCAT('%', CAST(:search AS string), '%'))")
+    Page<Patient> searchPatients(@Param("search") String search, @Param("tenantId") Long tenantId, Pageable pageable);
+
     long countByTenantId(Long tenantId);
+
+    long countByTenantIdAndRegisteredAtGreaterThanEqual(Long tenantId, java.time.LocalDateTime start);
+
+    @Query("SELECT YEAR(p.registeredAt), MONTH(p.registeredAt), COUNT(p) " +
+           "FROM Patient p WHERE p.tenantId = :tenantId AND p.registeredAt >= :since " +
+           "GROUP BY YEAR(p.registeredAt), MONTH(p.registeredAt)")
+    java.util.List<Object[]> countMonthlyRegistrationsByTenant(
+            @Param("tenantId") Long tenantId,
+            @Param("since") java.time.LocalDateTime since);
 
     Page<Patient> findByTenantId(Long tenantId, Pageable pageable);
 
     boolean existsByPatientCode(String patientCode);
+
+    boolean existsByPatientCodeAndTenantId(String patientCode, Long tenantId);
 
     java.util.Optional<Patient> findByIdAndTenantId(Long id, Long tenantId);
 

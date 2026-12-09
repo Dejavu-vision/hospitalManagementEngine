@@ -10,7 +10,11 @@ import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "ipd_admissions",
-       uniqueConstraints = @UniqueConstraint(columnNames = {"admission_number", "tenant_id"}))
+       uniqueConstraints = @UniqueConstraint(columnNames = {"admission_number", "tenant_id"}),
+       indexes = {
+           @Index(name = "idx_ipd_tenant_status_time", columnList = "tenant_id, status, admission_time"),
+           @Index(name = "idx_ipd_tenant_patient_status", columnList = "tenant_id, patient_id, status")
+       })
 @Getter
 @Setter
 @NoArgsConstructor
@@ -53,6 +57,11 @@ public class IpdAdmission extends TenantAwareEntity {
     
     @Column(name = "actual_discharge_time")
     private LocalDateTime actualDischargeTime;
+
+    @Version
+    @org.hibernate.annotations.ColumnDefault("0")
+    @Builder.Default
+    private Long version = 0L;
     
     @Column(name = "discharge_summary", columnDefinition = "TEXT")
     private String dischargeSummary;

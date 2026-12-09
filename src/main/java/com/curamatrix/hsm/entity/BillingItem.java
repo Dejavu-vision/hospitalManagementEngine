@@ -14,7 +14,9 @@ import lombok.*;
 import java.math.BigDecimal;
 
 @Entity
-@Table(name = "billing_items")
+@Table(name = "billing_items", indexes = {
+    @Index(name = "idx_bitem_billing_status", columnList = "billing_id, payment_status")
+})
 @Getter
 @Setter
 @NoArgsConstructor
@@ -43,6 +45,11 @@ public class BillingItem {
     @Enumerated(EnumType.STRING)
     @Column(name = "item_type", nullable = false, length = 50)
     private BillingItemType itemType;
+
+    @Version
+    @org.hibernate.annotations.ColumnDefault("0")
+    @Builder.Default
+    private Long version = 0L;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "insurance_coverage", length = 50)

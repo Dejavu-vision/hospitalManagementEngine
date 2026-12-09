@@ -3,13 +3,22 @@ package com.curamatrix.hsm.repository;
 import com.curamatrix.hsm.entity.Bed;
 import com.curamatrix.hsm.enums.BedStatus;
 import com.curamatrix.hsm.enums.BedType;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface BedRepository extends JpaRepository<Bed, Long> {
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT b FROM Bed b WHERE b.id = :id AND b.tenantId = :tenantId")
+    Optional<Bed> findByIdAndTenantIdForUpdate(@Param("id") Long id, @Param("tenantId") Long tenantId);
+
+    Optional<Bed> findByIdAndTenantId(Long id, Long tenantId);
+
     List<Bed> findByRoomIdAndTenantId(Long roomId, Long tenantId);
     List<Bed> findByRoomWardIdAndTenantId(Long wardId, Long tenantId);
     List<Bed> findByTenantId(Long tenantId);

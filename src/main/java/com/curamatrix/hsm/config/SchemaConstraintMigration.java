@@ -49,6 +49,9 @@ public class SchemaConstraintMigration implements CommandLineRunner {
 
         // Ensure lab_services.category accepts all extended ServiceCategory enum values
         ensureLabServiceCategoryColumn();
+
+        // Ensure PostgreSQL trigram GIN indexes exist for fast search/autocomplete
+        ensurePostgresTrigramIndexes();
     }
 
     private void ensureLabServiceCategoryColumn() {
@@ -103,16 +106,16 @@ public class SchemaConstraintMigration implements CommandLineRunner {
     private void dropTenantIdFromRolePages() {
         try {
             Integer count = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM information_schema.COLUMNS " +
-                "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'role_pages' AND COLUMN_NAME = 'tenant_id'",
+                "SELECT COUNT(*) FROM information_schema.columns " +
+                "WHERE table_schema = current_schema() AND table_name = 'role_pages' AND column_name = 'tenant_id'",
                 Integer.class);
 
             if (count != null && count > 0) {
-                jdbc.execute("ALTER TABLE `role_pages` DROP COLUMN `tenant_id`");
+                jdbc.execute("ALTER TABLE role_pages DROP COLUMN IF EXISTS tenant_id");
                 log.info("SchemaConstraintMigration: dropped legacy column 'role_pages.tenant_id'");
             }
         } catch (Exception e) {
-            log.warn("SchemaConstraintMigration: could not drop legacy column 'role_pages.tenant_id': {}", e.getMessage());
+            log.debug("SchemaConstraintMigration: could not inspect/drop 'role_pages.tenant_id': {}", e.getMessage());
         }
     }
 
@@ -143,65 +146,79 @@ public class SchemaConstraintMigration implements CommandLineRunner {
     private void logConstraints(String table) {
         try {
             jdbc.query(
-                "SELECT CONSTRAINT_NAME, CONSTRAINT_TYPE FROM information_schema.TABLE_CONSTRAINTS " +
-                "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?",
+                "SELECT constraint_name, constraint_type FROM information_schema.table_constraints " +
+                "WHERE table_schema = current_schema() AND table_name = ?",
                 (rs) -> {
-                    log.info("SchemaConstraintMigration: table='{}' constraint='{}' type='{}'",
-                            table, rs.getString("CONSTRAINT_NAME"), rs.getString("CONSTRAINT_TYPE"));
+                    log.debug("SchemaConstraintMigration: table='{}' constraint='{}' type='{}'",
+                            table, rs.getString("constraint_name"), rs.getString("constraint_type"));
                 }, table);
         } catch (Exception e) {
-            log.warn("SchemaConstraintMigration: could not list constraints for '{}': {}", table, e.getMessage());
+            log.debug("SchemaConstraintMigration: could not list constraints for '{}': {}", table, e.getMessage());
         }
     }
 
     private void dropAllUniqueConstraints(String table) {
         try {
-            // Find all UNIQUE constraints (not PRIMARY KEY) on this table
             var constraints = jdbc.queryForList(
-                "SELECT CONSTRAINT_NAME FROM information_schema.TABLE_CONSTRAINTS " +
-                "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND CONSTRAINT_TYPE = 'UNIQUE'",
+                "SELECT constraint_name FROM information_schema.table_constraints " +
+                "WHERE table_schema = current_schema() AND table_name = ? AND constraint_type = 'UNIQUE'",
                 String.class, table);
 
             for (String name : constraints) {
+                // Keep Hibernate's tenant+doctor+date / tenant+token constraints intact if already named cleanly
+                if (name.startsWith("uk_")) continue;
                 try {
-                    jdbc.execute("ALTER TABLE `" + table + "` DROP INDEX `" + name + "`");
-                    log.info("SchemaConstraintMigration: dropped UNIQUE index '{}' on '{}'", name, table);
+                    jdbc.execute("ALTER TABLE " + table + " DROP CONSTRAINT IF EXISTS " + name);
+                    log.info("SchemaConstraintMigration: dropped UNIQUE constraint '{}' on '{}'", name, table);
                 } catch (Exception e) {
-                    log.warn("SchemaConstraintMigration: could not drop '{}' on '{}': {}", name, table, e.getMessage());
+                    log.debug("SchemaConstraintMigration: could not drop '{}' on '{}': {}", name, table, e.getMessage());
                 }
             }
         } catch (Exception e) {
-            log.warn("SchemaConstraintMigration: error processing table '{}': {}", table, e.getMessage());
+            log.debug("SchemaConstraintMigration: error processing table '{}': {}", table, e.getMessage());
         }
     }
 
     /**
      * Ensures discount breakdown columns exist on the billings table.
-     * Checks information_schema before altering — completely safe to run on every startup.
-     * This permanently fixes the case where Flyway V16 hasn't run on the target DB.
      */
     private void ensureBillingDiscountColumns() {
-        addColumnIfMissing("billings", "section_discounts",   "VARCHAR(1000) NULL");
-        addColumnIfMissing("billings", "discount_approved_by","VARCHAR(100) NULL");
-        addColumnIfMissing("billings", "discount_feedback",   "VARCHAR(500) NULL");
-        addColumnIfMissing("billings", "discount_approved",   "BOOLEAN NOT NULL DEFAULT TRUE");
+        addColumnIfMissing("billings", "section_discounts",    "VARCHAR(1000)");
+        addColumnIfMissing("billings", "discount_approved_by", "VARCHAR(100)");
+        addColumnIfMissing("billings", "discount_feedback",    "VARCHAR(500)");
+        addColumnIfMissing("billings", "discount_approved",    "BOOLEAN NOT NULL DEFAULT TRUE");
     }
 
     private void addColumnIfMissing(String table, String column, String definition) {
         try {
-            Integer count = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM information_schema.COLUMNS " +
-                "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?",
-                Integer.class, table, column);
-
-            if (count == null || count == 0) {
-                jdbc.execute("ALTER TABLE `" + table + "` ADD COLUMN `" + column + "` " + definition);
-                log.info("SchemaConstraintMigration: added missing column '{}.{}'", table, column);
-            } else {
-                log.debug("SchemaConstraintMigration: column '{}.{}' already exists — skipping", table, column);
-            }
+            jdbc.execute("ALTER TABLE " + table + " ADD COLUMN IF NOT EXISTS " + column + " " + definition);
         } catch (Exception e) {
-            log.warn("SchemaConstraintMigration: could not ensure column '{}.{}': {}", table, column, e.getMessage());
+            log.debug("SchemaConstraintMigration: could not ensure column '{}.{}': {}", table, column, e.getMessage());
+        }
+    }
+
+    private void ensurePostgresTrigramIndexes() {
+        try {
+            jdbc.execute("CREATE EXTENSION IF NOT EXISTS pg_trgm");
+        } catch (Exception e) {
+            log.debug("SchemaConstraintMigration: pg_trgm extension creation skipped: {}", e.getMessage());
+            return;
+        }
+        String[] ddlStatements = {
+            "CREATE INDEX IF NOT EXISTS idx_patient_fullname_trgm ON patients USING gin ((LOWER(first_name || ' ' || COALESCE(last_name, ''))) gin_trgm_ops)",
+            "CREATE INDEX IF NOT EXISTS idx_patient_phone_trgm ON patients USING gin (phone gin_trgm_ops)",
+            "CREATE INDEX IF NOT EXISTS idx_patient_code_trgm ON patients USING gin (LOWER(patient_code) gin_trgm_ops)",
+            "CREATE INDEX IF NOT EXISTS idx_med_name_trgm ON medicines USING gin (LOWER(name) gin_trgm_ops)",
+            "CREATE INDEX IF NOT EXISTS idx_med_generic_trgm ON medicines USING gin (LOWER(COALESCE(generic_name, '')) gin_trgm_ops)",
+            "CREATE INDEX IF NOT EXISTS idx_labsvc_name_trgm ON lab_services USING gin (LOWER(service_name) gin_trgm_ops)",
+            "CREATE INDEX IF NOT EXISTS idx_labsvc_code_trgm ON lab_services USING gin (LOWER(service_code) gin_trgm_ops)"
+        };
+        for (String ddl : ddlStatements) {
+            try {
+                jdbc.execute(ddl);
+            } catch (Exception e) {
+                log.debug("SchemaConstraintMigration: index DDL skipped ({}): {}", ddl, e.getMessage());
+            }
         }
     }
 }

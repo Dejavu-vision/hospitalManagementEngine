@@ -17,6 +17,9 @@ import java.util.Set;
                         name = "uk_user_employee_id_tenant",
                         columnNames = {"employee_id", "tenant_id"}
                 )
+        },
+        indexes = {
+                @Index(name = "idx_user_tenant_active", columnList = "tenant_id, is_active")
         }
 )
 @Getter

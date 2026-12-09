@@ -48,6 +48,7 @@ public class PatientService {
     private final AppointmentRepository appointmentRepository;
     private final DoctorRepository doctorRepository;
     private final PatientRegistrationRepository patientRegistrationRepository;
+    private final WalkInTokenSequenceRepository tokenSequenceRepository;
     private final DoctorAvailabilityService doctorAvailabilityService;
     private final PayerMasterRepository payerMasterRepository;
     private final PatientFinancialAccountRepository patientFinancialAccountRepository;
@@ -350,13 +351,18 @@ public class PatientService {
                 }
             }
 
-            // 2. Only if the patient has NO appointment at all today, create a new walk-in appointment and increment token
+            // 2. Only if the patient has NO appointment at all today, create a new walk-in appointment and atomically allocate token
             if (targetAppt == null) {
-                Integer maxToken = appointmentRepository.findMaxTokenNumber(doctor.getId(), java.time.LocalDate.now(), tenantId);
-                if (maxToken == null) {
-                    maxToken = appointmentRepository.findMaxTokenNumber(doctor.getId(), java.time.LocalDate.now());
-                }
-                int nextToken = (maxToken == null ? 0 : maxToken) + 1;
+                java.time.LocalDate today = java.time.LocalDate.now();
+                tokenSequenceRepository.initIfAbsent(today, tenantId, doctor.getId());
+                com.curamatrix.hsm.entity.WalkInTokenSequence seq = tokenSequenceRepository
+                        .findForUpdate(today, tenantId, doctor.getId())
+                        .orElseThrow(() -> new IllegalStateException(
+                                "Failed to lock walk-in token sequence for doctor " + doctor.getId()));
+                int nextToken = (seq.getLastToken() == null ? 0 : seq.getLastToken()) + 1;
+                seq.setLastToken(nextToken);
+                seq.setCounter(nextToken);
+                tokenSequenceRepository.save(seq);
 
                 Appointment newAppt = Appointment.builder()
                         .patient(patient)
@@ -489,7 +495,7 @@ public class PatientService {
 
     /**
      * Search patients by name / phone / patientCode and enrich each result with
-     * inline case paper status and last visit date.
+     * inline case paper status, last visit context, and outstanding balance in 4 batched queries.
      * Used by GET /api/patients/search?q= (reception desk search bar).
      */
     @Transactional(readOnly = true)
@@ -497,25 +503,41 @@ public class PatientService {
         if (q == null || q.trim().length() < 2) {
             return new ArrayList<>();
         }
-        // Reuse existing tenant-scoped search (page 0, size 20)
         List<Patient> patients = patientRepository
                 .searchByTenant(q.trim(), tenantId, PageRequest.of(0, 20))
                 .getContent();
+        if (patients.isEmpty()) {
+            return new ArrayList<>();
+        }
 
+        List<Long> patientIds = patients.stream().map(Patient::getId).toList();
         LocalDateTime now = LocalDateTime.now();
-        List<PatientSummaryResponse> results = new ArrayList<>();
 
+        // Batch Query 1: Latest active registration per patient
+        java.util.Map<Long, PatientRegistration> latestRegByPatient = new java.util.HashMap<>();
+        patientRegistrationRepository.findActiveByPatientIdsAndTenantId(patientIds, tenantId)
+                .forEach(reg -> latestRegByPatient.putIfAbsent(reg.getPatient().getId(), reg));
+
+        // Batch Query 2: Latest appointment (with doctor/user/department fetched) per patient
+        java.util.Map<Long, com.curamatrix.hsm.entity.Appointment> latestApptByPatient = new java.util.HashMap<>();
+        appointmentRepository.findRecentAppointmentsByPatientIds(patientIds, tenantId)
+                .forEach(appt -> latestApptByPatient.putIfAbsent(appt.getPatient().getId(), appt));
+
+        // Batch Query 3: Outstanding billing balance per patient
+        java.util.Map<Long, java.math.BigDecimal> outstandingByPatient = new java.util.HashMap<>();
+        billingRepository.findOutstandingBalancesByPatientIds(patientIds, tenantId)
+                .forEach(row -> outstandingByPatient.put(
+                        ((Number) row[0]).longValue(),
+                        row[1] != null ? (java.math.BigDecimal) row[1] : java.math.BigDecimal.ZERO));
+
+        List<PatientSummaryResponse> results = new ArrayList<>(patients.size());
         for (Patient p : patients) {
-            // Case paper status — backend authoritative
-            Optional<PatientRegistration> regOpt = patientRegistrationRepository
-                    .findFirstByPatientIdAndTenantIdAndActiveTrueOrderByExpiresAtDesc(p.getId(), tenantId);
-
+            PatientRegistration reg = latestRegByPatient.get(p.getId());
             PatientSummaryResponse.CasePaperSummary casePaper;
-            if (regOpt.isEmpty()) {
+            if (reg == null) {
                 casePaper = PatientSummaryResponse.CasePaperSummary.builder()
                         .valid(false).remainingDays(-1).expiringSoon(false).build();
             } else {
-                PatientRegistration reg = regOpt.get();
                 boolean valid = !reg.isExpired();
                 long remaining = valid ? ChronoUnit.DAYS.between(now, reg.getExpiresAt()) : -1;
                 casePaper = PatientSummaryResponse.CasePaperSummary.builder()
@@ -526,7 +548,6 @@ public class PatientService {
                         .build();
             }
 
-            // Last visit date & follow-up context
             LocalDate lastVisitDate = null;
             Long lastDoctorId = null;
             String lastDoctorName = null;
@@ -534,52 +555,27 @@ public class PatientService {
             String lastDeptName = null;
             Long daysSinceLastVisit = null;
             Boolean withinFollowUpWindow = null;
-            try {
-                List<com.curamatrix.hsm.entity.Appointment> recent =
-                        appointmentRepository.findTopByPatientIdAndTenantIdOrderByAppointmentDateDesc(
-                                p.getId(), tenantId, PageRequest.of(0, 1));
-                if (!recent.isEmpty()) {
-                    com.curamatrix.hsm.entity.Appointment appt = recent.get(0);
-                    lastVisitDate = appt.getAppointmentDate();
-                    if (lastVisitDate != null) {
-                        daysSinceLastVisit = java.time.temporal.ChronoUnit.DAYS.between(lastVisitDate, now.toLocalDate());
-                        withinFollowUpWindow = daysSinceLastVisit <= 14;
+
+            com.curamatrix.hsm.entity.Appointment appt = latestApptByPatient.get(p.getId());
+            if (appt != null) {
+                lastVisitDate = appt.getAppointmentDate();
+                if (lastVisitDate != null) {
+                    daysSinceLastVisit = ChronoUnit.DAYS.between(lastVisitDate, now.toLocalDate());
+                    withinFollowUpWindow = daysSinceLastVisit <= 14;
+                }
+                if (appt.getDoctor() != null) {
+                    lastDoctorId = appt.getDoctor().getId();
+                    if (appt.getDoctor().getUser() != null) {
+                        lastDoctorName = appt.getDoctor().getUser().getFullName();
                     }
-                    if (appt.getDoctor() != null) {
-                        lastDoctorId = appt.getDoctor().getId();
-                        if (appt.getDoctor().getUser() != null) {
-                            lastDoctorName = appt.getDoctor().getUser().getFullName();
-                        }
-                        if (appt.getDoctor().getDepartment() != null) {
-                            lastDeptId = appt.getDoctor().getDepartment().getId();
-                            lastDeptName = appt.getDoctor().getDepartment().getName();
-                        }
+                    if (appt.getDoctor().getDepartment() != null) {
+                        lastDeptId = appt.getDoctor().getDepartment().getId();
+                        lastDeptName = appt.getDoctor().getDepartment().getName();
                     }
                 }
-            } catch (Exception e) {
-                log.warn("Could not fetch last visit for patient {}: {}", p.getId(), e.getMessage());
             }
 
-            com.curamatrix.hsm.entity.PatientFinancialAccount account = patientFinancialAccountRepository
-                    .findByPatientIdAndTenantId(p.getId(), tenantId).orElse(null);
-
-            // Compute live outstanding from billings
-            java.math.BigDecimal liveOutstanding = java.math.BigDecimal.ZERO;
-            try {
-                java.util.List<com.curamatrix.hsm.entity.Billing> bills = billingRepository.findAllByPatientIdAndTenantId(p.getId(), tenantId);
-                for (com.curamatrix.hsm.entity.Billing bill : bills) {
-                    if (bill.getPaymentStatus() == com.curamatrix.hsm.enums.PaymentStatus.CANCELLED) continue;
-                    if (bill.getPaymentStatus() == com.curamatrix.hsm.enums.PaymentStatus.PAID) continue;
-                    java.math.BigDecimal net = bill.getNetAmount() != null ? bill.getNetAmount() : java.math.BigDecimal.ZERO;
-                    java.math.BigDecimal paid = bill.getPaidAmount() != null ? bill.getPaidAmount() : java.math.BigDecimal.ZERO;
-                    java.math.BigDecimal balance = net.subtract(paid);
-                    if (balance.compareTo(java.math.BigDecimal.ZERO) > 0) {
-                        liveOutstanding = liveOutstanding.add(balance);
-                    }
-                }
-            } catch (Exception e) {
-                liveOutstanding = account != null ? account.getCurrentOutstanding() : java.math.BigDecimal.ZERO;
-            }
+            java.math.BigDecimal liveOutstanding = outstandingByPatient.getOrDefault(p.getId(), java.math.BigDecimal.ZERO);
 
             results.add(PatientSummaryResponse.builder()
                     .id(p.getId())
@@ -597,7 +593,9 @@ public class PatientService {
                     .daysSinceLastVisit(daysSinceLastVisit)
                     .withinFollowUpWindow(withinFollowUpWindow)
                     .casePaper(casePaper)
-                    .financialStatus(liveOutstanding.compareTo(java.math.BigDecimal.ZERO) <= 0 ? com.curamatrix.hsm.enums.FinancialStatus.FULLY_PAID.name() : com.curamatrix.hsm.enums.FinancialStatus.REGISTERED_UNPAID.name())
+                    .financialStatus(liveOutstanding.compareTo(java.math.BigDecimal.ZERO) <= 0
+                            ? com.curamatrix.hsm.enums.FinancialStatus.FULLY_PAID.name()
+                            : com.curamatrix.hsm.enums.FinancialStatus.REGISTERED_UNPAID.name())
                     .currentOutstanding(liveOutstanding)
                     .build());
         }

@@ -12,6 +12,8 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
@@ -43,6 +45,7 @@ public class StaffCommunicationWebSocketHandler extends TextWebSocketHandler {
     private final StaffChatGroupRepository chatGroupRepository;
     private final StaffChatGroupMemberRepository chatGroupMemberRepository;
     private final ObjectMapper objectMapper;
+    private final CacheManager cacheManager;
 
     // userId -> open WebSocket sessions (supports multiple tabs per user)
     private final ConcurrentHashMap<Long, Set<WebSocketSession>> userSessions = new ConcurrentHashMap<>();
@@ -205,8 +208,7 @@ public class StaffCommunicationWebSocketHandler extends TextWebSocketHandler {
             return;
         }
 
-        User targetUser = verifySameTenantPeer(tenantId, targetUserId);
-        if (targetUser == null) {
+        if (!isSameTenantPeer(tenantId, targetUserId)) {
             sendToSession(session, Map.of(
                     "type", "COMM_ERROR",
                     "message", "Recipient is unavailable or outside your hospital."
@@ -574,15 +576,30 @@ public class StaffCommunicationWebSocketHandler extends TextWebSocketHandler {
 
     // ─── Helpers ──────────────────────────────────────────────────────────────
 
+    private boolean isSameTenantPeer(Long tenantId, Long peerUserId) {
+        Cache cache = cacheManager.getCache(CacheConfig.CACHE_WS_PEER_TENANT);
+        Long cachedTenantId = cache != null ? cache.get(peerUserId, Long.class) : null;
+        if (cachedTenantId == null) {
+            User target = userRepository.findById(peerUserId).orElse(null);
+            cachedTenantId = (target != null && Boolean.TRUE.equals(target.getIsActive()) && target.getTenantId() != null)
+                    ? target.getTenantId()
+                    : -1L;
+            if (cache != null) {
+                cache.put(peerUserId, cachedTenantId);
+            }
+        }
+        return tenantId.equals(cachedTenantId);
+    }
+
     private StaffChatGroup verifyGroupAccess(Long tenantId, Long groupId, Long userId) {
-        StaffChatGroup group = chatGroupRepository.findById(groupId).orElse(null);
-        if (group == null || !tenantId.equals(group.getTenantId())) {
+        CachedGroup cached = getCachedGroup(groupId);
+        if (cached == null || !tenantId.equals(cached.group().getTenantId())) {
             return null;
         }
-        if (Boolean.TRUE.equals(group.getIsDefault())) {
-            return group;
+        if (Boolean.TRUE.equals(cached.group().getIsDefault())) {
+            return cached.group();
         }
-        return chatGroupMemberRepository.existsByGroupIdAndUserId(groupId, userId) ? group : null;
+        return cached.memberIds().contains(userId) ? cached.group() : null;
     }
 
     private void broadcastToGroup(Long tenantId, StaffChatGroup group, Map<String, Object> body, Long excludeUserId) {
@@ -590,21 +607,35 @@ public class StaffCommunicationWebSocketHandler extends TextWebSocketHandler {
             broadcastToTenant(tenantId, body, excludeUserId);
             return;
         }
-        List<StaffChatGroupMember> members = chatGroupMemberRepository.findAllByGroupId(group.getId());
-        for (StaffChatGroupMember m : members) {
-            if (excludeUserId == null || !excludeUserId.equals(m.getUserId())) {
-                sendToUser(m.getUserId(), body);
+        CachedGroup cached = getCachedGroup(group.getId());
+        if (cached == null) return;
+        for (Long memberId : cached.memberIds()) {
+            if (excludeUserId == null || !excludeUserId.equals(memberId)) {
+                sendToUser(memberId, body);
             }
         }
     }
 
-    private User verifySameTenantPeer(Long tenantId, Long peerUserId) {
-        User target = userRepository.findById(peerUserId).orElse(null);
-        if (target == null || !Boolean.TRUE.equals(target.getIsActive())) {
-            return null;
+    private CachedGroup getCachedGroup(Long groupId) {
+        Cache cache = cacheManager.getCache(CacheConfig.CACHE_WS_GROUP_MEMBERS);
+        CachedGroup cached = cache != null ? cache.get(groupId, CachedGroup.class) : null;
+        if (cached == null) {
+            StaffChatGroup group = chatGroupRepository.findById(groupId).orElse(null);
+            if (group == null) return null;
+            Set<Long> memberIds = Boolean.TRUE.equals(group.getIsDefault())
+                    ? Collections.emptySet()
+                    : chatGroupMemberRepository.findAllByGroupId(groupId).stream()
+                        .map(StaffChatGroupMember::getUserId)
+                        .collect(java.util.stream.Collectors.toSet());
+            cached = new CachedGroup(group, memberIds);
+            if (cache != null) {
+                cache.put(groupId, cached);
+            }
         }
-        return tenantId.equals(target.getTenantId()) ? target : null;
+        return cached;
     }
+
+    private record CachedGroup(StaffChatGroup group, Set<Long> memberIds) {}
 
     private Map<String, Object> toMessageMap(String wsType, StaffChatMessage saved, Object clientTempId) {
         Map<String, Object> outbound = new LinkedHashMap<>();

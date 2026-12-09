@@ -32,10 +32,11 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long>,
     List<Appointment> findByPatientIdAndStatus(Long patientId, AppointmentStatus status);
     
     @Query("SELECT a FROM Appointment a WHERE a.doctor.id = :doctorId AND a.appointmentDate = :date " +
-           "AND a.appointmentTime = :time AND a.status != 'CANCELLED'")
-    Optional<Appointment> findByDoctorAndDateAndTime(@Param("doctorId") Long doctorId, 
-                                                      @Param("date") LocalDate date, 
-                                                      @Param("time") LocalTime time);
+           "AND a.appointmentTime = :time AND a.tenantId = :tenantId AND a.status != 'CANCELLED'")
+    Optional<Appointment> findByDoctorAndDateAndTime(@Param("doctorId") Long doctorId,
+                                                      @Param("date") LocalDate date,
+                                                      @Param("time") LocalTime time,
+                                                      @Param("tenantId") Long tenantId);
     
     @Query("SELECT a FROM Appointment a WHERE a.doctor.id = :doctorId AND a.appointmentDate = :date " +
            "ORDER BY CASE WHEN a.type = 'WALK_IN' THEN a.tokenNumber ELSE 999999 END, a.appointmentTime")
@@ -57,7 +58,8 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long>,
                                @Param("date") LocalDate date, 
                                @Param("tenantId") Long tenantId);
     
-    default Page<Appointment> findByFilters(LocalDate date,
+    default Page<Appointment> findByFilters(Long tenantId,
+                                            LocalDate date,
                                             Long doctorId,
                                             Long patientId,
                                             AppointmentStatus status,
@@ -65,6 +67,9 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long>,
                                             Pageable pageable) {
         return findAll((root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
+            if (tenantId != null) {
+                predicates.add(cb.equal(root.get("tenantId"), tenantId));
+            }
             if (date != null) {
                 predicates.add(cb.equal(root.get("appointmentDate"), date));
             }
@@ -83,6 +88,22 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long>,
             return cb.and(predicates.toArray(new Predicate[0]));
         }, pageable);
     }
+
+    @Query("SELECT a FROM Appointment a " +
+           "JOIN FETCH a.doctor d JOIN FETCH d.user LEFT JOIN FETCH d.department " +
+           "WHERE a.patient.id IN :patientIds AND a.tenantId = :tenantId " +
+           "ORDER BY a.appointmentDate DESC, a.id DESC")
+    List<Appointment> findRecentAppointmentsByPatientIds(
+            @Param("patientIds") List<Long> patientIds,
+            @Param("tenantId") Long tenantId);
+
+    @Query("SELECT a.doctor.id, u.fullName, a.status, COUNT(a) FROM Appointment a " +
+           "JOIN a.doctor d JOIN d.user u " +
+           "WHERE a.tenantId = :tenantId AND a.appointmentDate >= :fromDate AND a.appointmentDate <= :toDate " +
+           "GROUP BY a.doctor.id, u.fullName, a.status")
+    List<Object[]> countDoctorStatusByDateRangeAndTenant(@Param("fromDate") LocalDate fromDate,
+                                                         @Param("toDate") LocalDate toDate,
+                                                         @Param("tenantId") Long tenantId);
 
     // All appointments for a tenant on a given date (for queue dashboard)
     // Uses JOIN FETCH to avoid N+1 lazy loading of patient, doctor, user, department

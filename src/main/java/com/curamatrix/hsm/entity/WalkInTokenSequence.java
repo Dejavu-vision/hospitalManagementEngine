@@ -37,4 +37,9 @@ public class WalkInTokenSequence extends TenantAwareEntity {
     @org.hibernate.annotations.ColumnDefault("0")
     @Builder.Default
     private Integer counter = 0;
+
+    @Version
+    @org.hibernate.annotations.ColumnDefault("0")
+    @Builder.Default
+    private Long version = 0L;
 }

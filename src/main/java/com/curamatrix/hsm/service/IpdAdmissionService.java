@@ -55,18 +55,18 @@ public class IpdAdmissionService {
             throw new DuplicateResourceException("Patient is already admitted. Please discharge before re-admitting.");
         }
 
-        Patient patient = patientRepository.findById(request.getPatientId())
+        Patient patient = patientRepository.findByIdAndTenantId(request.getPatientId(), tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Patient", "id", request.getPatientId()));
-        Doctor doctor = doctorRepository.findById(request.getPrimaryDoctorId())
-                .or(() -> doctorRepository.findByUserId(request.getPrimaryDoctorId()))
+        Doctor doctor = doctorRepository.findByIdAndTenantId(request.getPrimaryDoctorId(), tenantId)
+                .or(() -> doctorRepository.findByUserIdAndTenantId(request.getPrimaryDoctorId(), tenantId))
                 .orElseThrow(() -> new ResourceNotFoundException("Doctor", "id", request.getPrimaryDoctorId()));
 
         Appointment opd = null;
         if (request.getOpdAppointmentId() != null) {
-            opd = appointmentRepository.findById(request.getOpdAppointmentId()).orElse(null);
+            opd = appointmentRepository.findByIdAndTenantId(request.getOpdAppointmentId(), tenantId).orElse(null);
         }
 
-        Bed bed = bedRepository.findById(request.getBedId())
+        Bed bed = bedRepository.findByIdAndTenantIdForUpdate(request.getBedId(), tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Bed", "id", request.getBedId()));
 
         if (bed.getStatus() != BedStatus.AVAILABLE && bed.getStatus() != BedStatus.CLEANING) {
@@ -180,20 +180,18 @@ public class IpdAdmissionService {
     @Transactional
     public String generateAdmissionNumber(Long tenantId) {
         int year = LocalDate.now().getYear();
+        sequenceRepository.initIfAbsent(year, tenantId);
         IpdAdmissionSequence seq = sequenceRepository.findForUpdate(year, tenantId)
-                .orElseGet(() -> {
-                    IpdAdmissionSequence s = IpdAdmissionSequence.builder().year(year).build();
-                    s.setTenantId(tenantId);
-                    return s;
-                });
+                .orElseThrow(() -> new IllegalStateException("Failed to lock IPD admission sequence for tenant " + tenantId));
         seq.setLastSequence(seq.getLastSequence() + 1);
         sequenceRepository.save(seq);
         return String.format("IPD-%d-%05d", year, seq.getLastSequence());
     }
 
+    @Transactional(readOnly = true)
     public AdmissionResponse getAdmission(Long id) {
         Long tenantId = TenantContext.getTenantId();
-        IpdAdmission admission = admissionRepository.findById(id)
+        IpdAdmission admission = admissionRepository.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Admission", "id", id));
 
         Bed currentBed = null;
@@ -205,6 +203,7 @@ public class IpdAdmissionService {
         return mapToResponse(admission, currentBed);
     }
 
+    @Transactional(readOnly = true)
     public AdmissionResponse getAdmissionByBedId(Long bedId) {
         Long tenantId = TenantContext.getTenantId();
         BedAllocation alloc = allocationRepository.findByBedIdAndIsCurrentTrueAndTenantId(bedId, tenantId)
@@ -216,7 +215,7 @@ public class IpdAdmissionService {
     @Transactional
     public AdmissionResponse dischargePatient(Long admissionId, String dischargeSummary) {
         Long tenantId = TenantContext.getTenantId();
-        IpdAdmission admission = admissionRepository.findById(admissionId)
+        IpdAdmission admission = admissionRepository.findByIdAndTenantId(admissionId, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Admission", "id", admissionId));
 
         if (admission.getStatus() == AdmissionStatus.DISCHARGED) {
@@ -549,21 +548,7 @@ public class IpdAdmissionService {
             row.put("dailyPrice", alloc.getDailyPriceAtTime());
         }
 
-        Billing finalBill = bill != null ? bill : billingRepository.findByIpdAdmissionId(adm.getId()).orElse(null);
-        if (finalBill == null && adm.getPatient() != null) {
-            finalBill = Billing.builder()
-                    .ipdAdmission(adm)
-                    .patient(adm.getPatient())
-                    .invoiceNumber("IPD-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase())
-                    .totalAmount(BigDecimal.ZERO)
-                    .netAmount(BigDecimal.ZERO)
-                    .paidAmount(BigDecimal.ZERO)
-                    .paymentStatus(PaymentStatus.PENDING)
-                    .items(new ArrayList<>())
-                    .build();
-            finalBill.setTenantId(tenantId);
-            finalBill = billingRepository.save(finalBill);
-        }
+        Billing finalBill = bill != null ? bill : billingRepository.findByIpdAdmissionIdAndTenantId(adm.getId(), tenantId).orElse(null);
         BigDecimal netAmount = finalBill != null && finalBill.getNetAmount() != null ? finalBill.getNetAmount() : BigDecimal.ZERO;
         BigDecimal paidAmount = finalBill != null && finalBill.getPaidAmount() != null ? finalBill.getPaidAmount() : BigDecimal.ZERO;
         BigDecimal balanceAmount = netAmount.subtract(paidAmount).max(BigDecimal.ZERO);
@@ -573,20 +558,8 @@ public class IpdAdmissionService {
         row.put("runningBillTotal", netAmount);
         row.put("paidAmount", paidAmount);
         row.put("balanceAmount", balanceAmount);
-        
-        boolean requireApproval = true;
-        Tenant tenant = tenantRepository.findById(tenantId).orElse(null);
-        if (tenant != null && tenant.getSettings() != null) {
-            Object val = tenant.getSettings().get("requireDiscountApproval");
-            if (val instanceof Boolean) {
-                requireApproval = (Boolean) val;
-            } else if (val instanceof String) {
-                requireApproval = Boolean.parseBoolean((String) val);
-            }
-        }
-        
-        boolean isApproved = true;
-        row.put("discountApproved", isApproved);
+
+        row.put("discountApproved", true);
         row.put("paymentStatus", finalBill != null ? finalBill.getPaymentStatus().name() : "PENDING");
         return row;
     }
@@ -715,8 +688,8 @@ public class IpdAdmissionService {
             return;
         }
 
-        // 3. Get new bed
-        Bed newBed = bedRepository.findById(newBedId)
+        // 3. Lock and validate new bed within the tenant
+        Bed newBed = bedRepository.findByIdAndTenantIdForUpdate(newBedId, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Bed", "id", newBedId));
 
         if (newBed.getStatus() != BedStatus.AVAILABLE && newBed.getStatus() != BedStatus.CLEANING) {
