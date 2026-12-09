@@ -14,5 +14,11 @@ public interface PatientRegistrationRepository extends JpaRepository<PatientRegi
     
     Optional<PatientRegistration> findFirstByPatientIdAndTenantIdAndActiveTrueOrderByExpiresAtDesc(Long patientId, Long tenantId);
 
+    @Query("SELECT pr FROM PatientRegistration pr WHERE pr.patient.id IN :patientIds " +
+           "AND pr.tenantId = :tenantId AND pr.active = true ORDER BY pr.expiresAt DESC")
+    List<PatientRegistration> findActiveByPatientIdsAndTenantId(
+            @Param("patientIds") List<Long> patientIds,
+            @Param("tenantId") Long tenantId);
+
     List<PatientRegistration> findByPatientIdAndTenantIdOrderByIssuedAtDesc(Long patientId, Long tenantId);
 }

@@ -56,8 +56,8 @@ public class ReceptionDeskService {
         // Query 1: Active departments for this tenant only
         List<Department> departments = departmentRepository.findByTenantIdAndIsActiveTrue(tenantId);
 
-        // Query 2: All doctors for this tenant
-        List<Doctor> doctors = doctorRepository.findByTenantId(tenantId);
+        // Query 2: All doctors for this tenant with user + department eagerly fetched in 1 query
+        List<Doctor> doctors = doctorRepository.findWithUserAndDepartmentByTenantId(tenantId);
 
         // Query 3: Today's availability records for this tenant
         LocalDate today = LocalDate.now();
@@ -93,38 +93,34 @@ public class ReceptionDeskService {
                 .filter(d -> d.getDepartment() != null)
                 .collect(Collectors.groupingBy(d -> d.getDepartment().getId()));
 
-        // Pre-resolve consultation fees from catalog per department
-        // Priority: Doctor's own fee (if set) > Department catalog rate > Generic CONSULT rate
+        // Pre-resolve consultation & registration fees in 4 flat queries (outside department loop)
+        List<HospitalService> consultServices = hospitalServiceRepository
+                .findAllByItemTypeAndTenantIdAndActiveTrue(BillingItemType.CONSULTATION, tenantId);
+        List<HospitalService> regServices = hospitalServiceRepository
+                .findAllByItemTypeAndTenantIdAndActiveTrue(BillingItemType.REGISTRATION, tenantId);
+        BigDecimal fallbackConsultFee = hospitalServiceRepository
+                .findByServiceCodeAndTenantIdAndActiveTrue("CONSULT", tenantId)
+                .map(HospitalService::getPrice).orElse(null);
+        BigDecimal fallbackRegFee = hospitalServiceRepository
+                .findByServiceCodeAndTenantIdAndActiveTrue("REG_FEE", tenantId)
+                .map(HospitalService::getPrice).orElse(null);
+
+        Map<Long, BigDecimal> consultByServiceDept = new HashMap<>();
+        for (HospitalService s : consultServices) {
+            if (s.getDepartment() != null) consultByServiceDept.putIfAbsent(s.getDepartment().getId(), s.getPrice());
+        }
+        Map<Long, BigDecimal> regByServiceDept = new HashMap<>();
+        for (HospitalService s : regServices) {
+            if (s.getDepartment() != null) regByServiceDept.putIfAbsent(s.getDepartment().getId(), s.getPrice());
+        }
+
         Map<Long, BigDecimal> consultFeeByDeptId = new HashMap<>();
         Map<Long, BigDecimal> regFeeByDeptId = new HashMap<>();
         for (Department dept : departments) {
-            // Use non-throwing lookups to avoid poisoning the read-only transaction
-            List<HospitalService> consultServices = hospitalServiceRepository
-                    .findAllByItemTypeAndTenantIdAndActiveTrue(BillingItemType.CONSULTATION, tenantId);
-            Optional<HospitalService> deptConsult = consultServices.stream()
-                    .filter(s -> s.getDepartment() != null && s.getDepartment().getId().equals(dept.getId()))
-                    .findFirst();
-            if (deptConsult.isPresent()) {
-                consultFeeByDeptId.put(dept.getId(), deptConsult.get().getPrice());
-            } else {
-                // Fallback to generic CONSULT
-                hospitalServiceRepository.findByServiceCodeAndTenantIdAndActiveTrue("CONSULT", tenantId)
-                        .ifPresent(s -> consultFeeByDeptId.put(dept.getId(), s.getPrice()));
-            }
-
-            // Resolve department-specific registration fee (non-throwing)
-            List<HospitalService> regServices = hospitalServiceRepository
-                    .findAllByItemTypeAndTenantIdAndActiveTrue(BillingItemType.REGISTRATION, tenantId);
-            Optional<HospitalService> deptReg = regServices.stream()
-                    .filter(s -> s.getDepartment() != null && s.getDepartment().getId().equals(dept.getId()))
-                    .findFirst();
-            if (deptReg.isPresent()) {
-                regFeeByDeptId.put(dept.getId(), deptReg.get().getPrice());
-            } else {
-                // Fallback to global REG_FEE
-                hospitalServiceRepository.findByServiceCodeAndTenantIdAndActiveTrue("REG_FEE", tenantId)
-                        .ifPresent(s -> regFeeByDeptId.put(dept.getId(), s.getPrice()));
-            }
+            BigDecimal cFee = consultByServiceDept.getOrDefault(dept.getId(), fallbackConsultFee);
+            if (cFee != null) consultFeeByDeptId.put(dept.getId(), cFee);
+            BigDecimal rFee = regByServiceDept.getOrDefault(dept.getId(), fallbackRegFee);
+            if (rFee != null) regFeeByDeptId.put(dept.getId(), rFee);
         }
 
         // Assemble departments with doctors

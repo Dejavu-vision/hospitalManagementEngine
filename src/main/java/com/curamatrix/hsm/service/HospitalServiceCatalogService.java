@@ -1,5 +1,6 @@
 package com.curamatrix.hsm.service;
 
+import com.curamatrix.hsm.config.CacheConfig;
 import com.curamatrix.hsm.context.TenantContext;
 import com.curamatrix.hsm.dto.request.HospitalServiceRequest;
 import com.curamatrix.hsm.dto.response.HospitalServiceResponse;
@@ -12,6 +13,7 @@ import com.curamatrix.hsm.repository.DepartmentRepository;
 import com.curamatrix.hsm.repository.HospitalServiceRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -53,6 +55,7 @@ public class HospitalServiceCatalogService {
     }
 
     @Transactional
+    @CacheEvict(cacheNames = CacheConfig.CACHE_HOSPITAL_SERVICES, allEntries = true)
     public HospitalServiceResponse createService(HospitalServiceRequest request) {
         Long tenantId = TenantContext.getTenantId();
 
@@ -90,6 +93,7 @@ public class HospitalServiceCatalogService {
     }
 
     @Transactional
+    @CacheEvict(cacheNames = CacheConfig.CACHE_HOSPITAL_SERVICES, allEntries = true)
     public HospitalServiceResponse updateService(Long id, HospitalServiceRequest request) {
         Long tenantId = TenantContext.getTenantId();
 
@@ -130,6 +134,7 @@ public class HospitalServiceCatalogService {
     }
 
     @Transactional
+    @CacheEvict(cacheNames = CacheConfig.CACHE_HOSPITAL_SERVICES, allEntries = true)
     public void deleteService(Long id) {
         Long tenantId = TenantContext.getTenantId();
         HospitalService service = hospitalServiceRepository.findByIdAndTenantId(id, tenantId)
@@ -139,6 +144,7 @@ public class HospitalServiceCatalogService {
     }
 
     @Transactional
+    @CacheEvict(cacheNames = CacheConfig.CACHE_HOSPITAL_SERVICES, allEntries = true)
     public List<HospitalServiceResponse> bulkSaveServices(List<HospitalServiceRequest> requests) {
         Long tenantId = TenantContext.getTenantId();
         List<HospitalServiceResponse> responses = new java.util.ArrayList<>();

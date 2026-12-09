@@ -2,6 +2,7 @@ package com.curamatrix.hsm.service;
 
 import com.curamatrix.hsm.dto.request.TenantRegistrationRequest;
 import com.curamatrix.hsm.dto.request.TenantRenewalRequest;
+import com.curamatrix.hsm.config.CacheConfig;
 import com.curamatrix.hsm.dto.request.AdminPasswordResetRequest;
 import com.curamatrix.hsm.dto.response.TenantResponse;
 import com.curamatrix.hsm.entity.Role;
@@ -22,6 +23,7 @@ import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -125,6 +127,7 @@ public class TenantManagementService {
     }
 
     @Transactional
+    @CacheEvict(cacheNames = {CacheConfig.CACHE_TENANT_RATE_LIMIT, CacheConfig.CACHE_TENANT_BRANDING}, allEntries = true)
     public TenantResponse updateTenant(Long id, TenantRegistrationRequest request) {
         Tenant tenant = tenantRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Tenant not found with id: " + id));
@@ -229,6 +232,7 @@ public class TenantManagementService {
     }
 
     @Transactional
+    @CacheEvict(cacheNames = {CacheConfig.CACHE_TENANT_RATE_LIMIT, CacheConfig.CACHE_TENANT_BRANDING}, allEntries = true)
     public TenantResponse renewSubscription(Long tenantId, TenantRenewalRequest request) {
         Tenant tenant = tenantRepository.findById(tenantId)
                 .orElseThrow(() -> new RuntimeException("Tenant not found with id: " + tenantId));

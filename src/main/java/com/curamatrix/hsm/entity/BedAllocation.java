@@ -6,7 +6,11 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "bed_allocations")
+@Table(name = "bed_allocations", indexes = {
+    @Index(name = "idx_balloc_tenant_current", columnList = "tenant_id, is_current"),
+    @Index(name = "idx_balloc_adm_current", columnList = "admission_id, is_current, tenant_id"),
+    @Index(name = "idx_balloc_bed_current", columnList = "bed_id, is_current, tenant_id")
+})
 @Getter
 @Setter
 @NoArgsConstructor
@@ -43,6 +47,11 @@ public class BedAllocation extends TenantAwareEntity {
     
     @Column(name = "diet_charge_at_time", precision = 10, scale = 2)
     private BigDecimal dietChargeAtTime;
+
+    @Version
+    @org.hibernate.annotations.ColumnDefault("0")
+    @Builder.Default
+    private Long version = 0L;
     
     @Column(name = "transfer_reason")
     private String transferReason;

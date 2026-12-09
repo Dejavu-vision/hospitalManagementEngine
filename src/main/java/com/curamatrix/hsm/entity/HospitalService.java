@@ -51,6 +51,7 @@ public class HospitalService extends TenantAwareEntity {
     @Column(name = "is_insurance_payable")
     private Boolean isInsurancePayable = true;
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "department_id")
     private Department department;

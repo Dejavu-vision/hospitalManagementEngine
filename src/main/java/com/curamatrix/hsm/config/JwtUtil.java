@@ -27,6 +27,8 @@ public class JwtUtil {
     @Value("${spring.profiles.active:}")
     private String activeProfiles;
 
+    private volatile SecretKey cachedSigningKey;
+
     @PostConstruct
     public void validateSecretOnStartup() {
         boolean isProd = activeProfiles != null && activeProfiles.contains("prod");
@@ -38,10 +40,16 @@ public class JwtUtil {
                 throw new IllegalStateException("JWT_SECRET is too short. Must be at least 32 characters (256 bits) for HMAC-SHA algorithms when running with 'prod' profile.");
             }
         }
+        this.cachedSigningKey = Keys.hmacShaKeyFor(secret.getBytes());
     }
 
     private SecretKey getSigningKey() {
-        return Keys.hmacShaKeyFor(secret.getBytes());
+        SecretKey key = cachedSigningKey;
+        if (key == null) {
+            key = Keys.hmacShaKeyFor(secret.getBytes());
+            cachedSigningKey = key;
+        }
+        return key;
     }
 
     /**

@@ -1,5 +1,6 @@
 package com.curamatrix.hsm.controller;
 
+import com.curamatrix.hsm.config.CacheConfig;
 import com.curamatrix.hsm.dto.request.AddBillingItemRequest;
 import com.curamatrix.hsm.dto.request.CollectPaymentRequest;
 import com.curamatrix.hsm.dto.response.BillingResponse;
@@ -14,6 +15,7 @@ import com.curamatrix.hsm.context.TenantContext;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
@@ -22,6 +24,7 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/billing")
+@PreAuthorize("hasAnyRole('RECEPTIONIST', 'ADMIN', 'DOCTOR', 'LAB_STAFF', 'SUPER_ADMIN')")
 @RequiredArgsConstructor
 public class BillingController {
 
@@ -132,6 +135,7 @@ public class BillingController {
     // ─── Registration / Case Paper Billing ───────────────────────────────────
 
     @PostMapping("/register/{patientId}")
+    @org.springframework.transaction.annotation.Transactional
     public ResponseEntity<BillingResponse> createRegistrationBilling(
             @PathVariable Long patientId,
             @RequestBody(required = false) Map<String, String> body) {
@@ -156,8 +160,10 @@ public class BillingController {
     }
 
     @PutMapping("/services/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
+    @org.springframework.cache.annotation.CacheEvict(cacheNames = CacheConfig.CACHE_HOSPITAL_SERVICES, allEntries = true)
     public ResponseEntity<HospitalService> updateService(@PathVariable Long id, @RequestBody HospitalService serviceData) {
-        HospitalService service = hospitalServiceRepository.findById(id)
+        HospitalService service = hospitalServiceRepository.findByIdAndTenantId(id, TenantContext.getTenantId())
                 .orElseThrow(() -> new RuntimeException("Service not found"));
 
         service.setPrice(serviceData.getPrice());

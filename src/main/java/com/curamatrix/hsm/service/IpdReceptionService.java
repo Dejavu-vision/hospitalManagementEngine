@@ -13,7 +13,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -43,37 +45,49 @@ public class IpdReceptionService {
         patientRepository.findByIdAndTenantId(patientId, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Patient", "id", patientId));
 
-        // 1. Doctors
-        List<DoctorSummary> doctors = doctorRepository.findByTenantId(tenantId).stream()
+        // 1. Doctors (1 query with JOIN FETCH user & department)
+        List<DoctorSummary> doctors = doctorRepository.findWithUserAndDepartmentByTenantId(tenantId).stream()
                 .map(this::mapDoctor)
                 .collect(Collectors.toList());
 
-        // 2. Wards → Rooms → Available Beds
-        List<WardWithBedsResponse> wards = wardRepository.findByTenantId(tenantId).stream()
+        // 2. Wards → Rooms → Available Beds (3 flat queries instead of nested Ward * Room N+1)
+        List<Ward> tenantWards = wardRepository.findByTenantId(tenantId);
+        List<Room> tenantRooms = roomRepository.findByTenantId(tenantId);
+        List<Bed> availableBeds = bedRepository.findByTenantIdAndStatus(tenantId, BedStatus.AVAILABLE);
+
+        Map<Long, List<Room>> roomsByWard = tenantRooms.stream()
+                .filter(r -> r.getWard() != null)
+                .collect(Collectors.groupingBy(r -> r.getWard().getId()));
+        Map<Long, List<Bed>> bedsByRoom = availableBeds.stream()
+                .filter(b -> b.getRoom() != null)
+                .collect(Collectors.groupingBy(b -> b.getRoom().getId()));
+        Map<com.curamatrix.hsm.enums.BedType, BigDecimal> priceByRoomType = new java.util.EnumMap<>(com.curamatrix.hsm.enums.BedType.class);
+
+        List<WardWithBedsResponse> wards = tenantWards.stream()
                 .map(ward -> {
-                    List<RoomWithBedsResponse> rooms = roomRepository
-                            .findByWardIdAndTenantId(ward.getId(), tenantId).stream()
+                    List<RoomWithBedsResponse> rooms = roomsByWard
+                            .getOrDefault(ward.getId(), Collections.emptyList()).stream()
                             .map(room -> {
-                                List<AvailableBedSummaryResponse> beds = bedRepository
-                                        .findByRoomIdAndTenantIdAndStatus(room.getId(), tenantId, BedStatus.AVAILABLE)
-                                        .stream()
-                                        .map(bed -> {
-                                            BigDecimal dailyPrice = null;
-                                            if (room.getRoomType() != null) {
-                                                try {
-                                                    dailyPrice = catalogResolver.resolveBedCharge(room.getRoomType(), tenantId).getPrice();
-                                                } catch (Exception e) {
-                                                    log.debug("No bed charge configured for room type {} of bed id {}: {}", 
-                                                            room.getRoomType(), bed.getId(), e.getMessage());
-                                                }
-                                            }
-                                            return AvailableBedSummaryResponse.builder()
-                                                    .bedId(bed.getId())
-                                                    .bedNumber(bed.getBedNumber())
-                                                    .status(bed.getStatus())
-                                                    .dailyPrice(dailyPrice)
-                                                    .build();
-                                        })
+                                BigDecimal roomPrice = null;
+                                if (room.getRoomType() != null) {
+                                    roomPrice = priceByRoomType.computeIfAbsent(room.getRoomType(), rt -> {
+                                        try {
+                                            return catalogResolver.resolveBedCharge(rt, tenantId).getPrice();
+                                        } catch (Exception e) {
+                                            log.debug("No bed charge configured for room type {}: {}", rt, e.getMessage());
+                                            return null;
+                                        }
+                                    });
+                                }
+                                final BigDecimal dailyPrice = roomPrice;
+                                List<AvailableBedSummaryResponse> beds = bedsByRoom
+                                        .getOrDefault(room.getId(), Collections.emptyList()).stream()
+                                        .map(bed -> AvailableBedSummaryResponse.builder()
+                                                .bedId(bed.getId())
+                                                .bedNumber(bed.getBedNumber())
+                                                .status(bed.getStatus())
+                                                .dailyPrice(dailyPrice)
+                                                .build())
                                         .collect(Collectors.toList());
                                 return RoomWithBedsResponse.builder()
                                         .roomId(room.getId())

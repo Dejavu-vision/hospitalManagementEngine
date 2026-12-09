@@ -78,6 +78,22 @@ public class QueueService {
                         .build()
         );
 
+        List<Long> docPatientIds = queue.stream()
+                .map(Appointment::getPatient)
+                .filter(Objects::nonNull)
+                .map(com.curamatrix.hsm.entity.Patient::getId)
+                .distinct()
+                .collect(Collectors.toList());
+        Map<Long, Boolean> casePaperValidMap = new HashMap<>();
+        if (!docPatientIds.isEmpty()) {
+            patientRegistrationRepository.findActiveByPatientIdsAndTenantId(docPatientIds, tenantId)
+                    .forEach(reg -> {
+                        if (reg.getPatient() != null) {
+                            casePaperValidMap.putIfAbsent(reg.getPatient().getId(), !reg.isExpired());
+                        }
+                    });
+        }
+
         return IntStream.range(0, queue.size())
                 .mapToObj(i -> {
                     Appointment a = queue.get(i);
@@ -86,7 +102,7 @@ public class QueueService {
                                       || x.getStatus() == AppointmentStatus.CHECKED_IN)
                             .collect(Collectors.toList());
                     int estWait = activeAhead.size() * AVG_CONSULTATION_MINUTES;
-                    return toRichQueueEntry(a, i + 1, estWait, activeQueues);
+                    return toRichQueueEntry(a, i + 1, estWait, activeQueues, casePaperValidMap);
                 })
                 .collect(Collectors.toList());
     }
@@ -253,25 +269,51 @@ public class QueueService {
                     .findFirst().orElse(null);
         }
 
-        QueueEntryResponse currentlyServing = serving != null
-                ? toRichQueueEntry(serving, 0, 0, activeQueues) : null;
-
         // Determine which doctor's queue to show in the centre panel
         Long queueDoctorId = selectedDoctorId != null ? selectedDoctorId
                 : (serving != null ? serving.getDoctor().getId()
                 : (!activeQueues.isEmpty() ? activeQueues.get(0).getDoctorId() : null));
 
-        // Waiting queue — ALL of today's appointments for the selected doctor
-        // (includes COMPLETED/NO_SHOW so the "Completed" tab works)
-        // docQueue is fetched once and reused for both waitingQueue and heldPatients
+        // Derive docQueue from already-loaded allToday (eliminates duplicate query)
+        List<Appointment> docQueue = Collections.emptyList();
+        if (queueDoctorId != null) {
+            docQueue = allToday.stream()
+                    .filter(a -> a.getDoctor() != null && queueDoctorId.equals(a.getDoctor().getId()))
+                    .sorted(Comparator
+                            .comparing(Appointment::getAppointmentDate, Comparator.nullsLast(Comparator.naturalOrder()))
+                            .thenComparingInt(a -> a.getType() == com.curamatrix.hsm.enums.AppointmentType.WALK_IN
+                                    && a.getTokenNumber() != null ? a.getTokenNumber() : 999999)
+                            .thenComparing(Appointment::getAppointmentTime, Comparator.nullsLast(Comparator.naturalOrder())))
+                    .collect(Collectors.toList());
+        }
+
+        // Batch preload case paper validity in 1 query for serving + docQueue
+        Set<Long> richPatientIds = new LinkedHashSet<>();
+        if (serving != null && serving.getPatient() != null) {
+            richPatientIds.add(serving.getPatient().getId());
+        }
+        docQueue.stream()
+                .filter(a -> a.getStatus() != AppointmentStatus.CANCELLED && a.getPatient() != null)
+                .forEach(a -> richPatientIds.add(a.getPatient().getId()));
+        Map<Long, Boolean> casePaperValidMap = new HashMap<>();
+        if (!richPatientIds.isEmpty()) {
+            patientRegistrationRepository
+                    .findActiveByPatientIdsAndTenantId(new ArrayList<>(richPatientIds), tenantId)
+                    .forEach(reg -> {
+                        if (reg.getPatient() != null) {
+                            casePaperValidMap.putIfAbsent(reg.getPatient().getId(), !reg.isExpired());
+                        }
+                    });
+        }
+
+        QueueEntryResponse currentlyServing = serving != null
+                ? toRichQueueEntry(serving, 0, 0, activeQueues, casePaperValidMap) : null;
+
+        // Waiting queue & held patients — derived from docQueue
         List<QueueEntryResponse> waitingQueue = new ArrayList<>();
         List<QueueEntryResponse> heldPatients = new ArrayList<>();
         String waitingQueueLabel = "Waiting Queue";
         if (queueDoctorId != null) {
-            List<Appointment> rawDocQueue = ((fromDate != null || toDate != null)
-                    ? appointmentRepository.findQueueByDoctorAndDateRangeAndTenant(queueDoctorId, effectiveFrom, effectiveTo, tenantId)
-                    : appointmentRepository.findTodayQueueByDoctorAndTenant(queueDoctorId, today, tenantId));
-            List<Appointment> docQueue = deduplicateAppointments(rawDocQueue);
             Doctor queueDoc = docQueue.isEmpty() ? null : docQueue.get(0).getDoctor();
             if (queueDoc != null && queueDoc.getDepartment() != null) {
                 waitingQueueLabel = "Waiting Queue — " + queueDoc.getDepartment().getName();
@@ -286,9 +328,7 @@ public class QueueService {
 
             for (int i = 0; i < docQueue.size(); i++) {
                 Appointment a = docQueue.get(i);
-                // Skip CANCELLED appointments — they should not appear in the queue table
                 if (a.getStatus() == AppointmentStatus.CANCELLED) continue;
-                // Estimate wait: count only BOOKED/CHECKED_IN patients ahead (not IN_PROGRESS)
                 int aheadIdx = activeDocQueue.indexOf(a);
                 int ahead = aheadIdx > 0
                         ? (int) activeDocQueue.subList(0, aheadIdx).stream()
@@ -296,11 +336,10 @@ public class QueueService {
                                       || x.getStatus() == AppointmentStatus.CHECKED_IN)
                             .count()
                         : 0;
-                waitingQueue.add(toRichQueueEntry(a, i + 1, ahead * AVG_CONSULTATION_MINUTES, activeQueues));
+                waitingQueue.add(toRichQueueEntry(a, i + 1, ahead * AVG_CONSULTATION_MINUTES, activeQueues, casePaperValidMap));
             }
 
-            // Build held patients list from the same docQueue (no extra DB fetch)
-            heldPatients = buildHeldPatients(docQueue, activeQueues, now);
+            heldPatients = buildHeldPatients(docQueue, activeQueues, now, casePaperValidMap);
         }
         long onHoldCount = heldPatients.size();
 
@@ -389,7 +428,8 @@ public class QueueService {
     }
 
     private QueueEntryResponse toRichQueueEntry(Appointment a, int position, int estWaitMinutes,
-                                                  List<QueueDashboardResponse.ActiveQueueSummary> activeQueues) {
+                                                  List<QueueDashboardResponse.ActiveQueueSummary> activeQueues,
+                                                  Map<Long, Boolean> casePaperValidMap) {
         String patientName = a.getPatient().getFirstName() + " " + a.getPatient().getLastName();
         String deptName = a.getDoctor().getDepartment() != null
                 ? a.getDoctor().getDepartment().getName() : "General";
@@ -425,12 +465,10 @@ public class QueueService {
         String patientAge = a.getPatient().getPatientCode() != null
                 ? a.getPatient().getPatientCode() : "";
 
-        // Case paper validity check
-        Long tenantId = TenantContext.getTenantId();
-        Boolean casePaperValid = patientRegistrationRepository
-                .findFirstByPatientIdAndTenantIdAndActiveTrueOrderByExpiresAtDesc(a.getPatient().getId(), tenantId)
-                .map(reg -> !reg.isExpired())
-                .orElse(false);
+        // Case paper validity from batch-preloaded map
+        Boolean casePaperValid = (a.getPatient() != null)
+                ? casePaperValidMap.getOrDefault(a.getPatient().getId(), false)
+                : false;
 
         return QueueEntryResponse.builder()
                 .appointmentId(a.getId())
@@ -596,12 +634,13 @@ public class QueueService {
     }
 
     private List<QueueEntryResponse> buildHeldPatients(List<Appointment> docQueue,
-            List<QueueDashboardResponse.ActiveQueueSummary> activeQueues, LocalDateTime now) {
+            List<QueueDashboardResponse.ActiveQueueSummary> activeQueues, LocalDateTime now,
+            Map<Long, Boolean> casePaperValidMap) {
         return docQueue.stream()
                 .filter(a -> a.getStatus() == AppointmentStatus.ON_HOLD)
                 .sorted(Comparator.comparing(Appointment::getHeldAt, Comparator.nullsLast(Comparator.naturalOrder())))
                 .map(a -> {
-                    QueueEntryResponse entry = toRichQueueEntry(a, 0, 0, activeQueues);
+                    QueueEntryResponse entry = toRichQueueEntry(a, 0, 0, activeQueues, casePaperValidMap);
                     int holdMins = 0;
                     if (a.getHeldAt() != null) {
                         holdMins = (int) ChronoUnit.MINUTES.between(a.getHeldAt(), now);

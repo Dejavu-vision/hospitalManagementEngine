@@ -197,6 +197,9 @@ public class BedManagementService {
         Long tenantId = TenantContext.getTenantId();
         List<Bed> allBeds = bedRepository.findByTenantId(tenantId);
         List<Ward> allWards = wardRepository.findByTenantId(tenantId);
+        Map<Long, Long> roomCountByWard = roomRepository.findByTenantId(tenantId).stream()
+                .filter(r -> r.getWard() != null)
+                .collect(Collectors.groupingBy(r -> r.getWard().getId(), Collectors.counting()));
 
         long total = allBeds.size();
         long available = allBeds.stream().filter(b -> b.getStatus() == BedStatus.AVAILABLE).count();
@@ -217,7 +220,7 @@ public class BedManagementService {
             long wClean = wardBeds.stream().filter(b -> b.getStatus() == BedStatus.CLEANING).count();
             long wMaint = wardBeds.stream().filter(b -> b.getStatus() == BedStatus.MAINTENANCE).count();
 
-            long roomCount = roomRepository.findByWardIdAndTenantId(ward.getId(), tenantId).size();
+            long roomCount = roomCountByWard.getOrDefault(ward.getId(), 0L);
 
             Map<String, Object> wd = new LinkedHashMap<>();
             wd.put("wardId", ward.getId());

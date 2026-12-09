@@ -28,4 +28,9 @@ public class IpdAdmissionSequence extends TenantAwareEntity {
     @Column(name = "last_sequence", nullable = false)
     @Builder.Default
     private Integer lastSequence = 0;
+
+    @Version
+    @org.hibernate.annotations.ColumnDefault("0")
+    @Builder.Default
+    private Long version = 0L;
 }

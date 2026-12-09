@@ -59,15 +59,16 @@ public class AppointmentService {
 
     @Transactional
     public AppointmentResponse bookAppointment(AppointmentRequest request) {
-        Patient patient = patientRepository.findByIdAndTenantId(request.getPatientId(), TenantContext.getTenantId())
+        Long tenantId = TenantContext.getTenantId();
+        Patient patient = patientRepository.findByIdAndTenantId(request.getPatientId(), tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Patient", "id", request.getPatientId()));
-        Doctor doctor = doctorRepository.findById(request.getDoctorId())
-                .or(() -> doctorRepository.findByUserId(request.getDoctorId()))
+        Doctor doctor = doctorRepository.findByIdAndTenantId(request.getDoctorId(), tenantId)
+                .or(() -> doctorRepository.findByUserIdAndTenantId(request.getDoctorId(), tenantId))
                 .orElseThrow(() -> new ResourceNotFoundException("Doctor", "id", request.getDoctorId()));
 
-        // Validate slot availability using resolved doctor id
+        // Validate slot availability using resolved doctor id within tenant
         appointmentRepository.findByDoctorAndDateAndTime(
-                doctor.getId(), request.getAppointmentDate(), request.getAppointmentTime())
+                doctor.getId(), request.getAppointmentDate(), request.getAppointmentTime(), tenantId)
                 .ifPresent(a -> {
                     throw new DuplicateResourceException(
                             "Time slot already booked for this doctor on " +
@@ -112,20 +113,13 @@ public class AppointmentService {
         // ── Resolve doctor by Doctor ID or User ID, with fallback to auto-assign ──
         Doctor doctor;
         if (request.getDoctorId() != null) {
-            doctor = doctorRepository.findById(request.getDoctorId())
-                    .or(() -> doctorRepository.findByUserId(request.getDoctorId()))
+            doctor = doctorRepository.findByIdAndTenantId(request.getDoctorId(), tenantId)
+                    .or(() -> doctorRepository.findByUserIdAndTenantId(request.getDoctorId(), tenantId))
                     .orElse(null);
 
             // If not found by ID or User ID, attempt fallback to department doctors
             if (doctor == null && request.getDepartmentId() != null) {
-                List<Doctor> candidates = doctorRepository.findPresentDoctorsByDepartmentAndTenant(
-                        request.getDepartmentId(), tenantId);
-                if (!candidates.isEmpty()) {
-                    doctor = candidates.stream()
-                            .min(Comparator.comparingLong(d ->
-                                    appointmentRepository.countActiveByDoctorAndDate(d.getId(), today, tenantId)))
-                            .orElse(candidates.get(0));
-                }
+                doctor = pickLeastBusyDoctor(request.getDepartmentId(), today, tenantId);
             }
 
             if (doctor == null) {
@@ -135,16 +129,10 @@ public class AppointmentService {
             if (request.getDepartmentId() == null) {
                 throw new IllegalArgumentException("Either doctorId or departmentId must be provided");
             }
-            List<Doctor> candidates = doctorRepository.findPresentDoctorsByDepartmentAndTenant(
-                    request.getDepartmentId(), tenantId);
-            if (candidates.isEmpty()) {
+            doctor = pickLeastBusyDoctor(request.getDepartmentId(), today, tenantId);
+            if (doctor == null) {
                 throw new ResourceNotFoundException("Doctor", "departmentId", request.getDepartmentId());
             }
-            // Pick least-busy doctor (fewest active appointments today)
-            doctor = candidates.stream()
-                    .min(Comparator.comparingLong(d ->
-                            appointmentRepository.countActiveByDoctorAndDate(d.getId(), today, tenantId)))
-                    .orElse(candidates.get(0));
         }
 
         final Doctor finalDoctor = doctor;
@@ -190,16 +178,12 @@ public class AppointmentService {
             nextToken = request.getBlockedTokenNumber();
             // The blocked token record will be marked ASSIGNED after appointment is saved (below)
         } else {
-            // Auto-increment — skip any currently blocked token numbers for this doctor
+            // Atomic sequence initialization avoids first-row race conditions on concurrent walk-ins
+            tokenSequenceRepository.initIfAbsent(today, tenantId, doctor.getId());
             WalkInTokenSequence seq = tokenSequenceRepository
                     .findForUpdate(today, tenantId, doctor.getId())
-                    .orElseGet(() -> {
-                        WalkInTokenSequence newSeq = WalkInTokenSequence.builder()
-                                .appointmentDate(today).lastToken(0).build();
-                        newSeq.setCounter(0);
-                        newSeq.setDoctorId(finalDoctor.getId());
-                        return newSeq;
-                    });
+                    .orElseThrow(() -> new IllegalStateException(
+                            "Failed to lock walk-in token sequence for doctor " + finalDoctor.getId()));
 
             // Increment, skipping blocked numbers for this doctor (max 100 attempts to avoid infinite loop)
             int candidate = seq.getLastToken() + 1;
@@ -241,26 +225,33 @@ public class AppointmentService {
         return response;
     }
 
+    @Transactional(readOnly = true)
     public AppointmentResponse getAppointmentById(Long id) {
-        Appointment appointment = appointmentRepository.findById(id)
+        Long tenantId = TenantContext.getTenantId();
+        Appointment appointment = appointmentRepository.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment", "id", id));
         return mapToResponse(appointment);
     }
 
+    @Transactional(readOnly = true)
     public Page<AppointmentResponse> getAppointments(LocalDate date, Long doctorId, Long patientId,
                                                      AppointmentStatus status, AppointmentType type, Pageable pageable) {
-        return appointmentRepository.findByFilters(date, doctorId, patientId, status, type, pageable)
+        Long tenantId = TenantContext.getTenantId();
+        return appointmentRepository.findByFilters(tenantId, date, doctorId, patientId, status, type, pageable)
                 .map(this::mapToResponse);
     }
 
+    @Transactional(readOnly = true)
     public SlotResponse getAvailableSlots(Long doctorId, LocalDate date) {
-        Doctor doctor = doctorRepository.findById(doctorId)
-                .or(() -> doctorRepository.findByUserId(doctorId))
+        Long tenantId = TenantContext.getTenantId();
+        Doctor doctor = doctorRepository.findByIdAndTenantId(doctorId, tenantId)
+                .or(() -> doctorRepository.findByUserIdAndTenantId(doctorId, tenantId))
                 .orElseThrow(() -> new ResourceNotFoundException("Doctor", "id", doctorId));
 
         List<String> allSlots = generateTimeSlots();
-        List<Appointment> bookedAppointments = appointmentRepository.findByDoctorIdAndAppointmentDate(
-                doctor.getId(), date, Pageable.unpaged()).getContent();
+        List<Appointment> bookedAppointments = appointmentRepository
+                .findByFilters(tenantId, date, doctor.getId(), null, null, null, Pageable.unpaged())
+                .getContent();
 
         List<String> bookedSlots = bookedAppointments.stream()
                 .filter(a -> a.getAppointmentTime() != null)
@@ -281,9 +272,11 @@ public class AppointmentService {
                 .build();
     }
 
+    @Transactional(readOnly = true)
     public List<AppointmentResponse> getTodayQueue(Long doctorId) {
         LocalDate today = LocalDate.now();
-        return appointmentRepository.findTodayQueueByDoctor(doctorId, today).stream()
+        Long tenantId = TenantContext.getTenantId();
+        return appointmentRepository.findTodayQueueByDoctorAndTenant(doctorId, today, tenantId).stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
     }
@@ -295,7 +288,8 @@ public class AppointmentService {
     @Transactional
     public AppointmentResponse updateStatus(Long id, AppointmentStatus newStatus,
                                              String cancellationReason) {
-        Appointment appointment = appointmentRepository.findById(id)
+        Long tenantId = TenantContext.getTenantId();
+        Appointment appointment = appointmentRepository.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment", "id", id));
         AppointmentStatus current = appointment.getStatus();
 
@@ -356,7 +350,6 @@ public class AppointmentService {
         
         // Broadcast the real-time update to receptionists/doctors
         try {
-            Long tenantId = TenantContext.getTenantId();
             if (tenantId != null && appointment.getDoctor() != null) {
                 queueEventService.broadcastQueueUpdate(tenantId, appointment.getDoctor().getId());
             }
@@ -369,7 +362,8 @@ public class AppointmentService {
 
     @Transactional
     public AppointmentResponse recallToken(Long id) {
-        Appointment appointment = appointmentRepository.findById(id)
+        Long tenantId = TenantContext.getTenantId();
+        Appointment appointment = appointmentRepository.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Appointment", "id", id));
 
         AppointmentStatus current = appointment.getStatus();
@@ -385,7 +379,6 @@ public class AppointmentService {
         recordStatusLog(appointment, current, AppointmentStatus.RECALLED, getCurrentUser());
         
         try {
-            Long tenantId = TenantContext.getTenantId();
             if (tenantId != null && appointment.getDoctor() != null) {
                 queueEventService.broadcastQueueUpdate(tenantId, appointment.getDoctor().getId());
             }
@@ -449,12 +442,12 @@ public class AppointmentService {
 
     @Transactional
     public AppointmentResponse reassignDoctor(Long appointmentId, Long newDoctorId, String position) {
-        Appointment appointment = appointmentRepository.findById(appointmentId)
-                .orElseThrow(() -> new ResourceNotFoundException("Appointment", "id", appointmentId));
-        Doctor newDoctor = doctorRepository.findById(newDoctorId)
-                .or(() -> doctorRepository.findByUserId(newDoctorId))
-                .orElseThrow(() -> new ResourceNotFoundException("Doctor", "id", newDoctorId));
         Long tenantId = TenantContext.getTenantId();
+        Appointment appointment = appointmentRepository.findByIdAndTenantId(appointmentId, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Appointment", "id", appointmentId));
+        Doctor newDoctor = doctorRepository.findByIdAndTenantId(newDoctorId, tenantId)
+                .or(() -> doctorRepository.findByUserIdAndTenantId(newDoctorId, tenantId))
+                .orElseThrow(() -> new ResourceNotFoundException("Doctor", "id", newDoctorId));
         LocalDate today = LocalDate.now();
 
         appointment.setDoctor(newDoctor);
@@ -483,7 +476,11 @@ public class AppointmentService {
         return mapToResponse(appointment);
     }
 
+    @Transactional(readOnly = true)
     public List<StatusLogResponse> getStatusLog(Long appointmentId) {
+        Long tenantId = TenantContext.getTenantId();
+        appointmentRepository.findByIdAndTenantId(appointmentId, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Appointment", "id", appointmentId));
         return statusLogRepository.findByAppointmentIdOrderByChangedAtAsc(appointmentId)
                 .stream()
                 .map(l -> StatusLogResponse.builder()
@@ -515,6 +512,17 @@ public class AppointmentService {
         }
 
         return slots;
+    }
+
+    private Doctor pickLeastBusyDoctor(Long departmentId, LocalDate today, Long tenantId) {
+        List<Doctor> candidates = doctorRepository.findPresentDoctorsByDepartmentAndTenant(departmentId, tenantId);
+        if (candidates.isEmpty()) return null;
+        java.util.Map<Long, Long> queueCountByDoc = new java.util.HashMap<>();
+        appointmentRepository.findQueueLengthsByDepartment(departmentId, today, tenantId)
+                .forEach(row -> queueCountByDoc.put(((Number) row[0]).longValue(), ((Number) row[1]).longValue()));
+        return candidates.stream()
+                .min(Comparator.comparingLong(d -> queueCountByDoc.getOrDefault(d.getId(), 0L)))
+                .orElse(candidates.get(0));
     }
 
     private User getCurrentUser() {

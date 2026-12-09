@@ -14,6 +14,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
 import java.nio.ByteBuffer;
+import java.time.Duration;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -24,8 +25,25 @@ public class TranscriptionWebSocketHandler extends BinaryWebSocketHandler {
 
     private final DeepgramKeyService deepgramKeyService;
 
+    // Shared HttpClient avoids leaking selector threads/pools on every consultation WebSocket
+    private final HttpClient sharedHttpClient = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(10))
+            .build();
+
     // Active client session -> Deepgram websocket connection
     private final ConcurrentHashMap<String, WebSocket> deepgramSessions = new ConcurrentHashMap<>();
+
+    private void safeSendText(WebSocketSession session, String payload) {
+        synchronized (session) {
+            if (session.isOpen()) {
+                try {
+                    session.sendMessage(new TextMessage(payload));
+                } catch (Exception e) {
+                    log.debug("Failed sending message to client session {}: {}", session.getId(), e.getMessage());
+                }
+            }
+        }
+    }
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) throws Exception {
@@ -41,36 +59,28 @@ public class TranscriptionWebSocketHandler extends BinaryWebSocketHandler {
 
         String keyToUse = deepgramKeyService.getApiKey();
 
-        // Connect to Deepgram's streaming WebSocket
-        // Let Deepgram auto-detect WebM/Opus container headers natively
+        // Connect to Deepgram's streaming WebSocket asynchronously without blocking Tomcat WS thread
         String deepgramUrl = "wss://api.deepgram.com/v1/listen" +
                 "?model=nova-2-medical" +
                 "&interim_results=true" +
                 "&punctuate=true" +
                 "&endpointing=300";
 
-        HttpClient httpClient = HttpClient.newHttpClient();
-        
-        try {
-            WebSocket deepgramWs = httpClient.newWebSocketBuilder()
-                    .header("Authorization", "Token " + keyToUse)
-                    .buildAsync(URI.create(deepgramUrl), new WebSocket.Listener() {
-                        @Override
-                        public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
-                            try {
-                                if (session.isOpen()) {
-                                    session.sendMessage(new TextMessage(data));
-                                }
-                            } catch (Exception e) {
-                                log.error("Error forwarding Deepgram response to client: {}", e.getMessage());
-                            }
-                            webSocket.request(1);
-                            return null;
-                        }
+        sharedHttpClient.newWebSocketBuilder()
+                .header("Authorization", "Token " + keyToUse)
+                .buildAsync(URI.create(deepgramUrl), new WebSocket.Listener() {
+                    @Override
+                    public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
+                        safeSendText(session, data.toString());
+                        webSocket.request(1);
+                        return null;
+                    }
 
-                        @Override
-                        public CompletionStage<?> onClose(WebSocket webSocket, int statusCode, String reason) {
-                            log.info("Deepgram closed connection for session {}: status={}, reason={}", session.getId(), statusCode, reason);
+                    @Override
+                    public CompletionStage<?> onClose(WebSocket webSocket, int statusCode, String reason) {
+                        log.info("Deepgram closed connection for session {}: status={}, reason={}", session.getId(), statusCode, reason);
+                        deepgramSessions.remove(session.getId());
+                        synchronized (session) {
                             try {
                                 if (session.isOpen()) {
                                     session.close(new CloseStatus(statusCode, reason));
@@ -78,54 +88,68 @@ public class TranscriptionWebSocketHandler extends BinaryWebSocketHandler {
                             } catch (Exception e) {
                                 log.error("Error closing client session: {}", e.getMessage());
                             }
-                            deepgramSessions.remove(session.getId());
-                            return null;
+                        }
+                        return null;
+                    }
+
+                    @Override
+                    public void onError(WebSocket webSocket, Throwable error) {
+                        String errorMsg = error.getMessage();
+                        log.error("Deepgram WebSocket error for session {}: {}", session.getId(), errorMsg);
+
+                        if (errorMsg != null && (errorMsg.contains("401") || errorMsg.contains("403") ||
+                                errorMsg.toLowerCase().contains("unauthorized") ||
+                                errorMsg.toLowerCase().contains("forbidden"))) {
+                            deepgramKeyService.recordFailure("Authentication error: " + errorMsg);
+                        } else {
+                            deepgramKeyService.recordFailure("Connection error: " + errorMsg);
                         }
 
-                        @Override
-                        public void onError(WebSocket webSocket, Throwable error) {
-                            String errorMsg = error.getMessage();
-                            log.error("Deepgram WebSocket error for session {}: {}", session.getId(), errorMsg);
-
-                            // Detect auth failures (expired/invalid key)
-                            if (errorMsg != null && (errorMsg.contains("401") || errorMsg.contains("403") ||
-                                    errorMsg.toLowerCase().contains("unauthorized") ||
-                                    errorMsg.toLowerCase().contains("forbidden"))) {
-                                deepgramKeyService.recordFailure("Authentication error: " + errorMsg);
-                            } else {
-                                deepgramKeyService.recordFailure("Connection error: " + errorMsg);
-                            }
-
+                        safeSendText(session, "{\"error\": \"Deepgram connection error\", \"message\": \""
+                                + (errorMsg != null ? errorMsg.replace("\"", "\\\"") : "") + "\"}");
+                        synchronized (session) {
                             try {
                                 if (session.isOpen()) {
-                                    session.sendMessage(new TextMessage("{\"error\": \"Deepgram connection error\", \"message\": \"" + errorMsg + "\"}"));
                                     session.close(CloseStatus.SERVER_ERROR);
                                 }
                             } catch (Exception e) {
-                                log.error("Error sending error message or closing client session: {}", e.getMessage());
+                                log.error("Error closing client session: {}", e.getMessage());
                             }
-                            deepgramSessions.remove(session.getId());
                         }
-                    }).join();
-
-            deepgramSessions.put(session.getId(), deepgramWs);
-            deepgramKeyService.recordSuccess();
-            log.info("Successfully tunneled session {} to Deepgram streaming API.", session.getId());
-
-        } catch (Exception e) {
-            String errorMsg = e.getMessage();
-            log.error("Failed to establish connection to Deepgram: {}", errorMsg, e);
-
-            // Detect handshake failures (often means expired or invalid key)
-            if (errorMsg != null && (errorMsg.contains("WebSocketHandshakeException") ||
-                    errorMsg.contains("401") || errorMsg.contains("403"))) {
-                deepgramKeyService.recordFailure("Handshake failed (key may be expired/invalid): " + errorMsg);
-            } else {
-                deepgramKeyService.recordFailure("Connection failed: " + errorMsg);
-            }
-
-            session.close(new CloseStatus(1011, "Failed to connect to speech engine: " + errorMsg));
-        }
+                        deepgramSessions.remove(session.getId());
+                    }
+                })
+                .whenComplete((deepgramWs, ex) -> {
+                    if (ex != null || deepgramWs == null) {
+                        String errorMsg = ex != null ? ex.getMessage() : "Unknown connection failure";
+                        log.error("Failed to establish connection to Deepgram: {}", errorMsg, ex);
+                        if (errorMsg != null && (errorMsg.contains("WebSocketHandshakeException") ||
+                                errorMsg.contains("401") || errorMsg.contains("403"))) {
+                            deepgramKeyService.recordFailure("Handshake failed (key may be expired/invalid): " + errorMsg);
+                        } else {
+                            deepgramKeyService.recordFailure("Connection failed: " + errorMsg);
+                        }
+                        synchronized (session) {
+                            try {
+                                if (session.isOpen()) {
+                                    session.close(new CloseStatus(1011, "Failed to connect to speech engine: " + errorMsg));
+                                }
+                            } catch (Exception closeEx) {
+                                log.debug("Close failed on Deepgram handshake error: {}", closeEx.getMessage());
+                            }
+                        }
+                        return;
+                    }
+                    if (!session.isOpen()) {
+                        try {
+                            deepgramWs.sendClose(WebSocket.NORMAL_CLOSURE, "Client already closed");
+                        } catch (Exception ignored) {}
+                        return;
+                    }
+                    deepgramSessions.put(session.getId(), deepgramWs);
+                    deepgramKeyService.recordSuccess();
+                    log.info("Successfully tunneled session {} to Deepgram streaming API.", session.getId());
+                });
     }
 
     @Override

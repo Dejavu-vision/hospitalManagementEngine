@@ -13,6 +13,15 @@ public interface DoctorRepository extends JpaRepository<Doctor, Long> {
 
     List<Doctor> findByDepartmentId(Long departmentId);
 
+    @Query(value = "SELECT d.* FROM doctors d JOIN users u ON d.user_id = u.id WHERE d.id = :doctorId AND u.tenant_id = :tenantId", nativeQuery = true)
+    Optional<Doctor> findByIdAndTenantId(@Param("doctorId") Long doctorId, @Param("tenantId") Long tenantId);
+
+    @Query(value = "SELECT d.* FROM doctors d JOIN users u ON d.user_id = u.id WHERE d.user_id = :userId AND u.tenant_id = :tenantId", nativeQuery = true)
+    Optional<Doctor> findByUserIdAndTenantId(@Param("userId") Long userId, @Param("tenantId") Long tenantId);
+
+    @Query("SELECT d FROM Doctor d JOIN FETCH d.user u LEFT JOIN FETCH d.department WHERE u.tenantId = :tenantId")
+    List<Doctor> findWithUserAndDepartmentByTenantId(@Param("tenantId") Long tenantId);
+
     @Query(value = "SELECT d.* FROM doctors d JOIN users u ON d.user_id = u.id WHERE d.department_id = :departmentId AND u.tenant_id = :tenantId", nativeQuery = true)
     List<Doctor> findByDepartmentIdAndTenantId(@Param("departmentId") Long departmentId, @Param("tenantId") Long tenantId);
 

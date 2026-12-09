@@ -40,8 +40,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String jwt = extractJwtFromRequest(request);
 
             if (StringUtils.hasText(jwt) && SecurityContextHolder.getContext().getAuthentication() == null) {
-                String username = jwtUtil.extractUsername(jwt);
                 Claims claims = jwtUtil.getAllClaims(jwt);
+                request.setAttribute("hsm.jwtClaims", claims);
+                String username = claims.getSubject();
 
                 // Authorities = role names (e.g. ROLE_ADMIN, ROLE_DOCTOR)
                 List<?> authorityClaims = claims.get("authorities", List.class);

@@ -9,13 +9,12 @@ import com.curamatrix.hsm.enums.AppointmentStatus;
 import com.curamatrix.hsm.repository.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.*;
-import java.util.stream.Collectors;
 
 /**
  * Reporting and analytics service.
@@ -37,6 +36,7 @@ public class ReportService {
     /**
      * Platform-wide summary: total tenants, active/suspended, total users, total patients.
      */
+    @Transactional(readOnly = true)
     public PlatformSummaryResponse getPlatformSummary() {
         long totalTenants = tenantRepository.count();
         long activeHospitals = tenantRepository.countByIsActive(true);
@@ -58,53 +58,55 @@ public class ReportService {
     // ─── Hospital Admin Reports ──────────────────────────────────
 
     /**
-     * Appointment statistics filtered by date range, with breakdown by doctor.
+     * Appointment statistics filtered by date range, strictly scoped to the current tenant
+     * and computed via SQL GROUP BY aggregation instead of day-by-day entity loops.
      */
+    @Transactional(readOnly = true)
     public AppointmentStatsResponse getAppointmentStats(LocalDate startDate, LocalDate endDate) {
-        // Get all appointments in range
-        Pageable unpaged = Pageable.unpaged();
-        List<Appointment> appointments = new ArrayList<>();
-
-        // If no dates provided, use last 30 days
+        Long tenantId = TenantContext.getTenantId();
         if (startDate == null) startDate = LocalDate.now().minusDays(30);
         if (endDate == null) endDate = LocalDate.now();
 
-        // Fetch appointments day by day in range (using existing filter method)
-        LocalDate current = startDate;
-        while (!current.isAfter(endDate)) {
-            appointments.addAll(
-                appointmentRepository.findByAppointmentDate(current, unpaged).getContent()
-            );
-            current = current.plusDays(1);
-        }
+        List<Object[]> rows = appointmentRepository.countDoctorStatusByDateRangeAndTenant(startDate, endDate, tenantId);
 
-        long total = appointments.size();
-        long completed = appointments.stream().filter(a -> a.getStatus() == AppointmentStatus.COMPLETED).count();
-        long cancelled = appointments.stream().filter(a -> a.getStatus() == AppointmentStatus.CANCELLED).count();
-        long booked = appointments.stream().filter(a -> a.getStatus() == AppointmentStatus.BOOKED).count();
-        long inProgress = appointments.stream().filter(a -> a.getStatus() == AppointmentStatus.IN_PROGRESS).count();
+        long total = 0;
+        long completed = 0;
+        long cancelled = 0;
+        long booked = 0;
+        long inProgress = 0;
+
+        Map<Long, Map<String, Object>> doctorMap = new LinkedHashMap<>();
+        for (Object[] row : rows) {
+            Long docId = (Long) row[0];
+            String docName = (String) row[1];
+            AppointmentStatus status = (AppointmentStatus) row[2];
+            long count = ((Number) row[3]).longValue();
+
+            total += count;
+            if (status == AppointmentStatus.COMPLETED) completed += count;
+            else if (status == AppointmentStatus.CANCELLED) cancelled += count;
+            else if (status == AppointmentStatus.BOOKED) booked += count;
+            else if (status == AppointmentStatus.IN_PROGRESS) inProgress += count;
+
+            Map<String, Object> docStat = doctorMap.computeIfAbsent(docId, id -> {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("doctorId", id);
+                m.put("doctorName", docName);
+                m.put("totalAppointments", 0L);
+                m.put("completed", 0L);
+                m.put("cancelled", 0L);
+                return m;
+            });
+            docStat.put("totalAppointments", (Long) docStat.get("totalAppointments") + count);
+            if (status == AppointmentStatus.COMPLETED) {
+                docStat.put("completed", (Long) docStat.get("completed") + count);
+            } else if (status == AppointmentStatus.CANCELLED) {
+                docStat.put("cancelled", (Long) docStat.get("cancelled") + count);
+            }
+        }
 
         double completionRate = total > 0 ? (double) completed / total * 100 : 0;
         double cancellationRate = total > 0 ? (double) cancelled / total * 100 : 0;
-
-        // Breakdown by doctor
-        Map<Long, List<Appointment>> byDoctor = appointments.stream()
-                .collect(Collectors.groupingBy(a -> a.getDoctor().getId()));
-
-        List<Map<String, Object>> doctorStats = byDoctor.entrySet().stream()
-                .map(entry -> {
-                    Map<String, Object> stats = new LinkedHashMap<>();
-                    Doctor doctor = entry.getValue().get(0).getDoctor();
-                    stats.put("doctorId", doctor.getId());
-                    stats.put("doctorName", doctor.getUser().getFullName());
-                    stats.put("totalAppointments", entry.getValue().size());
-                    stats.put("completed", entry.getValue().stream()
-                            .filter(a -> a.getStatus() == AppointmentStatus.COMPLETED).count());
-                    stats.put("cancelled", entry.getValue().stream()
-                            .filter(a -> a.getStatus() == AppointmentStatus.CANCELLED).count());
-                    return stats;
-                })
-                .collect(Collectors.toList());
 
         return AppointmentStatsResponse.builder()
                 .totalAppointments(total)
@@ -114,40 +116,47 @@ public class ReportService {
                 .inProgress(inProgress)
                 .completionRate(Math.round(completionRate * 10.0) / 10.0)
                 .cancellationRate(Math.round(cancellationRate * 10.0) / 10.0)
-                .byDoctor(doctorStats)
+                .byDoctor(new ArrayList<>(doctorMap.values()))
                 .build();
     }
 
     /**
-     * Doctor workload report: appointments per doctor, completion rate.
+     * Doctor workload report for the current tenant: 2 queries total (doctors + grouped today counts).
      */
+    @Transactional(readOnly = true)
     public DoctorWorkloadResponse getDoctorWorkload() {
-        List<Doctor> doctors = doctorRepository.findAll();
-        Pageable unpaged = Pageable.unpaged();
+        Long tenantId = TenantContext.getTenantId();
+        LocalDate today = LocalDate.now();
+        List<Doctor> doctors = doctorRepository.findWithUserAndDepartmentByTenantId(tenantId);
+        List<Object[]> todayRows = appointmentRepository.countDoctorStatusByDateRangeAndTenant(today, today, tenantId);
+
+        Map<Long, long[]> countsByDoctor = new HashMap<>(); // [total, completed, pending]
+        for (Object[] row : todayRows) {
+            Long docId = (Long) row[0];
+            AppointmentStatus status = (AppointmentStatus) row[2];
+            long count = ((Number) row[3]).longValue();
+            long[] bucket = countsByDoctor.computeIfAbsent(docId, k -> new long[3]);
+            bucket[0] += count;
+            if (status == AppointmentStatus.COMPLETED) {
+                bucket[1] += count;
+            } else if (status != AppointmentStatus.CANCELLED) {
+                bucket[2] += count;
+            }
+        }
 
         List<Map<String, Object>> doctorStats = doctors.stream()
                 .map(doctor -> {
+                    long[] counts = countsByDoctor.getOrDefault(doctor.getId(), new long[3]);
                     Map<String, Object> stats = new LinkedHashMap<>();
-                    List<Appointment> appointments = appointmentRepository
-                            .findByDoctorIdAndAppointmentDate(doctor.getId(), null, unpaged).getContent();
-
-                    // Get all appointments for this doctor (today)
-                    List<Appointment> todayAppts = appointmentRepository
-                            .findTodayQueueByDoctor(doctor.getId(), LocalDate.now());
-
                     stats.put("doctorId", doctor.getId());
                     stats.put("doctorName", doctor.getUser().getFullName());
-                    stats.put("department", doctor.getDepartment() != null ?
-                            doctor.getDepartment().getName() : "N/A");
-                    stats.put("todayAppointments", todayAppts.size());
-                    stats.put("todayCompleted", todayAppts.stream()
-                            .filter(a -> a.getStatus() == AppointmentStatus.COMPLETED).count());
-                    stats.put("todayPending", todayAppts.stream()
-                            .filter(a -> a.getStatus() != AppointmentStatus.COMPLETED &&
-                                    a.getStatus() != AppointmentStatus.CANCELLED).count());
+                    stats.put("department", doctor.getDepartment() != null ? doctor.getDepartment().getName() : "N/A");
+                    stats.put("todayAppointments", counts[0]);
+                    stats.put("todayCompleted", counts[1]);
+                    stats.put("todayPending", counts[2]);
                     return stats;
                 })
-                .collect(Collectors.toList());
+                .toList();
 
         return DoctorWorkloadResponse.builder()
                 .totalDoctors(doctors.size())
@@ -156,29 +165,36 @@ public class ReportService {
     }
 
     /**
-     * Patient registration trends: totals and monthly breakdown.
+     * Patient registration trends strictly scoped to the current tenant.
      */
+    @Transactional(readOnly = true)
     public PatientTrendResponse getPatientTrends() {
-        long totalPatients = patientRepository.count();
+        Long tenantId = TenantContext.getTenantId();
+        long totalPatients = patientRepository.countByTenantId(tenantId);
 
-        // Patients registered this month
-        LocalDate monthStart = LocalDate.now().withDayOfMonth(1);
-        LocalDate weekStart = LocalDate.now().minusDays(LocalDate.now().getDayOfWeek().getValue() - 1);
+        LocalDate today = LocalDate.now();
+        LocalDateTime monthStart = today.withDayOfMonth(1).atStartOfDay();
+        LocalDateTime weekStart = today.minusDays(today.getDayOfWeek().getValue() - 1L).atStartOfDay();
+        LocalDateTime sixMonthsStart = today.minusMonths(5).withDayOfMonth(1).atStartOfDay();
 
-        // Use a simple count approach since we don't have date-range queries
-        // In production, you'd add repository queries for date ranges
-        long patientsThisMonth = 0;
-        long patientsThisWeek = 0;
+        long patientsThisMonth = patientRepository.countByTenantIdAndRegisteredAtGreaterThanEqual(tenantId, monthStart);
+        long patientsThisWeek = patientRepository.countByTenantIdAndRegisteredAtGreaterThanEqual(tenantId, weekStart);
 
-        // Build monthly trend (last 6 months)
+        Map<String, Long> monthCounts = new HashMap<>();
+        for (Object[] row : patientRepository.countMonthlyRegistrationsByTenant(tenantId, sixMonthsStart)) {
+            int y = ((Number) row[0]).intValue();
+            int m = ((Number) row[1]).intValue();
+            long cnt = ((Number) row[2]).longValue();
+            monthCounts.put(y + "-" + m, cnt);
+        }
+
         List<Map<String, Object>> monthlyTrend = new ArrayList<>();
         for (int i = 5; i >= 0; i--) {
-            LocalDate monthDate = LocalDate.now().minusMonths(i);
+            LocalDate monthDate = today.minusMonths(i);
             Map<String, Object> monthData = new LinkedHashMap<>();
             monthData.put("month", monthDate.getMonth().name());
             monthData.put("year", monthDate.getYear());
-            // Placeholder — in production, use date-range queries
-            monthData.put("registrations", 0);
+            monthData.put("registrations", monthCounts.getOrDefault(monthDate.getYear() + "-" + monthDate.getMonthValue(), 0L));
             monthlyTrend.add(monthData);
         }
 

@@ -1,5 +1,6 @@
 package com.curamatrix.hsm.service;
 
+import com.curamatrix.hsm.config.CacheConfig;
 import com.curamatrix.hsm.context.TenantContext;
 import com.curamatrix.hsm.dto.request.DepartmentRequest;
 import com.curamatrix.hsm.dto.response.DoctorWithAvailabilityResponse;
@@ -15,6 +16,8 @@ import com.curamatrix.hsm.repository.HospitalServiceRepository;
 import com.curamatrix.hsm.entity.HospitalService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,6 +38,8 @@ public class DepartmentService {
 
     // ─── Department CRUD ─────────────────────────────────────────────────────
 
+    @Cacheable(cacheNames = CacheConfig.CACHE_DEPARTMENTS,
+               key = "T(com.curamatrix.hsm.context.TenantContext).getTenantId() != null ? T(com.curamatrix.hsm.context.TenantContext).getTenantId() : 'none'")
     public List<Department> getAllDepartments() {
         Long tenantId = TenantContext.getTenantId();
         return departmentRepository.findByTenantIdAndIsActiveTrue(tenantId);
@@ -47,6 +52,7 @@ public class DepartmentService {
     }
 
     @Transactional
+    @CacheEvict(cacheNames = CacheConfig.CACHE_DEPARTMENTS, allEntries = true)
     public Department createDepartment(DepartmentRequest request) {
         Long tenantId = TenantContext.getTenantId();
 
@@ -68,6 +74,7 @@ public class DepartmentService {
     }
 
     @Transactional
+    @CacheEvict(cacheNames = CacheConfig.CACHE_DEPARTMENTS, allEntries = true)
     public Department updateDepartment(Long id, DepartmentRequest request) {
         Long tenantId = TenantContext.getTenantId();
 
@@ -94,6 +101,7 @@ public class DepartmentService {
     }
 
     @Transactional
+    @CacheEvict(cacheNames = {CacheConfig.CACHE_DEPARTMENTS, CacheConfig.CACHE_HOSPITAL_SERVICES}, allEntries = true)
     public void deleteDepartment(Long id) {
         Long tenantId = TenantContext.getTenantId();
         Department department = departmentRepository.findByIdAndTenantId(id, tenantId)
@@ -119,18 +127,19 @@ public class DepartmentService {
         Long tenantId = TenantContext.getTenantId();
         LocalDate today = LocalDate.now();
         List<Doctor> doctors = doctorRepository.findByDepartmentIdAndTenantId(departmentId, tenantId);
-        return doctors.stream().map(d -> {
-            // Default to true (present) when no record exists
-            boolean present = availabilityRepository
-                    .findByDoctorIdAndAvailabilityDateAndTenantId(d.getId(), today, tenantId)
-                    .map(DoctorAvailability::getIsPresent).orElse(true);
-            return DoctorWithAvailabilityResponse.builder()
-                    .doctorId(d.getId())
-                    .doctorName(d.getUser().getFullName())
-                    .qualification(d.getQualification())
-                    .consultationFee(d.getConsultationFee())
-                    .isPresentToday(present)
-                    .build();
-        }).collect(Collectors.toList());
+        java.util.Map<Long, Boolean> availByDocId = availabilityRepository
+                .findByAvailabilityDateAndTenantId(today, tenantId)
+                .stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        da -> da.getDoctor().getId(),
+                        da -> Boolean.TRUE.equals(da.getIsPresent()),
+                        (a, b) -> a));
+        return doctors.stream().map(d -> DoctorWithAvailabilityResponse.builder()
+                .doctorId(d.getId())
+                .doctorName(d.getUser().getFullName())
+                .qualification(d.getQualification())
+                .consultationFee(d.getConsultationFee())
+                .isPresentToday(availByDocId.getOrDefault(d.getId(), true))
+                .build()).collect(Collectors.toList());
     }
 }

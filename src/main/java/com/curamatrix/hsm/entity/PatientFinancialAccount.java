@@ -43,6 +43,11 @@ public class PatientFinancialAccount extends TenantAwareEntity {
     @Builder.Default
     private FinancialStatus financialStatus = FinancialStatus.REGISTERED_UNPAID;
 
+    @Version
+    @org.hibernate.annotations.ColumnDefault("0")
+    @Builder.Default
+    private Long version = 0L;
+
     @Column(name = "last_payment_date")
     private LocalDateTime lastPaymentDate;
 
