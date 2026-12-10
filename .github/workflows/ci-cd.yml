@@ -125,6 +125,7 @@ jobs:
           WorkingDirectory=/opt/hsm
           EnvironmentFile=/opt/hsm/prod.env
           ExecStart=/usr/bin/java \
+            -Duser.timezone=Asia/Kolkata \
             -XX:+UseContainerSupport \
             -XX:MaxRAMPercentage=70.0 \
             -XX:InitialRAMPercentage=40.0 \
