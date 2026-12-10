@@ -340,4 +340,28 @@ class AiTemplateBuilderComprehensiveTest {
                 TemplateVersionDto.builder().parameters(List.of(TemplateParameterDto.builder().parameterName("  ").build())).build(),
                 TemplateProvenance.AI_SUGGESTED, "AI"));
     }
+
+    @Test
+    void oneClickAiOnboarding_populatesRbcMetadataAndUnverifiedMaleFemaleRanges() {
+        // 1. Hospital tenant cannot call MASTER onboarding
+        assertThrows(SecurityException.class, () -> aiService.onboardInvestigation(1L,
+                AiInvestigationOnboardingRequest.builder().targetScope("MASTER").prompt("RBC").build()));
+
+        // 2. Onboarding "RBC" fills Step 1-3 investigation metadata + template + Male/Female/Child ranges
+        AiInvestigationOnboardingResponse rbcResp = aiService.onboardInvestigation(null,
+                AiInvestigationOnboardingRequest.builder().targetScope("MASTER").prompt("RBC").build());
+        assertEquals(AiGenerationStatus.COMPLETED, rbcResp.getStatus());
+        assertNotNull(rbcResp.getSuggestedInvestigation());
+        assertEquals("RBC_COUNT", rbcResp.getSuggestedInvestigation().getCode());
+        assertEquals("Whole Blood (EDTA)", rbcResp.getSuggestedInvestigation().getSampleType());
+        assertNotNull(rbcResp.getSuggestedTemplate());
+        assertEquals(TemplateVersionStatus.AI_GENERATED, rbcResp.getSuggestedTemplate().getStatus());
+        assertFalse(rbcResp.getSuggestedTemplate().getParameters().isEmpty());
+
+        TemplateParameterDto rbcParam = rbcResp.getSuggestedTemplate().getParameters().get(0);
+        assertEquals("10^6/uL", rbcParam.getUnit());
+        assertTrue(rbcParam.getReferenceRanges().stream().anyMatch(r -> r.getGender() == Gender.MALE));
+        assertTrue(rbcParam.getReferenceRanges().stream().anyMatch(r -> r.getGender() == Gender.FEMALE));
+        assertTrue(rbcParam.getReferenceRanges().stream().allMatch(r -> !r.isVerifiedByProfessional()));
+    }
 }

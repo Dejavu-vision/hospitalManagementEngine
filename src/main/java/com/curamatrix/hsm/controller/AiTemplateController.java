@@ -51,6 +51,13 @@ public class AiTemplateController {
         return ResponseEntity.ok(aiService.generateOrExtract(null, req));
     }
 
+    @PostMapping("/api/super-admin/lab-master/ai/onboard-investigation")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ResponseEntity<AiInvestigationOnboardingResponse> onboardMaster(@RequestBody AiInvestigationOnboardingRequest req) {
+        req.setTargetScope("MASTER");
+        return ResponseEntity.ok(aiService.onboardInvestigation(null, req));
+    }
+
     @PostMapping("/api/super-admin/lab-master/ai/retry/{requestId}")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ResponseEntity<AiTemplateGenerationResponse> retryMaster(
@@ -99,6 +106,13 @@ public class AiTemplateController {
     public ResponseEntity<AiTemplateGenerationResponse> generateHospital(@RequestBody AiTemplateGenerateRequest req) {
         req.setTargetScope("HOSPITAL");
         return ResponseEntity.ok(aiService.generateOrExtract(TenantContext.getTenantId(), req));
+    }
+
+    @PostMapping("/api/lab-config/ai/onboard-investigation")
+    @PreAuthorize("hasAnyRole('ADMIN', 'LAB_STAFF')")
+    public ResponseEntity<AiInvestigationOnboardingResponse> onboardHospital(@RequestBody AiInvestigationOnboardingRequest req) {
+        req.setTargetScope("HOSPITAL");
+        return ResponseEntity.ok(aiService.onboardInvestigation(TenantContext.getTenantId(), req));
     }
 
     @PostMapping("/api/lab-config/ai/retry/{requestId}")

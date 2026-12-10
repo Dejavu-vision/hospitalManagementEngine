@@ -292,6 +292,396 @@ public class AiTemplateGenerationService {
         }
     }
 
+    @Transactional
+    public AiInvestigationOnboardingResponse onboardInvestigation(Long tenantId, AiInvestigationOnboardingRequest req) {
+        String scope = "MASTER".equalsIgnoreCase(req.getTargetScope()) ? "MASTER" : "HOSPITAL";
+        if ("MASTER".equals(scope) && tenantId != null) {
+            throw new SecurityException("Hospital users cannot invoke Master AI onboarding.");
+        }
+        TemplateSourceDocument doc = req.getSourceDocumentId() != null
+                ? documentService.getOwnedDocument(req.getSourceDocumentId(), tenantId)
+                : null;
+        String rawPrompt = (req.getPrompt() != null && !req.getPrompt().isBlank())
+                ? req.getPrompt().trim()
+                : (doc != null ? stripExtension(doc.getOriginalFileName()) : null);
+        if (rawPrompt == null || rawPrompt.isBlank()) {
+            throw new IllegalArgumentException("Enter an investigation name/prompt (e.g. 'RBC') or attach a sample document.");
+        }
+
+        User actor = auditService.resolveCurrentUser();
+        AiTemplateGenerationRequest genReq = requestRepository.save(AiTemplateGenerationRequest.builder()
+                .tenantId(tenantId)
+                .requestedByUserId(actor != null ? actor.getId() : null)
+                .requestedByName(actor != null ? actor.getFullName() : "Administrator")
+                .targetScope(scope)
+                .investigationName(rawPrompt.length() > 200 ? rawPrompt.substring(0, 200) : rawPrompt)
+                .categoryName(req.getCategoryName())
+                .instructions(rawPrompt)
+                .mode(doc != null ? AiGenerationMode.DOCUMENT_EXTRACT : AiGenerationMode.GENERATE)
+                .sourceDocument(doc)
+                .status(AiGenerationStatus.PENDING)
+                .build());
+
+        long start = System.currentTimeMillis();
+        try {
+            String providerChoice = configuredProvider != null ? configuredProvider.trim().toUpperCase(Locale.ROOT) : "AUTO";
+            if ("FAIL_SIMULATED".equals(providerChoice)) {
+                throw new IllegalStateException("Configured AI provider is unreachable (simulated failure).");
+            }
+            boolean hasGemini = geminiApiKey != null && !geminiApiKey.isBlank()
+                    && ("AUTO".equals(providerChoice) || "GEMINI".equals(providerChoice));
+            boolean hasOpenAi = openaiApiKey != null && !openaiApiKey.isBlank()
+                    && ("AUTO".equals(providerChoice) || "OPENAI".equals(providerChoice));
+
+            OnboardingOutcome outcome;
+            if (hasGemini || hasOpenAi) {
+                outcome = callLlmForOnboarding(genReq, req.getCategoryName(), doc, hasGemini);
+            } else {
+                outcome = synthesizeBuiltInOnboarding(genReq, req.getCategoryName(), doc);
+            }
+
+            TemplateProvenance prov = doc != null ? TemplateProvenance.DOCUMENT_EXTRACTED : TemplateProvenance.AI_SUGGESTED;
+            String srcRef = doc != null ? ("Document: " + doc.getOriginalFileName()) : ("AI Onboarding: " + outcome.provider());
+            List<String> valWarnings = validator.validateAndNormalize(outcome.template(), prov, srcRef);
+            List<String> allWarnings = new ArrayList<>();
+            if (outcome.warnings() != null) allWarnings.addAll(outcome.warnings());
+            allWarnings.addAll(valWarnings);
+
+            outcome.template().setStatus(TemplateVersionStatus.AI_GENERATED);
+            outcome.template().setSourceDocumentId(doc != null ? doc.getId() : null);
+            outcome.template().setAiGenerationRequestId(genReq.getId());
+
+            long elapsed = System.currentTimeMillis() - start;
+            genReq.setModelProvider(outcome.provider());
+            genReq.setModelName(outcome.model());
+            genReq.setStatus(AiGenerationStatus.COMPLETED);
+            genReq.setDurationMs(elapsed);
+            genReq.setCompletedAt(LocalDateTime.now());
+            requestRepository.save(genReq);
+
+            resultRepository.save(AiTemplateGenerationResult.builder()
+                    .request(genReq)
+                    .tenantId(tenantId)
+                    .structuredResponseJson(safeJson(outcome))
+                    .validationWarningsJson(safeJson(allWarnings))
+                    .extractedSummaryJson(safeJson(outcome.extractedSummary()))
+                    .acceptedByAdmin(false)
+                    .build());
+
+            return AiInvestigationOnboardingResponse.builder()
+                    .requestId(genReq.getId())
+                    .status(AiGenerationStatus.COMPLETED)
+                    .modelProvider(outcome.provider())
+                    .modelName(outcome.model())
+                    .durationMs(elapsed)
+                    .validationWarnings(allWarnings)
+                    .extractedSummary(outcome.extractedSummary())
+                    .suggestedInvestigation(outcome.investigation())
+                    .suggestedTemplate(outcome.template())
+                    .createdAt(genReq.getCreatedAt())
+                    .build();
+        } catch (Exception ex) {
+            long elapsed = System.currentTimeMillis() - start;
+            log.warn("AI investigation onboarding failed for requestId={}: {}", genReq.getId(), ex.getMessage());
+            genReq.setStatus(AiGenerationStatus.FAILED);
+            genReq.setDurationMs(elapsed);
+            genReq.setErrorMessage(ex.getMessage());
+            genReq.setCompletedAt(LocalDateTime.now());
+            requestRepository.save(genReq);
+
+            return AiInvestigationOnboardingResponse.builder()
+                    .requestId(genReq.getId())
+                    .status(AiGenerationStatus.FAILED)
+                    .modelProvider(configuredProvider)
+                    .durationMs(elapsed)
+                    .errorMessage(ex.getMessage())
+                    .validationWarnings(List.of("AI onboarding failed safely. You can still enter fields manually."))
+                    .createdAt(genReq.getCreatedAt())
+                    .build();
+        }
+    }
+
+    private OnboardingOutcome callLlmForOnboarding(AiTemplateGenerationRequest req, String categoryHint,
+                                                   TemplateSourceDocument doc, boolean useGemini) throws Exception {
+        StringBuilder sb = new StringBuilder();
+        sb.append("Create a COMPLETE hospital laboratory investigation setup AND report template draft as strict JSON.\n");
+        sb.append("User Request / Investigation Prompt: ").append(req.getInstructions()).append('\n');
+        if (categoryHint != null && !categoryHint.isBlank()) sb.append("Preferred Category: ").append(categoryHint).append('\n');
+        if (doc != null && doc.getExtractedRawText() != null && !doc.getExtractedRawText().isBlank()) {
+            sb.append("Uploaded Source Document (").append(doc.getOriginalFileName()).append("):\n").append(doc.getExtractedRawText()).append('\n');
+        }
+        sb.append("""
+                Return ONE strict JSON object with keys:
+                {
+                  "investigation": {
+                    "code": "SHORT_UPPERCASE_CODE",
+                    "name": "Standard Clinical Investigation Name",
+                    "categoryCode": "HEMATOLOGY|BIOCHEMISTRY|CLINICAL_PATHOLOGY|MICROBIOLOGY|IMMUNOLOGY|SEROLOGY|HISTOPATHOLOGY|CYTOLOGY|MOLECULAR",
+                    "categoryName": "Human Category Name",
+                    "subcategory": "Subcategory",
+                    "description": "Concise clinical description",
+                    "investigationType": "SINGLE or PANEL",
+                    "sampleType": "Whole Blood (EDTA), Serum, Urine, etc.",
+                    "tubeName": "Container / tube with volume",
+                    "tubeColor": "#hexcolor",
+                    "specimenRequirements": "Volume & storage requirements",
+                    "collectionInstructions": "Phlebotomy / collection guidance",
+                    "processingMethodology": "Standard analyzer or assay methodology",
+                    "turnaroundTime": "e.g. 2 Hours, 4 Hours, 48 Hours",
+                    "fastingRequired": false,
+                    "suggestedStandardPrice": 350
+                  },
+                  "template": {
+                    "templateName": "Investigation Report Template",
+                    "templateType": "SINGLE_VALUE|MULTI_PARAMETER|QUALITATIVE|CULTURE_SENSITIVITY|STRUCTURED_OBSERVATION|NARRATIVE",
+                    "headerNotes": "Method or specimen note",
+                    "footerNotes": "AI-suggested clinical draft — verify biological intervals before release.",
+                    "warnings": ["..."],
+                    "missingOrAmbiguousItems": ["..."],
+                    "parameters": [
+                      {
+                        "parameterCode": "CODE",
+                        "parameterName": "Parameter Name",
+                        "description": "...",
+                        "sectionGroup": "Section Heading",
+                        "resultType": "NUMERIC|WHOLE_NUMBER|DECIMAL|TEXT|DROPDOWN|SINGLE_SELECT|MULTI_SELECT|BOOLEAN|POSITIVE_NEGATIVE|REACTIVE_NON_REACTIVE|PRESENT_ABSENT|NORMAL_ABNORMAL|STRUCTURED_OBSERVATION|NARRATIVE|REPEATING_GROUP",
+                        "unit": "unit",
+                        "decimalPrecision": 2,
+                        "minPermitted": null,
+                        "maxPermitted": null,
+                        "criticalLow": null,
+                        "criticalHigh": null,
+                        "mandatory": true,
+                        "reportVisible": true,
+                        "displayOrder": 1,
+                        "defaultValue": null,
+                        "interpretationInstructions": "Brief clinical interpretation guide",
+                        "calculationFormula": null,
+                        "options": [{"optionValue":"...","optionLabel":"...","abnormal":false,"defaultSelected":false}],
+                        "referenceRanges": [
+                          {"gender":"MALE|FEMALE|null","ageGroup":"ADULT|CHILD|NEWBORN|INFANT|ELDERLY|ALL","unit":"...","lowValue":0,"highValue":0,"criticalLow":null,"criticalHigh":null,"qualitativeNormal":null,"displayText":"..."}
+                        ]
+                      }
+                    ]
+                  }
+                }
+                Rules: Always populate distinct MALE, FEMALE, and CHILD/PEDIATRIC referenceRanges whenever clinically different, plus criticalLow/criticalHigh thresholds where applicable. Never omit standard parameters.
+                """);
+
+        String jsonText;
+        String provider = useGemini ? "GEMINI" : "OPENAI";
+        String model = useGemini ? geminiModel : openaiModel;
+        HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).build();
+
+        if (useGemini) {
+            String url = "https://generativelanguage.googleapis.com/v1beta/models/" + geminiModel + ":generateContent?key=" + geminiApiKey;
+            List<Map<String, Object>> parts = new ArrayList<>();
+            parts.add(Map.of("text", sb.toString()));
+            if (doc != null && documentExtractor.isBinaryVisualFormat(doc.getOriginalFileName(), doc.getContentType())) {
+                byte[] fileBytes = Files.readAllBytes(Paths.get(doc.getStoragePath()));
+                parts.add(Map.of("inline_data", Map.of(
+                        "mime_type", doc.getContentType() != null ? doc.getContentType() : "application/pdf",
+                        "data", Base64.getEncoder().encodeToString(fileBytes)
+                )));
+            }
+            Map<String, Object> body = Map.of(
+                    "contents", List.of(Map.of("parts", parts)),
+                    "generationConfig", Map.of("temperature", 0.2, "response_mime_type", "application/json")
+            );
+            HttpResponse<String> resp = client.send(HttpRequest.newBuilder(URI.create(url))
+                    .timeout(Duration.ofSeconds(timeoutSeconds))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body))).build(),
+                    HttpResponse.BodyHandlers.ofString());
+            if (resp.statusCode() >= 400) throw new IllegalStateException("Gemini API returned HTTP " + resp.statusCode());
+            jsonText = objectMapper.readTree(resp.body()).path("candidates").path(0).path("content").path("parts").path(0).path("text").asText("");
+        } else {
+            String url = openaiBaseUrl.replaceAll("/+$", "") + "/chat/completions";
+            Map<String, Object> body = Map.of(
+                    "model", openaiModel,
+                    "temperature", 0.2,
+                    "response_format", Map.of("type", "json_object"),
+                    "messages", List.of(
+                            Map.of("role", "system", "content", "You are a principal LIMS medical informaticist returning strict JSON for investigation onboarding."),
+                            Map.of("role", "user", "content", sb.toString())
+                    )
+            );
+            HttpResponse<String> resp = client.send(HttpRequest.newBuilder(URI.create(url))
+                    .timeout(Duration.ofSeconds(timeoutSeconds))
+                    .header("Content-Type", "application/json")
+                    .header("Authorization", "Bearer " + openaiApiKey)
+                    .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body))).build(),
+                    HttpResponse.BodyHandlers.ofString());
+            if (resp.statusCode() >= 400) throw new IllegalStateException("OpenAI API returned HTTP " + resp.statusCode());
+            jsonText = objectMapper.readTree(resp.body()).path("choices").path(0).path("message").path("content").asText("");
+        }
+
+        String clean = jsonText.trim().replaceAll("^```(?:json)?\\s*", "").replaceAll("\\s*```$", "");
+        JsonNode root = objectMapper.readTree(clean);
+        AiInvestigationSuggestionDto inv = root.has("investigation")
+                ? objectMapper.treeToValue(root.get("investigation"), AiInvestigationSuggestionDto.class)
+                : inferInvestigationMetadata(req.getInstructions(), categoryHint, TemplateType.MULTI_PARAMETER);
+        JsonNode tplNode = root.has("template") ? root.get("template") : root;
+        TemplateVersionDto tpl = objectMapper.treeToValue(tplNode, TemplateVersionDto.class);
+        List<String> warnings = new ArrayList<>();
+        if (tplNode.has("warnings") && tplNode.get("warnings").isArray()) {
+            tplNode.get("warnings").forEach(w -> warnings.add(w.asText()));
+        }
+        return new OnboardingOutcome(provider, model, inv, tpl, warnings, null);
+    }
+
+    private OnboardingOutcome synthesizeBuiltInOnboarding(AiTemplateGenerationRequest req, String categoryHint, TemplateSourceDocument doc) {
+        AiDraftOutcome draftOutcome = doc != null
+                ? parseUploadedDocumentDeterministically(req, doc)
+                : synthesizeClinicalDraft(req);
+        AiInvestigationSuggestionDto inv = inferInvestigationMetadata(
+                req.getInstructions(),
+                categoryHint,
+                draftOutcome.draft().getTemplateType()
+        );
+        return new OnboardingOutcome(
+                draftOutcome.provider(),
+                draftOutcome.model(),
+                inv,
+                draftOutcome.draft(),
+                draftOutcome.warnings(),
+                draftOutcome.extractedSummary()
+        );
+    }
+
+    private AiInvestigationSuggestionDto inferInvestigationMetadata(String prompt, String categoryHint, TemplateType layout) {
+        String p = prompt != null ? prompt.trim() : "Investigation";
+        String low = p.toLowerCase(Locale.ROOT);
+        if (low.contains("cbc") || low.contains("complete blood")) {
+            return AiInvestigationSuggestionDto.builder()
+                    .code("CBC").name("Complete Blood Count (CBC)")
+                    .categoryCode("HEMATOLOGY").categoryName("Hematology").subcategory("Routine Hematology")
+                    .description("Comprehensive cellular blood assessment including Red Cell Indices, Total & Differential WBC, Platelets, and Smear review.")
+                    .investigationType("PANEL").sampleType("Whole Blood (EDTA)").tubeName("Lavender EDTA (2 mL)").tubeColor("#8b5cf6")
+                    .specimenRequirements("Mix gently by 8-10 inversions immediately after collection; process within 6 hours.")
+                    .collectionInstructions("Standard venous draw; reject clotted or hemolyzed specimens.")
+                    .processingMethodology("5-Part Automated Hematology Analyzer + Microscopy").turnaroundTime("2 Hours")
+                    .fastingRequired(false).suggestedStandardPrice(new BigDecimal("450"))
+                    .build();
+        }
+        if (low.contains("rbc") || low.contains("red blood cell") || low.contains("erythrocyte")) {
+            return AiInvestigationSuggestionDto.builder()
+                    .code("RBC_COUNT").name("Red Blood Cell (RBC) Count")
+                    .categoryCode("HEMATOLOGY").categoryName("Hematology").subcategory("Erythrocyte Assay")
+                    .description("Quantitative enumeration of circulating erythrocytes for evaluation of anemia, blood loss, and polycythemia.")
+                    .investigationType("SINGLE").sampleType("Whole Blood (EDTA)").tubeName("Lavender EDTA (2 mL)").tubeColor("#8b5cf6")
+                    .specimenRequirements("Minimum 1.5 mL whole blood in K2/K3 EDTA; avoid vigorous shaking.")
+                    .collectionInstructions("Venous collection; invert gently 8 times.")
+                    .processingMethodology("Automated Electrical Impedance / Optical Flow Cytometry").turnaroundTime("2 Hours")
+                    .fastingRequired(false).suggestedStandardPrice(new BigDecimal("220"))
+                    .build();
+        }
+        if (low.contains("thyroid") || low.contains("tsh") || low.contains("tft")) {
+            boolean singleTsh = "tsh".equals(low.trim());
+            return AiInvestigationSuggestionDto.builder()
+                    .code(singleTsh ? "TSH" : "THYROID_PROFILE")
+                    .name(singleTsh ? "Thyroid Stimulating Hormone (TSH)" : "Thyroid Function Profile (T3, T4, TSH)")
+                    .categoryCode("IMMUNOLOGY").categoryName("Immunology").subcategory("Endocrinology")
+                    .description("Quantitative endocrine assessment of pituitary-thyroid axis function.")
+                    .investigationType(singleTsh ? "SINGLE" : "PANEL")
+                    .sampleType("Serum").tubeName("Gold/Yellow SST (3.5 mL)").tubeColor("#eab308")
+                    .specimenRequirements("Minimum 1.0 mL clear serum; centrifuge after clot retraction.")
+                    .collectionInstructions("Morning draw preferred; record thyroid medications on requisition.")
+                    .processingMethodology("Chemiluminescence Immunoassay (CLIA)").turnaroundTime("4 Hours")
+                    .fastingRequired(false).suggestedStandardPrice(new BigDecimal(singleTsh ? "350" : "750"))
+                    .build();
+        }
+        if (low.contains("lipid") || low.contains("cholesterol")) {
+            return AiInvestigationSuggestionDto.builder()
+                    .code("LIPID_PROFILE").name("Lipid Profile")
+                    .categoryCode("BIOCHEMISTRY").categoryName("Biochemistry").subcategory("Cardiometabolic")
+                    .description("Fasting serum lipid panel measuring Total Cholesterol, Triglycerides, HDL, and calculated LDL.")
+                    .investigationType("PANEL").sampleType("Serum").tubeName("Gold/Yellow SST (3.5 mL)").tubeColor("#eab308")
+                    .specimenRequirements("1.5 mL non-hemolyzed serum.")
+                    .collectionInstructions("9-12 hours overnight fasting recommended (water permitted).")
+                    .processingMethodology("Enzymatic Colorimetric Photometry").turnaroundTime("4 Hours")
+                    .fastingRequired(true).suggestedStandardPrice(new BigDecimal("600"))
+                    .build();
+        }
+        if (low.contains("kft") || low.contains("renal") || low.contains("kidney")) {
+            return AiInvestigationSuggestionDto.builder()
+                    .code("KFT").name("Kidney Function Test (KFT / RFT)")
+                    .categoryCode("BIOCHEMISTRY").categoryName("Biochemistry").subcategory("Renal Panel")
+                    .description("Renal biochemistry & electrolyte assessment including Urea, Creatinine, Uric Acid, Sodium, and Potassium.")
+                    .investigationType("PANEL").sampleType("Serum").tubeName("Gold/Yellow SST (3.5 mL)").tubeColor("#eab308")
+                    .specimenRequirements("1.5 mL serum; separate from cells within 2 hours to avoid spurious hyperkalemia.")
+                    .collectionInstructions("Avoid tourniquet stasis during venipuncture.")
+                    .processingMethodology("Automated Clinical Chemistry & ISE").turnaroundTime("4 Hours")
+                    .fastingRequired(false).suggestedStandardPrice(new BigDecimal("650"))
+                    .build();
+        }
+        if (low.contains("liver") || low.contains("lft")) {
+            return AiInvestigationSuggestionDto.builder()
+                    .code("LFT").name("Liver Function Test (LFT)")
+                    .categoryCode("BIOCHEMISTRY").categoryName("Biochemistry").subcategory("Hepatic Panel")
+                    .description("Composite hepatobiliary enzyme, bilirubin, and serum protein panel.")
+                    .investigationType("PANEL").sampleType("Serum").tubeName("Gold/Yellow SST (3.5 mL)").tubeColor("#eab308")
+                    .specimenRequirements("1.5 mL serum; protect from bright light to prevent bilirubin degradation.")
+                    .collectionInstructions("Avoid hemolysis.")
+                    .processingMethodology("Automated UV-Kinetic & Diazo Photometry").turnaroundTime("4 Hours")
+                    .fastingRequired(false).suggestedStandardPrice(new BigDecimal("700"))
+                    .build();
+        }
+        if (low.contains("urine")) {
+            return AiInvestigationSuggestionDto.builder()
+                    .code("URINE_ROUTINE").name("Urine Routine & Microscopy")
+                    .categoryCode("CLINICAL_PATHOLOGY").categoryName("Clinical Pathology").subcategory("Urinalysis")
+                    .description("Physical, chemical dipstick, and microscopic sediment examination of urine.")
+                    .investigationType("SINGLE").sampleType("Mid-stream Urine").tubeName("Sterile Wide-Mouth Urine Container (30 mL)").tubeColor("#f59e0b")
+                    .specimenRequirements("Minimum 10 mL fresh first-morning or mid-stream clean-catch urine.")
+                    .collectionInstructions("Deliver to lab within 1 hour of collection or refrigerate at 2-8°C.")
+                    .processingMethodology("Reflectance Photometry Dipstick & Brightfield Microscopy").turnaroundTime("2 Hours")
+                    .fastingRequired(false).suggestedStandardPrice(new BigDecimal("180"))
+                    .build();
+        }
+        if (low.contains("culture") || low.contains("sensitivity")) {
+            return AiInvestigationSuggestionDto.builder()
+                    .code("CULTURE_AST").name(capitalizeWords(p))
+                    .categoryCode("MICROBIOLOGY").categoryName("Microbiology").subcategory("Bacteriology")
+                    .description("Aerobic culture incubation, pathogen identification, and antimicrobial susceptibility testing.")
+                    .investigationType("SINGLE").sampleType("Sterile Clinical Specimen").tubeName("Sterile Culture Bottle / Container").tubeColor("#ef4444")
+                    .specimenRequirements("Collect under strict asepsis prior to initiating antibiotic therapy.")
+                    .collectionInstructions("Disinfect venipuncture/collection site thoroughly; transport promptly at ambient temperature.")
+                    .processingMethodology("Automated Blood/Culture Incubation & Kirby-Bauer / MIC AST").turnaroundTime("48-72 Hours")
+                    .fastingRequired(false).suggestedStandardPrice(new BigDecimal("950"))
+                    .build();
+        }
+        String code = toCode(p, 1);
+        boolean isPanel = layout == TemplateType.MULTI_PARAMETER;
+        return AiInvestigationSuggestionDto.builder()
+                .code(code)
+                .name(capitalizeWords(p))
+                .categoryCode(categoryHint != null && !categoryHint.isBlank() ? toCode(categoryHint, 1) : "BIOCHEMISTRY")
+                .categoryName(categoryHint != null && !categoryHint.isBlank() ? categoryHint : "Biochemistry")
+                .subcategory("Laboratory Assay")
+                .description("AI-assisted configuration for " + capitalizeWords(p) + ". Verify specimen rules and biological ranges prior to clinical release.")
+                .investigationType(isPanel ? "PANEL" : "SINGLE")
+                .sampleType("Serum")
+                .tubeName("Gold/Yellow SST (3.5 mL)")
+                .tubeColor("#eab308")
+                .specimenRequirements("Minimum 1.0 mL serum; transport at 2-8°C if delayed.")
+                .collectionInstructions("Standard sterile venipuncture.")
+                .processingMethodology("Automated Laboratory Analyzer")
+                .turnaroundTime("4 Hours")
+                .fastingRequired(false)
+                .suggestedStandardPrice(new BigDecimal("400"))
+                .build();
+    }
+
+    public record OnboardingOutcome(
+            String provider,
+            String model,
+            AiInvestigationSuggestionDto investigation,
+            TemplateVersionDto template,
+            List<String> warnings,
+            AiExtractedSummaryDto extractedSummary
+    ) {}
+
     @Transactional(readOnly = true)
     public List<AiTemplateGenerationResponse> listHistory(Long tenantId, String scope, Long targetInvestigationId) {
         List<AiTemplateGenerationRequest> reqs;
@@ -425,10 +815,11 @@ public class AiTemplateGenerationService {
                 Rules:
                 1. Supported templateType: SINGLE_VALUE, MULTI_PARAMETER, QUALITATIVE, CULTURE_SENSITIVITY, STRUCTURED_OBSERVATION, NARRATIVE.
                 2. Supported resultType: NUMERIC, WHOLE_NUMBER, DECIMAL, TEXT, DROPDOWN, SINGLE_SELECT, MULTI_SELECT, BOOLEAN, POSITIVE_NEGATIVE, REACTIVE_NON_REACTIVE, PRESENT_ABSENT, NORMAL_ABNORMAL, STRUCTURED_OBSERVATION, NARRATIVE, REPEATING_GROUP.
-                3. If reading an uploaded document, do NOT guess unreadable values; list uncertainties in missingOrAmbiguousItems.
-                4. Output JSON keys:
+                3. Populate standard referenceRanges (with separate MALE, FEMALE, and PEDIATRIC/CHILD or ALL entries whenever clinically distinct), criticalLow/criticalHigh panic limits, minPermitted/maxPermitted bounds, calculationFormula, and units for every numeric assay. All AI-populated ranges remain drafts requiring laboratory professional review before publishing.
+                4. If reading an uploaded document, do NOT guess unreadable values; list uncertainties in missingOrAmbiguousItems.
+                5. Output JSON keys:
                    templateName, templateType, headerNotes, footerNotes, warnings (array), missingOrAmbiguousItems (array),
-                   parameters: [{ parameterCode, parameterName, description, sectionGroup, resultType, unit, decimalPrecision, mandatory, reportVisible, displayOrder, defaultValue, interpretationInstructions, calculationFormula, structureConfigJson, options:[{optionValue,optionLabel,abnormal,defaultSelected}], referenceRanges:[{gender,ageGroup,unit,lowValue,highValue,criticalLow,criticalHigh,qualitativeNormal,displayText}] }]
+                   parameters: [{ parameterCode, parameterName, description, sectionGroup, resultType, unit, decimalPrecision, minPermitted, maxPermitted, criticalLow, criticalHigh, mandatory, reportVisible, displayOrder, defaultValue, interpretationInstructions, calculationFormula, structureConfigJson, options:[{optionValue,optionLabel,abnormal,defaultSelected}], referenceRanges:[{gender,ageGroup,unit,lowValue,highValue,criticalLow,criticalHigh,qualitativeNormal,displayText}] }]
                 """);
         return sb.toString();
     }
@@ -665,21 +1056,119 @@ public class AiTemplateGenerationService {
         warnings.add("AI-generated template suggestions are starting drafts, not validated clinical standards. Configure and verify laboratory reference intervals prior to publishing.");
 
         if (nameLower.contains("cbc") || nameLower.contains("complete blood")) {
-            params.add(aiParam("HB", "Hemoglobin", "Red Cell Indices", ParameterResultType.DECIMAL, "g/dL", 1, true, 1, "Requires Sex & Age-specific clinical limits"));
-            params.add(aiParam("RBC", "RBC Count", "Red Cell Indices", ParameterResultType.DECIMAL, "10^6/uL", 2, true, 2, null));
-            params.add(aiParam("HCT", "Hematocrit (PCV)", "Red Cell Indices", ParameterResultType.DECIMAL, "%", 1, true, 3, null));
-            params.add(aiParam("MCV", "Mean Corpuscular Volume (MCV)", "Red Cell Indices", ParameterResultType.DECIMAL, "fL", 1, true, 4, null));
-            params.add(aiParam("MCH", "MCH", "Red Cell Indices", ParameterResultType.DECIMAL, "pg", 1, true, 5, "Calculated: (HB * 10) / RBC"));
+            params.add(aiParamWithRanges("HB", "Hemoglobin", "Red Cell Indices", ParameterResultType.DECIMAL, "g/dL", 1, true, 1,
+                    "AI-suggested biological interval — verify before publishing.",
+                    List.of(
+                            aiRange(Gender.MALE, RangeAgeGroup.ADULT, "g/dL", "13.0", "17.0", "7.0", "20.0", "13.0 - 17.0 g/dL"),
+                            aiRange(Gender.FEMALE, RangeAgeGroup.ADULT, "g/dL", "12.0", "15.5", "7.0", "20.0", "12.0 - 15.5 g/dL"),
+                            aiRange(null, RangeAgeGroup.CHILD, "g/dL", "11.5", "15.5", "7.0", "20.0", "11.5 - 15.5 g/dL")
+                    )));
+            params.add(aiParamWithRanges("RBC", "RBC Count", "Red Cell Indices", ParameterResultType.DECIMAL, "10^6/uL", 2, true, 2,
+                    "AI-suggested biological interval — verify before publishing.",
+                    List.of(
+                            aiRange(Gender.MALE, RangeAgeGroup.ADULT, "10^6/uL", "4.5", "5.9", "2.0", "8.0", "4.5 - 5.9 x10^6/uL"),
+                            aiRange(Gender.FEMALE, RangeAgeGroup.ADULT, "10^6/uL", "4.1", "5.1", "2.0", "8.0", "4.1 - 5.1 x10^6/uL"),
+                            aiRange(null, RangeAgeGroup.CHILD, "10^6/uL", "4.0", "5.2", "2.0", "8.0", "4.0 - 5.2 x10^6/uL")
+                    )));
+            params.add(aiParamWithRanges("HCT", "Hematocrit (PCV)", "Red Cell Indices", ParameterResultType.DECIMAL, "%", 1, true, 3, null,
+                    List.of(
+                            aiRange(Gender.MALE, RangeAgeGroup.ADULT, "%", "40.0", "50.0", "20.0", "65.0", "40 - 50 %"),
+                            aiRange(Gender.FEMALE, RangeAgeGroup.ADULT, "%", "36.0", "44.0", "20.0", "65.0", "36 - 44 %")
+                    )));
+            params.add(aiParamWithRanges("MCV", "Mean Corpuscular Volume (MCV)", "Red Cell Indices", ParameterResultType.DECIMAL, "fL", 1, true, 4, null,
+                    List.of(aiRange(null, RangeAgeGroup.ALL, "fL", "80.0", "100.0", null, null, "80 - 100 fL"))));
+            params.add(aiParamWithRanges("MCH", "MCH", "Red Cell Indices", ParameterResultType.DECIMAL, "pg", 1, true, 5, "Calculated: (HB * 10) / RBC",
+                    List.of(aiRange(null, RangeAgeGroup.ALL, "pg", "27.0", "32.0", null, null, "27 - 32 pg"))));
             params.get(params.size() - 1).setCalculationFormula("(HB * 10) / RBC");
-            params.add(aiParam("MCHC", "MCHC", "Red Cell Indices", ParameterResultType.DECIMAL, "g/dL", 1, true, 6, null));
-            params.add(aiParam("WBC", "Total WBC Count", "Leukocytes", ParameterResultType.WHOLE_NUMBER, "cells/uL", 0, true, 7, "Configure critical panic low/high limits"));
-            params.add(aiParam("NEUT", "Neutrophils", "Differential Count", ParameterResultType.DECIMAL, "%", 1, true, 8, null));
-            params.add(aiParam("LYMPH", "Lymphocytes", "Differential Count", ParameterResultType.DECIMAL, "%", 1, true, 9, null));
-            params.add(aiParam("MONO", "Monocytes", "Differential Count", ParameterResultType.DECIMAL, "%", 1, true, 10, null));
-            params.add(aiParam("EOS", "Eosinophils", "Differential Count", ParameterResultType.DECIMAL, "%", 1, true, 11, null));
-            params.add(aiParam("BASO", "Basophils", "Differential Count", ParameterResultType.DECIMAL, "%", 1, false, 12, null));
-            params.add(aiParam("PLT", "Platelet Count", "Platelets", ParameterResultType.WHOLE_NUMBER, "10^3/uL", 0, true, 13, "Configure critical thrombocytopenia threshold"));
+            params.add(aiParamWithRanges("MCHC", "MCHC", "Red Cell Indices", ParameterResultType.DECIMAL, "g/dL", 1, true, 6, null,
+                    List.of(aiRange(null, RangeAgeGroup.ALL, "g/dL", "32.0", "36.0", null, null, "32 - 36 g/dL"))));
+            TemplateParameterDto wbcParam = aiParamWithRanges("WBC", "Total WBC Count", "Leukocytes", ParameterResultType.WHOLE_NUMBER, "cells/uL", 0, true, 7,
+                    "Verify critical panic low/high limits",
+                    List.of(
+                            aiRange(null, RangeAgeGroup.ADULT, "cells/uL", "4000", "11000", "1500", "30000", "4,000 - 11,000 cells/uL"),
+                            aiRange(null, RangeAgeGroup.CHILD, "cells/uL", "5000", "14500", "1500", "30000", "5,000 - 14,500 cells/uL")
+                    ));
+            wbcParam.setCriticalLow(new BigDecimal("1500"));
+            wbcParam.setCriticalHigh(new BigDecimal("30000"));
+            params.add(wbcParam);
+            params.add(aiParamWithRanges("NEUT", "Neutrophils", "Differential Count", ParameterResultType.DECIMAL, "%", 1, true, 8, null,
+                    List.of(aiRange(null, RangeAgeGroup.ALL, "%", "40", "75", null, null, "40 - 75 %"))));
+            params.add(aiParamWithRanges("LYMPH", "Lymphocytes", "Differential Count", ParameterResultType.DECIMAL, "%", 1, true, 9, null,
+                    List.of(aiRange(null, RangeAgeGroup.ALL, "%", "20", "45", null, null, "20 - 45 %"))));
+            params.add(aiParamWithRanges("MONO", "Monocytes", "Differential Count", ParameterResultType.DECIMAL, "%", 1, true, 10, null,
+                    List.of(aiRange(null, RangeAgeGroup.ALL, "%", "2", "10", null, null, "2 - 10 %"))));
+            params.add(aiParamWithRanges("EOS", "Eosinophils", "Differential Count", ParameterResultType.DECIMAL, "%", 1, true, 11, null,
+                    List.of(aiRange(null, RangeAgeGroup.ALL, "%", "1", "6", null, null, "1 - 6 %"))));
+            params.add(aiParamWithRanges("BASO", "Basophils", "Differential Count", ParameterResultType.DECIMAL, "%", 1, false, 12, null,
+                    List.of(aiRange(null, RangeAgeGroup.ALL, "%", "0", "2", null, null, "0 - 2 %"))));
+            TemplateParameterDto pltParam = aiParamWithRanges("PLT", "Platelet Count", "Platelets", ParameterResultType.WHOLE_NUMBER, "10^3/uL", 0, true, 13,
+                    "Verify critical thrombocytopenia threshold",
+                    List.of(aiRange(null, RangeAgeGroup.ALL, "10^3/uL", "150", "450", "20", "1000", "150 - 450 x10^3/uL")));
+            pltParam.setCriticalLow(new BigDecimal("20"));
+            pltParam.setCriticalHigh(new BigDecimal("1000"));
+            params.add(pltParam);
             params.add(aiParam("SMEAR_NOTE", "Peripheral Smear Morphology", "Microscopy", ParameterResultType.NARRATIVE, "", 0, false, 14, null));
+        } else if (nameLower.contains("rbc") || nameLower.contains("red blood cell") || nameLower.contains("erythrocyte")) {
+            layout = TemplateType.SINGLE_VALUE;
+            TemplateParameterDto rbc = aiParamWithRanges("RBC_COUNT", "Red Blood Cell (RBC) Count", "Hematology Assay",
+                    ParameterResultType.DECIMAL, "10^6/uL", 2, true, 1,
+                    "AI-suggested Male, Female, and Pediatric intervals — verify against analyzer kit insert.",
+                    List.of(
+                            aiRange(Gender.MALE, RangeAgeGroup.ADULT, "10^6/uL", "4.5", "5.9", "2.0", "8.0", "4.5 - 5.9 x10^6/uL"),
+                            aiRange(Gender.FEMALE, RangeAgeGroup.ADULT, "10^6/uL", "4.1", "5.1", "2.0", "8.0", "4.1 - 5.1 x10^6/uL"),
+                            aiRange(null, RangeAgeGroup.CHILD, "10^6/uL", "4.0", "5.2", "2.0", "8.0", "4.0 - 5.2 x10^6/uL"),
+                            aiRange(null, RangeAgeGroup.NEWBORN, "10^6/uL", "4.8", "7.1", "2.5", "8.5", "4.8 - 7.1 x10^6/uL")
+                    ));
+            rbc.setMinPermitted(new BigDecimal("0.5"));
+            rbc.setMaxPermitted(new BigDecimal("12.0"));
+            rbc.setCriticalLow(new BigDecimal("2.0"));
+            rbc.setCriticalHigh(new BigDecimal("8.0"));
+            rbc.setInterpretationInstructions("Low RBC suggests anemia, acute hemorrhage, or marrow suppression; elevated levels occur in polycythemia or dehydration.");
+            params.add(rbc);
+        } else if (nameLower.contains("thyroid") || nameLower.contains("tsh") || nameLower.contains("tft")) {
+            params.add(aiParamWithRanges("TSH", "Thyroid Stimulating Hormone (TSH)", "Thyroid Panel", ParameterResultType.DECIMAL, "uIU/mL", 2, true, 1,
+                    "Verify assay-specific chemiluminescence reference intervals.",
+                    List.of(
+                            aiRange(null, RangeAgeGroup.ADULT, "uIU/mL", "0.40", "4.20", "0.05", "50.0", "0.40 - 4.20 uIU/mL"),
+                            aiRange(null, RangeAgeGroup.CHILD, "uIU/mL", "0.70", "6.40", "0.05", "50.0", "0.70 - 6.40 uIU/mL")
+                    )));
+            if (!nameLower.equals("tsh")) {
+                params.add(aiParamWithRanges("FT3", "Free Triiodothyronine (Free T3)", "Thyroid Panel", ParameterResultType.DECIMAL, "pg/mL", 2, true, 2, null,
+                        List.of(aiRange(null, RangeAgeGroup.ALL, "pg/mL", "2.3", "4.2", null, null, "2.3 - 4.2 pg/mL"))));
+                params.add(aiParamWithRanges("FT4", "Free Thyroxine (Free T4)", "Thyroid Panel", ParameterResultType.DECIMAL, "ng/dL", 2, true, 3, null,
+                        List.of(aiRange(null, RangeAgeGroup.ALL, "ng/dL", "0.89", "1.76", null, null, "0.89 - 1.76 ng/dL"))));
+            }
+        } else if (nameLower.contains("lipid") || nameLower.contains("cholesterol")) {
+            params.add(aiParamWithRanges("TC", "Total Cholesterol", "Lipid Profile", ParameterResultType.DECIMAL, "mg/dL", 1, true, 1, null,
+                    List.of(aiRange(null, RangeAgeGroup.ALL, "mg/dL", "0", "200", null, "400", "Desirable < 200 mg/dL"))));
+            params.add(aiParamWithRanges("TG", "Triglycerides", "Lipid Profile", ParameterResultType.DECIMAL, "mg/dL", 1, true, 2, null,
+                    List.of(aiRange(null, RangeAgeGroup.ALL, "mg/dL", "0", "150", null, "1000", "Normal < 150 mg/dL"))));
+            params.add(aiParamWithRanges("HDL", "HDL Cholesterol", "Lipid Profile", ParameterResultType.DECIMAL, "mg/dL", 1, true, 3, null,
+                    List.of(
+                            aiRange(Gender.MALE, RangeAgeGroup.ADULT, "mg/dL", "40", "60", null, null, "> 40 mg/dL"),
+                            aiRange(Gender.FEMALE, RangeAgeGroup.ADULT, "mg/dL", "50", "65", null, null, "> 50 mg/dL")
+                    )));
+            TemplateParameterDto ldl = aiParamWithRanges("LDL", "LDL Cholesterol", "Lipid Profile", ParameterResultType.DECIMAL, "mg/dL", 1, true, 4, "Friedewald: TC - HDL - (TG / 5)",
+                    List.of(aiRange(null, RangeAgeGroup.ALL, "mg/dL", "0", "100", null, null, "Optimal < 100 mg/dL")));
+            ldl.setCalculationFormula("TC - HDL - (TG / 5)");
+            params.add(ldl);
+        } else if (nameLower.contains("kft") || nameLower.contains("renal") || nameLower.contains("kidney")) {
+            params.add(aiParamWithRanges("UREA", "Blood Urea", "Renal Panel", ParameterResultType.DECIMAL, "mg/dL", 1, true, 1, null,
+                    List.of(aiRange(null, RangeAgeGroup.ALL, "mg/dL", "15", "40", null, "150", "15 - 40 mg/dL"))));
+            params.add(aiParamWithRanges("CREAT", "Serum Creatinine", "Renal Panel", ParameterResultType.DECIMAL, "mg/dL", 2, true, 2, null,
+                    List.of(
+                            aiRange(Gender.MALE, RangeAgeGroup.ADULT, "mg/dL", "0.7", "1.3", null, "5.0", "0.7 - 1.3 mg/dL"),
+                            aiRange(Gender.FEMALE, RangeAgeGroup.ADULT, "mg/dL", "0.6", "1.1", null, "5.0", "0.6 - 1.1 mg/dL")
+                    )));
+            params.add(aiParamWithRanges("URIC", "Serum Uric Acid", "Renal Panel", ParameterResultType.DECIMAL, "mg/dL", 1, true, 3, null,
+                    List.of(
+                            aiRange(Gender.MALE, RangeAgeGroup.ADULT, "mg/dL", "3.5", "7.2", null, null, "3.5 - 7.2 mg/dL"),
+                            aiRange(Gender.FEMALE, RangeAgeGroup.ADULT, "mg/dL", "2.6", "6.0", null, null, "2.6 - 6.0 mg/dL")
+                    )));
+            params.add(aiParamWithRanges("NA", "Serum Sodium", "Electrolytes", ParameterResultType.DECIMAL, "mEq/L", 1, true, 4, null,
+                    List.of(aiRange(null, RangeAgeGroup.ALL, "mEq/L", "136", "145", "120", "160", "136 - 145 mEq/L"))));
+            params.add(aiParamWithRanges("K", "Serum Potassium", "Electrolytes", ParameterResultType.DECIMAL, "mEq/L", 2, true, 5, null,
+                    List.of(aiRange(null, RangeAgeGroup.ALL, "mEq/L", "3.5", "5.1", "2.5", "6.5", "3.5 - 5.1 mEq/L"))));
         } else if (nameLower.contains("urine")) {
             layout = TemplateType.QUALITATIVE;
             TemplateParameterDto color = aiParam("U_COLOR", "Urine Color", "Physical Examination", ParameterResultType.DROPDOWN, "", 0, true, 1, null);
@@ -944,6 +1433,33 @@ public class AiTemplateGenerationService {
         parsed.setModelName(model);
         parsed.setInstruction(instruction);
         return parsed;
+    }
+
+    private TemplateParameterDto aiParamWithRanges(String code, String name, String sectionGroup,
+                                                   ParameterResultType type, String unit, int precision,
+                                                   boolean mandatory, int order, String warning,
+                                                   List<ReferenceRangeDto> ranges) {
+        TemplateParameterDto p = aiParam(code, name, sectionGroup, type, unit, precision, mandatory, order, warning);
+        p.setReferenceRanges(ranges != null ? ranges : List.of());
+        return p;
+    }
+
+    private ReferenceRangeDto aiRange(Gender gender, RangeAgeGroup ageGroup, String unit,
+                                      String low, String high, String critLow, String critHigh, String display) {
+        return ReferenceRangeDto.builder()
+                .gender(gender)
+                .ageGroup(ageGroup != null ? ageGroup : RangeAgeGroup.ALL)
+                .unit(unit)
+                .lowValue(low != null ? new BigDecimal(low) : null)
+                .highValue(high != null ? new BigDecimal(high) : null)
+                .criticalLow(critLow != null ? new BigDecimal(critLow) : null)
+                .criticalHigh(critHigh != null ? new BigDecimal(critHigh) : null)
+                .displayText(display)
+                .provenance(TemplateProvenance.AI_SUGGESTED)
+                .sourceReference("AI Clinical Draft — Verify Before Publishing")
+                .verifiedByProfessional(false)
+                .active(true)
+                .build();
     }
 
     private TemplateParameterDto aiParam(String code, String name, String sectionGroup,

@@ -133,4 +133,56 @@ public final class AiTemplateDtos {
         private List<AiRefinementChangeItem> changes;
         private String errorMessage;
     }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class AiInvestigationSuggestionDto {
+        private String code;
+        private String name;
+        private String categoryCode;
+        private String categoryName;
+        private String subcategory;
+        private String description;
+        private String investigationType; // SINGLE or PANEL
+        private String sampleType;
+        private String tubeName;
+        private String tubeColor;
+        private String specimenRequirements;
+        private String collectionInstructions;
+        private String processingMethodology;
+        private String turnaroundTime;
+        private boolean fastingRequired;
+        private java.math.BigDecimal suggestedStandardPrice;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class AiInvestigationOnboardingRequest {
+        private String targetScope; // MASTER or HOSPITAL
+        private String prompt;
+        private String categoryName;
+        private Long sourceDocumentId;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class AiInvestigationOnboardingResponse {
+        private Long requestId;
+        private AiGenerationStatus status;
+        private String modelProvider;
+        private String modelName;
+        private Long durationMs;
+        private String errorMessage;
+        private List<String> validationWarnings;
+        private AiExtractedSummaryDto extractedSummary;
+        private AiInvestigationSuggestionDto suggestedInvestigation;
+        private TemplateVersionDto suggestedTemplate;
+        private LocalDateTime createdAt;
+    }
 }
