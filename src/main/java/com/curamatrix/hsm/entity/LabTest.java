@@ -58,6 +58,18 @@ public class LabTest extends TenantAwareEntity {
     @Column(name = "billed_price", nullable = false)
     private BigDecimal billedPrice;
 
+    @Column(name = "hospital_investigation_id")
+    private Long hospitalInvestigationId;
+
+    @Column(name = "template_version_id")
+    private Long templateVersionId;
+
+    @Column(name = "specimen_barcode", length = 100)
+    private String specimenBarcode;
+
+    @Column(name = "template_snapshot_json", columnDefinition = "TEXT")
+    private String templateSnapshotJson;
+
     @Column(name = "created_at", updatable = false)
     @CreationTimestamp
     private LocalDateTime createdAt;

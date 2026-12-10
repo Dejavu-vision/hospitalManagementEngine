@@ -1,5 +1,6 @@
 package com.curamatrix.hsm.dto.response;
 
+import com.curamatrix.hsm.enums.Gender;
 import com.curamatrix.hsm.enums.ServiceCategory;
 import com.curamatrix.hsm.enums.TestStatus;
 import lombok.AllArgsConstructor;
@@ -19,6 +20,12 @@ import java.util.List;
 public class LabTestResponse {
     private Long id;
     private Long labServiceId;
+    private Long hospitalInvestigationId;
+    private Long templateVersionId;
+    private String specimenBarcode;
+    private String templateSnapshotJson;
+    private Gender patientGender;
+    private Integer patientAgeDays;
     private String labServiceName;
     private ServiceCategory category;
     private TestStatus status;

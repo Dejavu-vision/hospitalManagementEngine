@@ -64,4 +64,8 @@ public interface LabTestRepository extends JpaRepository<LabTest, Long> {
 
     boolean existsByLabServiceId(Long labServiceId);
 
+    boolean existsByHospitalInvestigationId(Long hospitalInvestigationId);
+
+    boolean existsByTemplateVersionId(Long templateVersionId);
+
 }

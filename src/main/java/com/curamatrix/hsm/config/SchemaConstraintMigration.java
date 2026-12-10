@@ -211,7 +211,11 @@ public class SchemaConstraintMigration implements CommandLineRunner {
             "CREATE INDEX IF NOT EXISTS idx_med_name_trgm ON medicines USING gin (LOWER(name) gin_trgm_ops)",
             "CREATE INDEX IF NOT EXISTS idx_med_generic_trgm ON medicines USING gin (LOWER(COALESCE(generic_name, '')) gin_trgm_ops)",
             "CREATE INDEX IF NOT EXISTS idx_labsvc_name_trgm ON lab_services USING gin (LOWER(service_name) gin_trgm_ops)",
-            "CREATE INDEX IF NOT EXISTS idx_labsvc_code_trgm ON lab_services USING gin (LOWER(service_code) gin_trgm_ops)"
+            "CREATE INDEX IF NOT EXISTS idx_labsvc_code_trgm ON lab_services USING gin (LOWER(service_code) gin_trgm_ops)",
+            "CREATE INDEX IF NOT EXISTS idx_invmaster_name_trgm ON investigation_masters USING gin (LOWER(name) gin_trgm_ops)",
+            "CREATE INDEX IF NOT EXISTS idx_invmaster_code_trgm ON investigation_masters USING gin (LOWER(code) gin_trgm_ops)",
+            "CREATE INDEX IF NOT EXISTS idx_hospinv_name_trgm ON hospital_investigations USING gin (LOWER(name) gin_trgm_ops)",
+            "CREATE INDEX IF NOT EXISTS idx_hospinv_code_trgm ON hospital_investigations USING gin (LOWER(local_code) gin_trgm_ops)"
         };
         for (String ddl : ddlStatements) {
             try {
