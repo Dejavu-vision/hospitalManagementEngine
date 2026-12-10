@@ -54,6 +54,10 @@ jobs:
             echo "ERROR: GitHub secret EC2_SSH_PRIVATE_KEY is not set."
             exit 1
           fi
+          if [ -z "${{ secrets.DB_USERNAME }}" ]; then
+            echo "ERROR: GitHub secret DB_USERNAME is not set."
+            exit 1
+          fi
           if [ -z "${{ secrets.DB_PASSWORD }}" ]; then
             echo "ERROR: GitHub secret DB_PASSWORD is not set."
             exit 1
@@ -150,7 +154,7 @@ jobs:
             # Overwrite env file with current secrets
             sudo tee /opt/hsm/prod.env > /dev/null << ENVFILE
           SPRING_DATASOURCE_URL=jdbc:postgresql://curamatrixdb1.cfi4e8ooyy6h.ap-southeast-2.rds.amazonaws.com:5432/curamatrix_db
-          SPRING_DATASOURCE_USERNAME=root
+          SPRING_DATASOURCE_USERNAME=${{ secrets.DB_USERNAME }}
           SPRING_DATASOURCE_PASSWORD=${{ secrets.DB_PASSWORD }}
           JWT_SECRET=${{ secrets.JWT_SECRET }}
           PORT=8080
