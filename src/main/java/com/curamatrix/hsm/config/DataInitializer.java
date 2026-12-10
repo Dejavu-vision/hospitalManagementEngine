@@ -6,6 +6,7 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.support.EncodedResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.init.ScriptUtils;
 
@@ -23,20 +24,30 @@ public class DataInitializer {
     @Bean
     CommandLineRunner seedDatabase() {
         return args -> {
+            // Check tenants — the first meaningful table seeded after roles
             try {
-                Integer count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM roles", Integer.class);
+                Integer count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM tenants", Integer.class);
                 if (count != null && count > 0) {
-                    log.info("Database already seeded ({} roles found), skipping.", count);
+                    log.info("Database already seeded ({} tenants found), skipping.", count);
                     return;
                 }
             } catch (Exception e) {
-                // Table doesn't exist yet — Hibernate just created it, seed now
-                log.info("Roles table is empty, seeding database...");
+                log.info("Checking tenants failed ({}), attempting seed anyway.", e.getMessage());
             }
 
+            log.info("Seeding database from data.sql...");
             try (Connection conn = dataSource.getConnection()) {
-                ScriptUtils.executeSqlScript(conn, new ClassPathResource("data.sql"));
-                log.info("Database seeded successfully from data.sql");
+                ScriptUtils.executeSqlScript(
+                        conn,
+                        new EncodedResource(new ClassPathResource("data.sql")),
+                        true,   // continueOnError — don't stop on a single statement failure
+                        false,  // ignoreFailedDrops
+                        ScriptUtils.DEFAULT_COMMENT_PREFIXES,
+                        ScriptUtils.DEFAULT_STATEMENT_SEPARATOR,
+                        ScriptUtils.DEFAULT_BLOCK_COMMENT_START_DELIMITER,
+                        ScriptUtils.DEFAULT_BLOCK_COMMENT_END_DELIMITER
+                );
+                log.info("Database seeded successfully.");
             } catch (Exception e) {
                 log.error("Failed to seed database: {}", e.getMessage(), e);
             }
