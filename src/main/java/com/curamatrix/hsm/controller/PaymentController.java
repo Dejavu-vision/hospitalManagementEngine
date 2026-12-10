@@ -15,6 +15,7 @@ import com.curamatrix.hsm.exception.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
@@ -31,6 +32,7 @@ public class PaymentController {
     private final PaymentCalculationService calculationService;
 
     @GetMapping("/context/{patientId}")
+    @Transactional(readOnly = true)
     public ResponseEntity<PaymentContextDto> getPaymentContext(
             @PathVariable Long patientId,
             @RequestParam(required = false) String entryPoint) {
@@ -104,6 +106,7 @@ public class PaymentController {
     }
 
     @PostMapping
+    @Transactional
     public ResponseEntity<Void> processConsolidatedPayment(@RequestBody ConsolidatedPaymentRequest request) {
         Long tenantId = TenantContext.getTenantId();
         

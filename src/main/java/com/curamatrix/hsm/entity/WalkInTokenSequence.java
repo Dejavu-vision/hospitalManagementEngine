@@ -12,7 +12,8 @@ import java.time.LocalDate;
  */
 @Entity
 @Table(name = "walk_in_token_sequence",
-       uniqueConstraints = @UniqueConstraint(columnNames = {"appointment_date", "tenant_id", "doctor_id"}))
+       uniqueConstraints = @UniqueConstraint(name = "uk_walk_in_token_seq_date_tenant_doc",
+               columnNames = {"appointment_date", "tenant_id", "doctor_id"}))
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
 public class WalkInTokenSequence extends TenantAwareEntity {
 

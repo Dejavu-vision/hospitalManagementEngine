@@ -151,6 +151,7 @@ public class PatientService {
         return mapToResponse(patient, true);
     }
 
+    @Transactional(readOnly = true)
     public Page<PatientResponse> searchPatients(String search, String gender, String bloodGroup,
                                                 LocalDate fromDate, LocalDate toDate, Pageable pageable) {
         Long tenantId = TenantContext.getTenantId();
@@ -226,6 +227,7 @@ public class PatientService {
         });
     }
 
+    @Transactional(readOnly = true)
     public PatientResponse getPatientById(Long id) {
         Patient patient = patientRepository.findByIdAndTenantId(id, TenantContext.getTenantId())
                 .orElseThrow(() -> new ResourceNotFoundException("Patient", "id", id));
@@ -470,6 +472,7 @@ public class PatientService {
         return mapToResponse(patient);
     }
 
+    @Transactional(readOnly = true)
     public PatientVisitHistoryResponse getVisitHistory(Long patientId) {
         Long tenantId = TenantContext.getTenantId();
         patientRepository.findByIdAndTenantId(patientId, TenantContext.getTenantId())
@@ -602,6 +605,7 @@ public class PatientService {
         return results;
     }
 
+    @Transactional(readOnly = true)
     public DuplicateCheckResponse checkDuplicate(PatientRequest request) {
         Long tenantId = TenantContext.getTenantId();
 

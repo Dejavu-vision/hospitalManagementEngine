@@ -17,7 +17,8 @@ import java.time.LocalDateTime;
  */
 @Entity
 @Table(name = "blocked_tokens",
-       uniqueConstraints = @UniqueConstraint(columnNames = {"token_number", "appointment_date", "tenant_id", "doctor_id"}))
+       uniqueConstraints = @UniqueConstraint(name = "uk_blocked_tokens_num_date_tenant_doc",
+               columnNames = {"token_number", "appointment_date", "tenant_id", "doctor_id"}))
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
 public class BlockedToken extends TenantAwareEntity {
 
