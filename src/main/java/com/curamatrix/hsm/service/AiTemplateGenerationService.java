@@ -50,7 +50,44 @@ public class AiTemplateGenerationService {
     private final InvestigationTemplateService templateService;
     private final AiTemplateValidator validator;
     private final LabAuditService auditService;
+    private final PlatformAiKeyService aiKeyService;
     private final ObjectMapper objectMapper;
+
+    private String resolveProvider() {
+        if ("FAIL_SIMULATED".equalsIgnoreCase(configuredProvider)) return "FAIL_SIMULATED";
+        if (aiKeyService != null && aiKeyService.getProvider() != null && !aiKeyService.getProvider().isBlank()) {
+            return aiKeyService.getProvider().trim().toUpperCase(Locale.ROOT);
+        }
+        return configuredProvider != null ? configuredProvider.trim().toUpperCase(Locale.ROOT) : "AUTO";
+    }
+
+    private String resolveGeminiKey() {
+        if (aiKeyService != null && aiKeyService.getGeminiApiKey() != null && !aiKeyService.getGeminiApiKey().isBlank()) {
+            return aiKeyService.getGeminiApiKey().trim();
+        }
+        return geminiApiKey != null ? geminiApiKey.trim() : "";
+    }
+
+    private String resolveGeminiModel() {
+        if (aiKeyService != null && aiKeyService.getGeminiModel() != null && !aiKeyService.getGeminiModel().isBlank()) {
+            return aiKeyService.getGeminiModel().trim();
+        }
+        return geminiModel != null ? geminiModel.trim() : "gemini-2.0-flash";
+    }
+
+    private String resolveOpenAiKey() {
+        if (aiKeyService != null && aiKeyService.getOpenaiApiKey() != null && !aiKeyService.getOpenaiApiKey().isBlank()) {
+            return aiKeyService.getOpenaiApiKey().trim();
+        }
+        return openaiApiKey != null ? openaiApiKey.trim() : "";
+    }
+
+    private String resolveOpenAiModel() {
+        if (aiKeyService != null && aiKeyService.getOpenaiModel() != null && !aiKeyService.getOpenaiModel().isBlank()) {
+            return aiKeyService.getOpenaiModel().trim();
+        }
+        return openaiModel != null ? openaiModel.trim() : "gpt-4o-mini";
+    }
 
     @Value("${ai.template.provider:AUTO}")
     private String configuredProvider;
@@ -324,18 +361,24 @@ public class AiTemplateGenerationService {
 
         long start = System.currentTimeMillis();
         try {
-            String providerChoice = configuredProvider != null ? configuredProvider.trim().toUpperCase(Locale.ROOT) : "AUTO";
+            String providerChoice = resolveProvider();
             if ("FAIL_SIMULATED".equals(providerChoice)) {
                 throw new IllegalStateException("Configured AI provider is unreachable (simulated failure).");
             }
-            boolean hasGemini = geminiApiKey != null && !geminiApiKey.isBlank()
-                    && ("AUTO".equals(providerChoice) || "GEMINI".equals(providerChoice));
-            boolean hasOpenAi = openaiApiKey != null && !openaiApiKey.isBlank()
-                    && ("AUTO".equals(providerChoice) || "OPENAI".equals(providerChoice));
+            String gKey = resolveGeminiKey();
+            String oKey = resolveOpenAiKey();
+            boolean hasGemini = !gKey.isBlank() && ("AUTO".equals(providerChoice) || "GEMINI".equals(providerChoice));
+            boolean hasOpenAi = !oKey.isBlank() && ("AUTO".equals(providerChoice) || "OPENAI".equals(providerChoice));
 
             OnboardingOutcome outcome;
             if (hasGemini || hasOpenAi) {
-                outcome = callLlmForOnboarding(genReq, req.getCategoryName(), doc, hasGemini);
+                try {
+                    outcome = callLlmForOnboarding(genReq, req.getCategoryName(), doc, hasGemini);
+                    if (aiKeyService != null) aiKeyService.recordSuccess();
+                } catch (Exception llmEx) {
+                    if (aiKeyService != null) aiKeyService.recordFailure(llmEx.getMessage());
+                    throw llmEx;
+                }
             } else {
                 outcome = synthesizeBuiltInOnboarding(genReq, req.getCategoryName(), doc);
             }
@@ -467,13 +510,17 @@ public class AiTemplateGenerationService {
                 Rules: Always populate distinct MALE, FEMALE, and PEDIATRIC/NEONATE referenceRanges whenever clinically different, plus criticalLow/criticalHigh thresholds where applicable. Never omit standard parameters.
                 """);
 
+        String gModel = resolveGeminiModel();
+        String gKey = resolveGeminiKey();
+        String oModel = resolveOpenAiModel();
+        String oKey = resolveOpenAiKey();
         String jsonText;
         String provider = useGemini ? "GEMINI" : "OPENAI";
-        String model = useGemini ? geminiModel : openaiModel;
+        String model = useGemini ? gModel : oModel;
         HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).build();
 
         if (useGemini) {
-            String url = "https://generativelanguage.googleapis.com/v1beta/models/" + geminiModel + ":generateContent?key=" + geminiApiKey;
+            String url = "https://generativelanguage.googleapis.com/v1beta/models/" + gModel + ":generateContent?key=" + gKey;
             List<Map<String, Object>> parts = new ArrayList<>();
             parts.add(Map.of("text", sb.toString()));
             if (doc != null && documentExtractor.isBinaryVisualFormat(doc.getOriginalFileName(), doc.getContentType())) {
@@ -497,7 +544,7 @@ public class AiTemplateGenerationService {
         } else {
             String url = openaiBaseUrl.replaceAll("/+$", "") + "/chat/completions";
             Map<String, Object> body = Map.of(
-                    "model", openaiModel,
+                    "model", oModel,
                     "temperature", 0.2,
                     "response_format", Map.of("type", "json_object"),
                     "messages", List.of(
@@ -508,7 +555,7 @@ public class AiTemplateGenerationService {
             HttpResponse<String> resp = client.send(HttpRequest.newBuilder(URI.create(url))
                     .timeout(Duration.ofSeconds(timeoutSeconds))
                     .header("Content-Type", "application/json")
-                    .header("Authorization", "Bearer " + openaiApiKey)
+                    .header("Authorization", "Bearer " + oKey)
                     .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body))).build(),
                     HttpResponse.BodyHandlers.ofString());
             if (resp.statusCode() >= 400) throw new IllegalStateException("OpenAI API returned HTTP " + resp.statusCode());
@@ -709,20 +756,34 @@ public class AiTemplateGenerationService {
     // ── External AI / Built-In Clinical Engine Execution ─────────────────────────
 
     protected AiDraftOutcome invokeConfiguredAiOrBuiltIn(AiTemplateGenerationRequest req, TemplateSourceDocument doc) throws Exception {
-        String providerChoice = configuredProvider != null ? configuredProvider.trim().toUpperCase(Locale.ROOT) : "AUTO";
+        String providerChoice = resolveProvider();
 
         if ("FAIL_SIMULATED".equals(providerChoice)) {
             throw new IllegalStateException("Configured AI provider is unreachable (simulated failure).");
         }
 
-        boolean hasGemini = geminiApiKey != null && !geminiApiKey.isBlank();
-        boolean hasOpenAi = openaiApiKey != null && !openaiApiKey.isBlank();
+        boolean hasGemini = !resolveGeminiKey().isBlank();
+        boolean hasOpenAi = !resolveOpenAiKey().isBlank();
 
         if (("GEMINI".equals(providerChoice) || ("AUTO".equals(providerChoice) && hasGemini)) && hasGemini) {
-            return callGeminiApi(req, doc);
+            try {
+                AiDraftOutcome out = callGeminiApi(req, doc);
+                if (aiKeyService != null) aiKeyService.recordSuccess();
+                return out;
+            } catch (Exception ex) {
+                if (aiKeyService != null) aiKeyService.recordFailure(ex.getMessage());
+                throw ex;
+            }
         }
         if (("OPENAI".equals(providerChoice) || ("AUTO".equals(providerChoice) && hasOpenAi)) && hasOpenAi) {
-            return callOpenAiApi(req, doc);
+            try {
+                AiDraftOutcome out = callOpenAiApi(req, doc);
+                if (aiKeyService != null) aiKeyService.recordSuccess();
+                return out;
+            } catch (Exception ex) {
+                if (aiKeyService != null) aiKeyService.recordFailure(ex.getMessage());
+                throw ex;
+            }
         }
 
         // Built-in deterministic clinical analyzer & document table parser (never calls unconfigured endpoints)
@@ -733,7 +794,9 @@ public class AiTemplateGenerationService {
     }
 
     private AiDraftOutcome callGeminiApi(AiTemplateGenerationRequest req, TemplateSourceDocument doc) throws Exception {
-        String url = "https://generativelanguage.googleapis.com/v1beta/models/" + geminiModel + ":generateContent?key=" + geminiApiKey;
+        String gModel = resolveGeminiModel();
+        String gKey = resolveGeminiKey();
+        String url = "https://generativelanguage.googleapis.com/v1beta/models/" + gModel + ":generateContent?key=" + gKey;
         List<Map<String, Object>> parts = new ArrayList<>();
         parts.add(Map.of("text", buildSystemPrompt(req, doc)));
 
@@ -767,13 +830,15 @@ public class AiTemplateGenerationService {
 
         JsonNode root = objectMapper.readTree(resp.body());
         String jsonText = root.path("candidates").path(0).path("content").path("parts").path(0).path("text").asText("");
-        return parseAiJsonPayload(jsonText, "GEMINI", geminiModel, doc);
+        return parseAiJsonPayload(jsonText, "GEMINI", gModel, doc);
     }
 
     private AiDraftOutcome callOpenAiApi(AiTemplateGenerationRequest req, TemplateSourceDocument doc) throws Exception {
+        String oModel = resolveOpenAiModel();
+        String oKey = resolveOpenAiKey();
         String url = openaiBaseUrl.replaceAll("/+$", "") + "/chat/completions";
         Map<String, Object> body = Map.of(
-                "model", openaiModel,
+                "model", oModel,
                 "temperature", 0.2,
                 "response_format", Map.of("type", "json_object"),
                 "messages", List.of(
@@ -786,7 +851,7 @@ public class AiTemplateGenerationService {
         HttpRequest httpReq = HttpRequest.newBuilder(URI.create(url))
                 .timeout(Duration.ofSeconds(timeoutSeconds))
                 .header("Content-Type", "application/json")
-                .header("Authorization", "Bearer " + openaiApiKey)
+                .header("Authorization", "Bearer " + oKey)
                 .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body)))
                 .build();
 
@@ -797,7 +862,7 @@ public class AiTemplateGenerationService {
 
         JsonNode root = objectMapper.readTree(resp.body());
         String jsonText = root.path("choices").path(0).path("message").path("content").asText("");
-        return parseAiJsonPayload(jsonText, "OPENAI", openaiModel, doc);
+        return parseAiJsonPayload(jsonText, "OPENAI", oModel, doc);
     }
 
     private String buildSystemPrompt(AiTemplateGenerationRequest req, TemplateSourceDocument doc) {
@@ -1232,13 +1297,19 @@ public class AiTemplateGenerationService {
     }
 
     private AiTemplateRefineResponse computeRefinementDiff(TemplateVersionDto current, String instruction, TemplateSourceDocument doc) throws Exception {
-        boolean hasGemini = geminiApiKey != null && !geminiApiKey.isBlank()
-                && ("AUTO".equalsIgnoreCase(configuredProvider) || "GEMINI".equalsIgnoreCase(configuredProvider));
-        boolean hasOpenAi = openaiApiKey != null && !openaiApiKey.isBlank()
-                && ("AUTO".equalsIgnoreCase(configuredProvider) || "OPENAI".equalsIgnoreCase(configuredProvider));
+        String providerChoice = resolveProvider();
+        boolean hasGemini = !resolveGeminiKey().isBlank() && ("AUTO".equals(providerChoice) || "GEMINI".equals(providerChoice));
+        boolean hasOpenAi = !resolveOpenAiKey().isBlank() && ("AUTO".equals(providerChoice) || "OPENAI".equals(providerChoice));
 
         if (hasGemini || hasOpenAi) {
-            return callLlmForRefinement(current, instruction, doc, hasGemini);
+            try {
+                AiTemplateRefineResponse r = callLlmForRefinement(current, instruction, doc, hasGemini);
+                if (aiKeyService != null) aiKeyService.recordSuccess();
+                return r;
+            } catch (Exception ex) {
+                if (aiKeyService != null) aiKeyService.recordFailure(ex.getMessage());
+                throw ex;
+            }
         }
 
         // Deterministic instruction engine computing safe non-destructive changes
@@ -1391,13 +1462,17 @@ public class AiTemplateGenerationService {
                 + "Administrator Instruction: " + instruction + "\n"
                 + "Return strict JSON with keys: suggestedLayout, summary, warnings (string[]), changes ([{changeId, changeType ('ADD'|'MODIFY'|'REMOVE'), parameterCode, parameterName, summary, beforeParam, afterParam}]).";
 
+        String gModel = resolveGeminiModel();
+        String gKey = resolveGeminiKey();
+        String oModel = resolveOpenAiModel();
+        String oKey = resolveOpenAiKey();
         String jsonText;
         String provider = useGemini ? "GEMINI" : "OPENAI";
-        String model = useGemini ? geminiModel : openaiModel;
+        String model = useGemini ? gModel : oModel;
         HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).build();
 
         if (useGemini) {
-            String url = "https://generativelanguage.googleapis.com/v1beta/models/" + geminiModel + ":generateContent?key=" + geminiApiKey;
+            String url = "https://generativelanguage.googleapis.com/v1beta/models/" + gModel + ":generateContent?key=" + gKey;
             Map<String, Object> body = Map.of(
                     "contents", List.of(Map.of("parts", List.of(Map.of("text", prompt)))),
                     "generationConfig", Map.of("temperature", 0.2, "response_mime_type", "application/json")
@@ -1412,7 +1487,7 @@ public class AiTemplateGenerationService {
         } else {
             String url = openaiBaseUrl.replaceAll("/+$", "") + "/chat/completions";
             Map<String, Object> body = Map.of(
-                    "model", openaiModel,
+                    "model", oModel,
                     "temperature", 0.2,
                     "response_format", Map.of("type", "json_object"),
                     "messages", List.of(Map.of("role", "user", "content", prompt))
@@ -1420,7 +1495,7 @@ public class AiTemplateGenerationService {
             HttpResponse<String> resp = client.send(HttpRequest.newBuilder(URI.create(url))
                     .timeout(Duration.ofSeconds(timeoutSeconds))
                     .header("Content-Type", "application/json")
-                    .header("Authorization", "Bearer " + openaiApiKey)
+                    .header("Authorization", "Bearer " + oKey)
                     .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body))).build(),
                     HttpResponse.BodyHandlers.ofString());
             if (resp.statusCode() >= 400) throw new IllegalStateException("OpenAI refinement failed: HTTP " + resp.statusCode());

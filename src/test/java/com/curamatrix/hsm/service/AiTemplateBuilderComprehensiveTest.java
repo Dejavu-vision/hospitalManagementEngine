@@ -180,7 +180,7 @@ class AiTemplateBuilderComprehensiveTest {
 
         aiService = new AiTemplateGenerationService(
                 aiReqRepo, aiResRepo, masterRepo, hospInvRepo,
-                docService, docExtractor, templateService, validator, auditService, objectMapper
+                docService, docExtractor, templateService, validator, auditService, null, objectMapper
         );
         ReflectionTestUtils.setField(aiService, "configuredProvider", "AUTO");
         ReflectionTestUtils.setField(aiService, "timeoutSeconds", 30);

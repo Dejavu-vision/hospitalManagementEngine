@@ -4,6 +4,8 @@ import com.curamatrix.hsm.context.TenantContext;
 import com.curamatrix.hsm.dto.lab.AiTemplateDtos.*;
 import com.curamatrix.hsm.entity.TemplateSourceDocument;
 import com.curamatrix.hsm.service.AiTemplateGenerationService;
+import com.curamatrix.hsm.service.LabAuditService;
+import com.curamatrix.hsm.service.PlatformAiKeyService;
 import com.curamatrix.hsm.service.TemplateDocumentService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
@@ -23,6 +25,34 @@ public class AiTemplateController {
 
     private final AiTemplateGenerationService aiService;
     private final TemplateDocumentService documentService;
+    private final PlatformAiKeyService aiKeyService;
+    private final LabAuditService auditService;
+
+    // ── Super Admin Platform AI Configuration (DB-persisted, no restart needed) ─
+
+    @GetMapping("/api/super-admin/ai-settings")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ResponseEntity<PlatformAiKeyService.AiSettingsStatus> getAiSettings() {
+        return ResponseEntity.ok(aiKeyService.getStatus());
+    }
+
+    @PutMapping("/api/super-admin/ai-settings")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ResponseEntity<PlatformAiKeyService.AiSettingsStatus> updateAiSettings(
+            @RequestBody java.util.Map<String, Object> body) {
+        var actor = auditService.resolveCurrentUser();
+        String updatedBy = actor != null ? actor.getFullName() : "Super Admin";
+        String provider = body.get("provider") != null ? String.valueOf(body.get("provider")) : null;
+        String geminiApiKey = body.get("geminiApiKey") != null ? String.valueOf(body.get("geminiApiKey")) : null;
+        String geminiModel = body.get("geminiModel") != null ? String.valueOf(body.get("geminiModel")) : null;
+        String openaiApiKey = body.get("openaiApiKey") != null ? String.valueOf(body.get("openaiApiKey")) : null;
+        String openaiModel = body.get("openaiModel") != null ? String.valueOf(body.get("openaiModel")) : null;
+        boolean clearGemini = Boolean.TRUE.equals(body.get("clearGeminiKey"));
+        boolean clearOpenai = Boolean.TRUE.equals(body.get("clearOpenaiKey"));
+        return ResponseEntity.ok(aiKeyService.updateSettings(
+                provider, geminiApiKey, geminiModel, openaiApiKey, openaiModel, clearGemini, clearOpenai, updatedBy
+        ));
+    }
 
     // ── Super Admin Central Master AI Endpoints ──────────────────────────────
 
