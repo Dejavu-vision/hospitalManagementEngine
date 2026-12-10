@@ -365,7 +365,6 @@ public class AiTemplateGenerationService {
                     .structuredResponseJson(safeJson(outcome))
                     .validationWarningsJson(safeJson(allWarnings))
                     .extractedSummaryJson(safeJson(outcome.extractedSummary()))
-                    .acceptedByAdmin(false)
                     .build());
 
             return AiInvestigationOnboardingResponse.builder()
@@ -459,13 +458,13 @@ public class AiTemplateGenerationService {
                         "calculationFormula": null,
                         "options": [{"optionValue":"...","optionLabel":"...","abnormal":false,"defaultSelected":false}],
                         "referenceRanges": [
-                          {"gender":"MALE|FEMALE|null","ageGroup":"ADULT|CHILD|NEWBORN|INFANT|ELDERLY|ALL","unit":"...","lowValue":0,"highValue":0,"criticalLow":null,"criticalHigh":null,"qualitativeNormal":null,"displayText":"..."}
+                          {"gender":"MALE|FEMALE|null","ageGroup":"ADULT|PEDIATRIC|NEONATE|INFANT|GERIATRIC|ALL","unit":"...","lowValue":0,"highValue":0,"criticalLow":null,"criticalHigh":null,"qualitativeNormal":null,"displayText":"..."}
                         ]
                       }
                     ]
                   }
                 }
-                Rules: Always populate distinct MALE, FEMALE, and CHILD/PEDIATRIC referenceRanges whenever clinically different, plus criticalLow/criticalHigh thresholds where applicable. Never omit standard parameters.
+                Rules: Always populate distinct MALE, FEMALE, and PEDIATRIC/NEONATE referenceRanges whenever clinically different, plus criticalLow/criticalHigh thresholds where applicable. Never omit standard parameters.
                 """);
 
         String jsonText;
@@ -815,7 +814,7 @@ public class AiTemplateGenerationService {
                 Rules:
                 1. Supported templateType: SINGLE_VALUE, MULTI_PARAMETER, QUALITATIVE, CULTURE_SENSITIVITY, STRUCTURED_OBSERVATION, NARRATIVE.
                 2. Supported resultType: NUMERIC, WHOLE_NUMBER, DECIMAL, TEXT, DROPDOWN, SINGLE_SELECT, MULTI_SELECT, BOOLEAN, POSITIVE_NEGATIVE, REACTIVE_NON_REACTIVE, PRESENT_ABSENT, NORMAL_ABNORMAL, STRUCTURED_OBSERVATION, NARRATIVE, REPEATING_GROUP.
-                3. Populate standard referenceRanges (with separate MALE, FEMALE, and PEDIATRIC/CHILD or ALL entries whenever clinically distinct), criticalLow/criticalHigh panic limits, minPermitted/maxPermitted bounds, calculationFormula, and units for every numeric assay. All AI-populated ranges remain drafts requiring laboratory professional review before publishing.
+                3. Populate standard referenceRanges (with separate MALE, FEMALE, and PEDIATRIC or ALL entries whenever clinically distinct; valid ageGroup enum values: ALL, NEONATE, INFANT, PEDIATRIC, ADULT, GERIATRIC), criticalLow/criticalHigh panic limits, minPermitted/maxPermitted bounds, calculationFormula, and units for every numeric assay. All AI-populated ranges remain drafts requiring laboratory professional review before publishing.
                 4. If reading an uploaded document, do NOT guess unreadable values; list uncertainties in missingOrAmbiguousItems.
                 5. Output JSON keys:
                    templateName, templateType, headerNotes, footerNotes, warnings (array), missingOrAmbiguousItems (array),
@@ -1061,14 +1060,14 @@ public class AiTemplateGenerationService {
                     List.of(
                             aiRange(Gender.MALE, RangeAgeGroup.ADULT, "g/dL", "13.0", "17.0", "7.0", "20.0", "13.0 - 17.0 g/dL"),
                             aiRange(Gender.FEMALE, RangeAgeGroup.ADULT, "g/dL", "12.0", "15.5", "7.0", "20.0", "12.0 - 15.5 g/dL"),
-                            aiRange(null, RangeAgeGroup.CHILD, "g/dL", "11.5", "15.5", "7.0", "20.0", "11.5 - 15.5 g/dL")
+                            aiRange(null, RangeAgeGroup.PEDIATRIC, "g/dL", "11.5", "15.5", "7.0", "20.0", "11.5 - 15.5 g/dL")
                     )));
             params.add(aiParamWithRanges("RBC", "RBC Count", "Red Cell Indices", ParameterResultType.DECIMAL, "10^6/uL", 2, true, 2,
                     "AI-suggested biological interval — verify before publishing.",
                     List.of(
                             aiRange(Gender.MALE, RangeAgeGroup.ADULT, "10^6/uL", "4.5", "5.9", "2.0", "8.0", "4.5 - 5.9 x10^6/uL"),
                             aiRange(Gender.FEMALE, RangeAgeGroup.ADULT, "10^6/uL", "4.1", "5.1", "2.0", "8.0", "4.1 - 5.1 x10^6/uL"),
-                            aiRange(null, RangeAgeGroup.CHILD, "10^6/uL", "4.0", "5.2", "2.0", "8.0", "4.0 - 5.2 x10^6/uL")
+                            aiRange(null, RangeAgeGroup.PEDIATRIC, "10^6/uL", "4.0", "5.2", "2.0", "8.0", "4.0 - 5.2 x10^6/uL")
                     )));
             params.add(aiParamWithRanges("HCT", "Hematocrit (PCV)", "Red Cell Indices", ParameterResultType.DECIMAL, "%", 1, true, 3, null,
                     List.of(
@@ -1086,7 +1085,7 @@ public class AiTemplateGenerationService {
                     "Verify critical panic low/high limits",
                     List.of(
                             aiRange(null, RangeAgeGroup.ADULT, "cells/uL", "4000", "11000", "1500", "30000", "4,000 - 11,000 cells/uL"),
-                            aiRange(null, RangeAgeGroup.CHILD, "cells/uL", "5000", "14500", "1500", "30000", "5,000 - 14,500 cells/uL")
+                            aiRange(null, RangeAgeGroup.PEDIATRIC, "cells/uL", "5000", "14500", "1500", "30000", "5,000 - 14,500 cells/uL")
                     ));
             wbcParam.setCriticalLow(new BigDecimal("1500"));
             wbcParam.setCriticalHigh(new BigDecimal("30000"));
@@ -1116,8 +1115,8 @@ public class AiTemplateGenerationService {
                     List.of(
                             aiRange(Gender.MALE, RangeAgeGroup.ADULT, "10^6/uL", "4.5", "5.9", "2.0", "8.0", "4.5 - 5.9 x10^6/uL"),
                             aiRange(Gender.FEMALE, RangeAgeGroup.ADULT, "10^6/uL", "4.1", "5.1", "2.0", "8.0", "4.1 - 5.1 x10^6/uL"),
-                            aiRange(null, RangeAgeGroup.CHILD, "10^6/uL", "4.0", "5.2", "2.0", "8.0", "4.0 - 5.2 x10^6/uL"),
-                            aiRange(null, RangeAgeGroup.NEWBORN, "10^6/uL", "4.8", "7.1", "2.5", "8.5", "4.8 - 7.1 x10^6/uL")
+                            aiRange(null, RangeAgeGroup.PEDIATRIC, "10^6/uL", "4.0", "5.2", "2.0", "8.0", "4.0 - 5.2 x10^6/uL"),
+                            aiRange(null, RangeAgeGroup.NEONATE, "10^6/uL", "4.8", "7.1", "2.5", "8.5", "4.8 - 7.1 x10^6/uL")
                     ));
             rbc.setMinPermitted(new BigDecimal("0.5"));
             rbc.setMaxPermitted(new BigDecimal("12.0"));
@@ -1130,7 +1129,7 @@ public class AiTemplateGenerationService {
                     "Verify assay-specific chemiluminescence reference intervals.",
                     List.of(
                             aiRange(null, RangeAgeGroup.ADULT, "uIU/mL", "0.40", "4.20", "0.05", "50.0", "0.40 - 4.20 uIU/mL"),
-                            aiRange(null, RangeAgeGroup.CHILD, "uIU/mL", "0.70", "6.40", "0.05", "50.0", "0.70 - 6.40 uIU/mL")
+                            aiRange(null, RangeAgeGroup.PEDIATRIC, "uIU/mL", "0.70", "6.40", "0.05", "50.0", "0.70 - 6.40 uIU/mL")
                     )));
             if (!nameLower.equals("tsh")) {
                 params.add(aiParamWithRanges("FT3", "Free Triiodothyronine (Free T3)", "Thyroid Panel", ParameterResultType.DECIMAL, "pg/mL", 2, true, 2, null,
