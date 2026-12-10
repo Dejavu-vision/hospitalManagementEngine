@@ -3,9 +3,9 @@ spring:
     name: hsm
 
   datasource:
-    url: jdbc:postgresql://curamatrixdb1.cfi4e8ooyy6h.ap-southeast-2.rds.amazonaws.com:5432/curamatrix_db
-    username: postgres
-    password: Curamatix99
+    url: ${SPRING_DATASOURCE_URL:${DB_URL:jdbc:postgresql://dpg-dbq51ron74is739oc4m0-a.virginia-postgres.render.com:5432/curamatrix_db?sslmode=require}}
+    username: ${SPRING_DATASOURCE_USERNAME:${DB_USERNAME:curamatrix_db_user}}
+    password: ${SPRING_DATASOURCE_PASSWORD:${DB_PASSWORD:ut7UPowmHClmLvbPnjuRUbJ7z0nYMJzF}}
     driver-class-name: org.postgresql.Driver
     hikari:
       connection-timeout: 60000
@@ -14,6 +14,7 @@ spring:
       max-lifetime: 1800000
       keepalive-time: 30000
       leak-detection-threshold: 0
+      initialization-fail-timeout: -1
 
   jpa:
     open-in-view: false
@@ -21,7 +22,7 @@ spring:
       ddl-auto: update
     database-platform: org.hibernate.dialect.PostgreSQLDialect
     show-sql: false
-#    defer-datasource-initialization: true
+    defer-datasource-initialization: true
     properties:
       hibernate:
         default_batch_fetch_size: 25
