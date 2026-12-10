@@ -42,6 +42,29 @@ public class LabResult extends TenantAwareEntity {
     @Column(name = "observations", columnDefinition = "TEXT")
     private String observations;
 
+    @Column(name = "template_parameter_id")
+    private Long templateParameterId;
+
+    @Column(name = "parameter_code", length = 100)
+    private String parameterCode;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "result_type", length = 40)
+    private com.curamatrix.hsm.enums.ParameterResultType resultType;
+
+    @Column(name = "structured_data_json", columnDefinition = "TEXT")
+    private String structuredDataJson;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "result_flag", length = 30)
+    private com.curamatrix.hsm.enums.ResultFlag resultFlag;
+
+    @Column(name = "applied_range_text", length = 255)
+    private String appliedRangeText;
+
+    @Column(name = "is_critical")
+    private Boolean isCritical;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "entered_by", nullable = false)
     private User enteredBy;

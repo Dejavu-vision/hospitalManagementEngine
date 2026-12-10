@@ -1,6 +1,7 @@
 package com.curamatrix.hsm.service;
 
 import com.curamatrix.hsm.context.TenantContext;
+import com.curamatrix.hsm.dto.lab.TemplateVersionDto;
 import com.curamatrix.hsm.dto.request.LabPrescriptionItemRequest;
 import com.curamatrix.hsm.dto.request.LabPrescriptionRequest;
 import com.curamatrix.hsm.dto.request.ReceptionistLabRegistrationRequest;
@@ -10,6 +11,7 @@ import com.curamatrix.hsm.enums.BillingItemType;
 import com.curamatrix.hsm.enums.PaymentStatus;
 import com.curamatrix.hsm.exception.ResourceNotFoundException;
 import com.curamatrix.hsm.repository.*;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Pageable;
@@ -39,6 +41,10 @@ public class LabPrescriptionService {
     private final DoctorRepository doctorRepository;
     private final AppointmentRepository appointmentRepository;
     private final UserRepository userRepository;
+    private final HospitalInvestigationRepository hospitalInvestigationRepository;
+    private final InvestigationTemplateRepository investigationTemplateRepository;
+    private final InvestigationTemplateService investigationTemplateService;
+    private final ObjectMapper objectMapper;
 
     // ==================== 7.1: Doctor Digital Prescription Workflow ====================
 
@@ -275,12 +281,48 @@ public class LabPrescriptionService {
                     ? item.getCustomPrice()
                     : labServiceService.resolvePrice(labService.getId(), tenantId);
 
+            String codePrefix = labService.getServiceCode() != null
+                    ? labService.getServiceCode().replaceAll("[^A-Za-z0-9]", "")
+                    : "LAB";
+            String barcode = "SMP-" + codePrefix.substring(0, Math.min(8, codePrefix.length()))
+                    + "-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+
+            Long hospitalInvestigationId = null;
+            Long templateVersionId = null;
+            String templateSnapshotJson = null;
+
+            Optional<HospitalInvestigation> hospInvOpt = hospitalInvestigationRepository
+                    .findByLabServiceIdAndTenantId(labService.getId(), tenantId);
+            if (hospInvOpt.isPresent()) {
+                HospitalInvestigation hi = hospInvOpt.get();
+                hospitalInvestigationId = hi.getId();
+                Long activeVerId = investigationTemplateRepository
+                        .findByHospitalInvestigationIdAndTenantIdAndActiveTrue(hi.getId(), tenantId)
+                        .map(InvestigationTemplate::getActivePublishedVersionId)
+                        .orElse(null);
+                if (activeVerId != null) {
+                    templateVersionId = activeVerId;
+                    try {
+                        TemplateVersionDto verDto = investigationTemplateService
+                                .getVersionDetail(activeVerId, tenantId, false);
+                        templateSnapshotJson = objectMapper.writeValueAsString(verDto);
+                    } catch (Exception ex) {
+                        log.warn("Failed to capture template snapshot for labService={}: {}",
+                                labService.getId(), ex.getMessage());
+                    }
+                }
+            }
+
             LabTest labTest = LabTest.builder()
                     .labPrescription(prescription)
                     .labService(labService)
                     .testDate(LocalDate.now())
                     .notes(item.getNotes())
                     .billedPrice(resolvedPrice)
+                    .hospitalInvestigationId(hospitalInvestigationId)
+                    .templateVersionId(templateVersionId)
+                    .specimenBarcode(barcode)
+                    .templateSnapshotJson(templateSnapshotJson)
                     .build();
             labTest.setTenantId(tenantId);
             labTests.add(labTest);

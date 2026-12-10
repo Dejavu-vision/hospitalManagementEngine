@@ -1,0 +1,19 @@
+package com.curamatrix.hsm.enums;
+
+public enum ParameterResultType {
+    NUMERIC,
+    WHOLE_NUMBER,
+    DECIMAL,
+    TEXT,
+    DROPDOWN,
+    SINGLE_SELECT,
+    MULTI_SELECT,
+    BOOLEAN,
+    POSITIVE_NEGATIVE,
+    REACTIVE_NON_REACTIVE,
+    PRESENT_ABSENT,
+    NORMAL_ABNORMAL,
+    STRUCTURED_OBSERVATION,
+    NARRATIVE,
+    REPEATING_GROUP
+}

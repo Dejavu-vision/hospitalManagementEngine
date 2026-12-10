@@ -5,7 +5,11 @@ import com.curamatrix.hsm.dto.request.LabResultRequest;
 import com.curamatrix.hsm.dto.request.LabTestStatusUpdateRequest;
 import com.curamatrix.hsm.dto.response.*;
 import com.curamatrix.hsm.entity.*;
+import com.curamatrix.hsm.dto.lab.ResolvedRangeResponse;
 import com.curamatrix.hsm.enums.BillingItemType;
+import com.curamatrix.hsm.enums.Gender;
+import com.curamatrix.hsm.enums.ParameterResultType;
+import com.curamatrix.hsm.enums.ResultFlag;
 import com.curamatrix.hsm.enums.ServiceCategory;
 import com.curamatrix.hsm.enums.TestStatus;
 import com.curamatrix.hsm.exception.InvalidStateTransitionException;
@@ -42,6 +46,9 @@ public class LabTestService {
     private final LabTestStatusLogRepository labTestStatusLogRepository;
     private final BillingRepository billingRepository;
     private final UserRepository userRepository;
+    private final TemplateParameterRepository templateParameterRepository;
+    private final ReferenceRangeRepository referenceRangeRepository;
+    private final ReferenceRangeResolver referenceRangeResolver;
 
     private static final long MAX_FILE_SIZE = 10L * 1024 * 1024; // 10MB
     private static final Set<String> ALLOWED_FILE_TYPES = Set.of(
@@ -162,8 +169,13 @@ public class LabTestService {
                 .normalRangeLow(request.getNormalRangeLow())
                 .normalRangeHigh(request.getNormalRangeHigh())
                 .observations(request.getObservations())
+                .templateParameterId(request.getTemplateParameterId())
+                .parameterCode(request.getParameterCode())
+                .resultType(request.getResultType())
+                .structuredDataJson(request.getStructuredDataJson())
                 .enteredBy(currentUser)
                 .build();
+        applyDynamicEvaluation(labTest, result, request, tenantId);
         result.setTenantId(tenantId);
 
         result = labResultRepository.save(result);
@@ -191,6 +203,11 @@ public class LabTestService {
         result.setNormalRangeLow(request.getNormalRangeLow());
         result.setNormalRangeHigh(request.getNormalRangeHigh());
         result.setObservations(request.getObservations());
+        result.setTemplateParameterId(request.getTemplateParameterId());
+        result.setParameterCode(request.getParameterCode());
+        result.setResultType(request.getResultType());
+        result.setStructuredDataJson(request.getStructuredDataJson());
+        applyDynamicEvaluation(labTest, result, request, tenantId);
 
         result = labResultRepository.save(result);
         log.info("Lab result updated: id={}, testId={}, tenantId={}", resultId, testId, tenantId);
@@ -396,6 +413,90 @@ public class LabTestService {
 
     // ==================== Helper Methods ====================
 
+    private void applyDynamicEvaluation(LabTest labTest, LabResult result, LabResultRequest request, Long tenantId) {
+        Patient patient = labTest.getLabPrescription() != null ? labTest.getLabPrescription().getPatient() : null;
+        Gender gender = patient != null ? patient.getGender() : null;
+        Integer ageDays = computeAgeDays(patient != null ? patient.getDateOfBirth() : null);
+
+        TemplateParameter tplParam = request.getTemplateParameterId() != null
+                ? templateParameterRepository.findById(request.getTemplateParameterId()).orElse(null)
+                : null;
+
+        if (tplParam != null) {
+            if (result.getParameterCode() == null || result.getParameterCode().isBlank()) {
+                result.setParameterCode(tplParam.getParameterCode());
+            }
+            if (result.getResultType() == null) {
+                result.setResultType(tplParam.getResultType());
+            }
+            if (result.getUnit() == null || result.getUnit().isBlank()) {
+                result.setUnit(tplParam.getUnit());
+            }
+
+            List<ReferenceRange> candidates = new java.util.ArrayList<>();
+            if (labTest.getHospitalInvestigationId() != null && result.getParameterCode() != null) {
+                candidates.addAll(referenceRangeRepository
+                        .findByHospitalInvestigationIdAndTenantIdAndParameterCodeAndActiveTrue(
+                                labTest.getHospitalInvestigationId(), tenantId, result.getParameterCode()));
+            }
+            candidates.addAll(referenceRangeRepository
+                    .findByTemplateParameterIdAndActiveTrueOrderByIdAsc(tplParam.getId()));
+
+            ResolvedRangeResponse eval = referenceRangeResolver.evaluate(
+                    tplParam, candidates, gender, ageDays, null, request.getResultValue());
+
+            result.setResultFlag(request.getResultFlag() != null ? request.getResultFlag() : eval.getFlag());
+            result.setAppliedRangeText(request.getAppliedRangeText() != null && !request.getAppliedRangeText().isBlank()
+                    ? request.getAppliedRangeText()
+                    : eval.getDisplayText());
+            result.setIsCritical(request.getIsCritical() != null ? request.getIsCritical() : eval.isCritical());
+
+            if ((result.getNormalRangeLow() == null || result.getNormalRangeLow().isBlank()) && eval.getLowValue() != null) {
+                result.setNormalRangeLow(eval.getLowValue().stripTrailingZeros().toPlainString());
+            }
+            if ((result.getNormalRangeHigh() == null || result.getNormalRangeHigh().isBlank()) && eval.getHighValue() != null) {
+                result.setNormalRangeHigh(eval.getHighValue().stripTrailingZeros().toPlainString());
+            }
+            return;
+        }
+
+        if (request.getResultFlag() != null) {
+            result.setResultFlag(request.getResultFlag());
+        } else {
+            result.setResultFlag(inferFallbackFlag(request.getResultValue(), request.getNormalRangeLow(), request.getNormalRangeHigh()));
+        }
+        result.setAppliedRangeText(request.getAppliedRangeText());
+        result.setIsCritical(Boolean.TRUE.equals(request.getIsCritical())
+                || result.getResultFlag() == ResultFlag.CRITICAL_LOW
+                || result.getResultFlag() == ResultFlag.CRITICAL_HIGH);
+    }
+
+    private ResultFlag inferFallbackFlag(String valStr, String lowStr, String highStr) {
+        if (valStr == null || valStr.isBlank()) return ResultFlag.NORMAL;
+        try {
+            double val = Double.parseDouble(valStr.trim());
+            if (lowStr != null && !lowStr.isBlank()) {
+                double lo = Double.parseDouble(lowStr.trim());
+                if (val < lo) return ResultFlag.LOW;
+            }
+            if (highStr != null && !highStr.isBlank()) {
+                double hi = Double.parseDouble(highStr.trim());
+                if (val > hi) return ResultFlag.HIGH;
+            }
+        } catch (NumberFormatException ignored) {
+            String u = valStr.trim().toUpperCase();
+            if ("POSITIVE".equals(u) || "REACTIVE".equals(u) || "DETECTED".equals(u)) {
+                return ResultFlag.ABNORMAL;
+            }
+        }
+        return ResultFlag.NORMAL;
+    }
+
+    private Integer computeAgeDays(LocalDate dob) {
+        if (dob == null) return null;
+        return (int) Math.max(0L, java.time.temporal.ChronoUnit.DAYS.between(dob, LocalDate.now()));
+    }
+
     private User getAuthenticatedUser() {
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
         return userRepository.findByEmail(email)
@@ -408,8 +509,14 @@ public class LabTestService {
 
         return LabTestDashboardResponse.builder()
                 .id(labTest.getId())
-                .patientName(patient.getFirstName() + " " + patient.getLastName())
+                .labServiceId(labTest.getLabService().getId())
+                .hospitalInvestigationId(labTest.getHospitalInvestigationId())
+                .templateVersionId(labTest.getTemplateVersionId())
+                .specimenBarcode(labTest.getSpecimenBarcode())
+                .patientName(patient.getFirstName() + (patient.getLastName() != null ? " " + patient.getLastName() : ""))
                 .patientCode(patient.getPatientCode())
+                .patientGender(patient.getGender())
+                .patientAgeDays(computeAgeDays(patient.getDateOfBirth()))
                 .labServiceName(labTest.getLabService().getServiceName())
                 .category(labTest.getLabService().getCategory())
                 .status(labTest.getStatus())
@@ -420,9 +527,16 @@ public class LabTestService {
     }
 
     private LabTestResponse mapLabTestToResponse(LabTest labTest) {
+        Patient patient = labTest.getLabPrescription() != null ? labTest.getLabPrescription().getPatient() : null;
         return LabTestResponse.builder()
                 .id(labTest.getId())
                 .labServiceId(labTest.getLabService().getId())
+                .hospitalInvestigationId(labTest.getHospitalInvestigationId())
+                .templateVersionId(labTest.getTemplateVersionId())
+                .specimenBarcode(labTest.getSpecimenBarcode())
+                .templateSnapshotJson(labTest.getTemplateSnapshotJson())
+                .patientGender(patient != null ? patient.getGender() : null)
+                .patientAgeDays(computeAgeDays(patient != null ? patient.getDateOfBirth() : null))
                 .labServiceName(labTest.getLabService().getServiceName())
                 .category(labTest.getLabService().getCategory())
                 .status(labTest.getStatus())
@@ -450,6 +564,13 @@ public class LabTestService {
                 .normalRangeLow(result.getNormalRangeLow())
                 .normalRangeHigh(result.getNormalRangeHigh())
                 .observations(result.getObservations())
+                .templateParameterId(result.getTemplateParameterId())
+                .parameterCode(result.getParameterCode())
+                .resultType(result.getResultType())
+                .structuredDataJson(result.getStructuredDataJson())
+                .resultFlag(result.getResultFlag())
+                .appliedRangeText(result.getAppliedRangeText())
+                .isCritical(result.getIsCritical())
                 .enteredByName(result.getEnteredBy().getFullName())
                 .enteredAt(result.getEnteredAt())
                 .build();

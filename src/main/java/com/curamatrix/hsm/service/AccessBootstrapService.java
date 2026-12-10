@@ -51,6 +51,9 @@ public class AccessBootstrapService {
         upsertPage("RECEPTIONIST_BILLING", "/receptionist/billing", "Billing");
         upsertPage("RECEPTIONIST_QUEUE", "/reception/queue", "Queue Management");
         upsertPage("LAB_DASHBOARD", "/lab/dashboard", "Lab Dashboard");
+        upsertPage("LAB_CATALOG", "/lab/investigations", "Hospital Investigations");
+        upsertPage("LAB_CATEGORIES", "/lab/categories", "Lab Categories");
+        upsertPage("LAB_TEMPLATE_BUILDER", "/lab/templates", "Investigation Templates");
     }
 
     private void upsertPage(String pageKey, String route, String displayName) {
@@ -66,10 +69,10 @@ public class AccessBootstrapService {
         Map<String, UiPage> pageMap = uiPageRepository.findAll().stream()
                 .collect(Collectors.toMap(UiPage::getPageKey, p -> p));
 
-        // Admin gets all admin pages
+        // Admin gets all admin + lab config pages
         assignRolePages(RoleName.ROLE_ADMIN, Set.of(
                 "ADMIN_DASHBOARD", "ADMIN_USERS", "ADMIN_ROLES", "ADMIN_PAGES",
-                "ADMIN_SETTINGS", "LAB_SERVICES"
+                "ADMIN_SETTINGS", "LAB_SERVICES", "LAB_CATALOG", "LAB_CATEGORIES", "LAB_TEMPLATE_BUILDER"
         ), pageMap);
 
         // Doctor gets doctor pages
@@ -83,9 +86,9 @@ public class AccessBootstrapService {
                 "RECEPTIONIST_PATIENTS", "RECEPTIONIST_BILLING", "RECEPTIONIST_QUEUE"
         ), pageMap);
 
-        // Lab staff gets lab dashboard
+        // Lab staff gets lab dashboard and lab config pages
         assignRolePages(RoleName.ROLE_LAB_STAFF, Set.of(
-                "LAB_DASHBOARD"
+                "LAB_DASHBOARD", "LAB_CATALOG", "LAB_CATEGORIES", "LAB_TEMPLATE_BUILDER"
         ), pageMap);
 
         // Super Admin gets everything

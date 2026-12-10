@@ -27,10 +27,11 @@ public class SchemaConstraintMigration implements CommandLineRunner {
         logConstraints("walk_in_token_sequence");
         logConstraints("blocked_tokens");
 
-        // Drop all non-PRIMARY unique constraints on walk_in_token_sequence
-        // then let Hibernate recreate the correct (date, tenant_id, doctor_id) one
+        // Drop legacy non-uk_ unique constraints on walk_in_token_sequence and blocked_tokens,
+        // then guarantee the per-doctor composite unique constraints exist so ON CONFLICT never fails.
         dropAllUniqueConstraints("walk_in_token_sequence");
         dropAllUniqueConstraints("blocked_tokens");
+        ensurePerDoctorUniqueConstraints();
 
         // Clean up legacy PENDING_ACCEPTANCE appointments to CHECKED_IN
         cleanupPendingAcceptanceAppointments();
@@ -179,6 +180,39 @@ public class SchemaConstraintMigration implements CommandLineRunner {
         }
     }
 
+    private void ensurePerDoctorUniqueConstraints() {
+        try {
+            jdbc.execute("DELETE FROM walk_in_token_sequence a USING walk_in_token_sequence b " +
+                    "WHERE a.id < b.id AND a.appointment_date = b.appointment_date " +
+                    "AND a.tenant_id = b.tenant_id AND a.doctor_id = b.doctor_id");
+        } catch (Exception e) {
+            log.debug("SchemaConstraintMigration: walk_in_token_sequence dedup skipped: {}", e.getMessage());
+        }
+        ensureUniqueConstraint("walk_in_token_sequence",
+                "uk_walk_in_token_seq_date_tenant_doc",
+                "appointment_date, tenant_id, doctor_id");
+        ensureUniqueConstraint("blocked_tokens",
+                "uk_blocked_tokens_num_date_tenant_doc",
+                "token_number, appointment_date, tenant_id, doctor_id");
+    }
+
+    private void ensureUniqueConstraint(String table, String constraintName, String columns) {
+        try {
+            Integer count = jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM information_schema.table_constraints " +
+                    "WHERE table_schema = current_schema() AND table_name = ? AND constraint_name = ?",
+                    Integer.class, table, constraintName);
+            if (count == null || count == 0) {
+                jdbc.execute("ALTER TABLE " + table + " ADD CONSTRAINT " + constraintName + " UNIQUE (" + columns + ")");
+                log.info("SchemaConstraintMigration: added UNIQUE constraint '{}' on '{}' ({})",
+                        constraintName, table, columns);
+            }
+        } catch (Exception e) {
+            log.warn("SchemaConstraintMigration: could not add '{}' on '{}': {}",
+                    constraintName, table, e.getMessage());
+        }
+    }
+
     /**
      * Ensures discount breakdown columns exist on the billings table.
      */
@@ -211,7 +245,11 @@ public class SchemaConstraintMigration implements CommandLineRunner {
             "CREATE INDEX IF NOT EXISTS idx_med_name_trgm ON medicines USING gin (LOWER(name) gin_trgm_ops)",
             "CREATE INDEX IF NOT EXISTS idx_med_generic_trgm ON medicines USING gin (LOWER(COALESCE(generic_name, '')) gin_trgm_ops)",
             "CREATE INDEX IF NOT EXISTS idx_labsvc_name_trgm ON lab_services USING gin (LOWER(service_name) gin_trgm_ops)",
-            "CREATE INDEX IF NOT EXISTS idx_labsvc_code_trgm ON lab_services USING gin (LOWER(service_code) gin_trgm_ops)"
+            "CREATE INDEX IF NOT EXISTS idx_labsvc_code_trgm ON lab_services USING gin (LOWER(service_code) gin_trgm_ops)",
+            "CREATE INDEX IF NOT EXISTS idx_invmaster_name_trgm ON investigation_masters USING gin (LOWER(name) gin_trgm_ops)",
+            "CREATE INDEX IF NOT EXISTS idx_invmaster_code_trgm ON investigation_masters USING gin (LOWER(code) gin_trgm_ops)",
+            "CREATE INDEX IF NOT EXISTS idx_hospinv_name_trgm ON hospital_investigations USING gin (LOWER(name) gin_trgm_ops)",
+            "CREATE INDEX IF NOT EXISTS idx_hospinv_code_trgm ON hospital_investigations USING gin (LOWER(local_code) gin_trgm_ops)"
         };
         for (String ddl : ddlStatements) {
             try {
