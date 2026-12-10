@@ -164,8 +164,25 @@ public class HospitalInvestigationController {
                 .body(templateService.createDraftFromVersion(versionId, TenantContext.getTenantId(), desc));
     }
 
-    @PostMapping("/template-versions/{versionId}/publish")
+    @PostMapping("/template-versions/{versionId}/submit-review")
     @PreAuthorize("hasAnyRole('ADMIN', 'LAB_STAFF')")
+    public ResponseEntity<TemplateVersionDto> submitForReview(@PathVariable Long versionId,
+                                                              @RequestBody(required = false) Map<String, String> body) {
+        String comments = body != null ? body.get("comments") : null;
+        return ResponseEntity.ok(templateService.submitForReview(versionId, TenantContext.getTenantId(), comments));
+    }
+
+    @PostMapping("/template-versions/{versionId}/approve")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<TemplateVersionDto> approveVersion(@PathVariable Long versionId,
+                                                             @RequestBody(required = false) Map<String, Object> body) {
+        String comments = body != null && body.get("comments") != null ? String.valueOf(body.get("comments")) : null;
+        boolean verifyRanges = body != null && Boolean.TRUE.equals(body.get("verifyRanges"));
+        return ResponseEntity.ok(templateService.approveVersion(versionId, TenantContext.getTenantId(), verifyRanges, comments));
+    }
+
+    @PostMapping("/template-versions/{versionId}/publish")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<TemplateVersionDto> publishVersion(@PathVariable Long versionId,
                                                              @RequestBody(required = false) Map<String, String> body) {
         String comments = body != null ? body.get("comments") : null;

@@ -84,6 +84,21 @@ public class ReferenceRange {
     @Builder.Default
     private boolean demoDefault = false;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "provenance", nullable = false, length = 30)
+    @Builder.Default
+    private com.curamatrix.hsm.enums.TemplateProvenance provenance = com.curamatrix.hsm.enums.TemplateProvenance.MANUAL;
+
+    @Column(name = "source_reference", length = 255)
+    private String sourceReference;
+
+    @Column(name = "verified_by_professional", nullable = false)
+    @Builder.Default
+    private boolean verifiedByProfessional = true;
+
+    @Column(name = "verification_notes", length = 500)
+    private String verificationNotes;
+
     @Column(name = "reviewed_by_name", length = 150)
     private String reviewedByName;
 

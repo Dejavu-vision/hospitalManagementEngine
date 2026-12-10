@@ -60,6 +60,18 @@ deepgram:
   api:
     key: ${DEEPGRAM_API_KEY:}
 
+ai:
+  template:
+    provider: ${AI_TEMPLATE_PROVIDER:AUTO}
+    timeout-seconds: ${AI_TEMPLATE_TIMEOUT_SECONDS:45}
+    gemini:
+      api-key: ${GEMINI_API_KEY:}
+      model: ${GEMINI_MODEL:gemini-2.0-flash}
+    openai:
+      api-key: ${OPENAI_API_KEY:}
+      base-url: ${OPENAI_BASE_URL:https://api.openai.com/v1}
+      model: ${OPENAI_MODEL:gpt-4o-mini}
+
 server:
   port: ${PORT:8080}
   address: 0.0.0.0

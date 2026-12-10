@@ -30,6 +30,10 @@ public class ReferenceRangeDto {
     private String qualitativeNormal;
     private String displayText;
     private boolean demoDefault;
+    private com.curamatrix.hsm.enums.TemplateProvenance provenance;
+    private String sourceReference;
+    private boolean verifiedByProfessional;
+    private String verificationNotes;
     private String reviewedByName;
     private LocalDateTime reviewedAt;
     private boolean active;

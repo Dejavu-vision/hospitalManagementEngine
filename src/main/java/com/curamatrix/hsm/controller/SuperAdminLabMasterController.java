@@ -127,6 +127,21 @@ public class SuperAdminLabMasterController {
                 .body(templateService.createDraftFromVersion(versionId, null, desc));
     }
 
+    @PostMapping("/template-versions/{versionId}/submit-review")
+    public ResponseEntity<TemplateVersionDto> submitForReview(@PathVariable Long versionId,
+                                                                @RequestBody(required = false) Map<String, String> body) {
+        String comments = body != null ? body.get("comments") : null;
+        return ResponseEntity.ok(templateService.submitForReview(versionId, null, comments));
+    }
+
+    @PostMapping("/template-versions/{versionId}/approve")
+    public ResponseEntity<TemplateVersionDto> approveVersion(@PathVariable Long versionId,
+                                                               @RequestBody(required = false) Map<String, Object> body) {
+        String comments = body != null && body.get("comments") != null ? String.valueOf(body.get("comments")) : null;
+        boolean verifyRanges = body != null && Boolean.TRUE.equals(body.get("verifyRanges"));
+        return ResponseEntity.ok(templateService.approveVersion(versionId, null, verifyRanges, comments));
+    }
+
     @PostMapping("/template-versions/{versionId}/publish")
     public ResponseEntity<TemplateVersionDto> publishVersion(@PathVariable Long versionId,
                                                              @RequestBody(required = false) Map<String, String> body) {

@@ -97,7 +97,9 @@ public class ReferenceRangeResolver {
         String trimmed = rawValue.trim();
         ParameterResultType type = param != null ? param.getResultType() : ParameterResultType.NUMERIC;
 
-        if (type == ParameterResultType.NUMERIC) {
+        if (type == ParameterResultType.NUMERIC
+                || type == ParameterResultType.DECIMAL
+                || type == ParameterResultType.WHOLE_NUMBER) {
             try {
                 BigDecimal val = new BigDecimal(trimmed);
                 if (critLow != null && val.compareTo(critLow) <= 0) return ResultFlag.CRITICAL_LOW;
@@ -110,12 +112,18 @@ public class ReferenceRangeResolver {
             }
         }
 
-        if (type == ParameterResultType.DROPDOWN && param != null && param.getOptions() != null) {
-            for (ParameterOption opt : param.getOptions()) {
-                if (trimmed.equalsIgnoreCase(opt.getOptionValue()) || trimmed.equalsIgnoreCase(opt.getOptionLabel())) {
-                    return opt.isAbnormal() ? ResultFlag.ABNORMAL : ResultFlag.NORMAL;
+        if ((type == ParameterResultType.DROPDOWN
+                || type == ParameterResultType.SINGLE_SELECT
+                || type == ParameterResultType.MULTI_SELECT)
+                && param != null && param.getOptions() != null) {
+            for (String token : trimmed.split("\\s*,\\s*")) {
+                for (ParameterOption opt : param.getOptions()) {
+                    if (token.equalsIgnoreCase(opt.getOptionValue()) || token.equalsIgnoreCase(opt.getOptionLabel())) {
+                        if (opt.isAbnormal()) return ResultFlag.ABNORMAL;
+                    }
                 }
             }
+            return ResultFlag.NORMAL;
         }
 
         if (range != null && range.getQualitativeNormal() != null && !range.getQualitativeNormal().isBlank()) {
@@ -132,6 +140,13 @@ public class ReferenceRangeResolver {
         }
         if (type == ParameterResultType.PRESENT_ABSENT) {
             return trimmed.equalsIgnoreCase("PRESENT") ? ResultFlag.ABNORMAL : ResultFlag.NORMAL;
+        }
+        if (type == ParameterResultType.NORMAL_ABNORMAL) {
+            return trimmed.equalsIgnoreCase("ABNORMAL") ? ResultFlag.ABNORMAL : ResultFlag.NORMAL;
+        }
+        if (type == ParameterResultType.BOOLEAN) {
+            return trimmed.equalsIgnoreCase("YES") || trimmed.equalsIgnoreCase("TRUE")
+                    ? ResultFlag.ABNORMAL : ResultFlag.NORMAL;
         }
         return ResultFlag.NORMAL;
     }

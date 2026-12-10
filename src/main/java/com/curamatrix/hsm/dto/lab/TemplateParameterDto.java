@@ -36,6 +36,10 @@ public class TemplateParameterDto {
     private String interpretationInstructions;
     private String calculationFormula;
     private String structureConfigJson;
+    private String sectionGroup;
+    private com.curamatrix.hsm.enums.TemplateProvenance provenance;
+    private String sourceReference;
+    private String extractionWarning;
     private List<ParameterOptionDto> options;
     private List<ReferenceRangeDto> referenceRanges;
 }

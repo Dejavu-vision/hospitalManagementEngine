@@ -59,6 +59,15 @@ public class TemplateVersion {
     @Column(name = "created_by_name", length = 150)
     private String createdByName;
 
+    @Column(name = "submitted_by_user_id")
+    private Long submittedByUserId;
+
+    @Column(name = "submitted_by_name", length = 150)
+    private String submittedByName;
+
+    @Column(name = "submitted_at")
+    private LocalDateTime submittedAt;
+
     @Column(name = "approved_by_user_id")
     private Long approvedByUserId;
 
@@ -70,6 +79,12 @@ public class TemplateVersion {
 
     @Column(name = "published_at")
     private LocalDateTime publishedAt;
+
+    @Column(name = "source_document_id")
+    private Long sourceDocumentId;
+
+    @Column(name = "ai_generation_request_id")
+    private Long aiGenerationRequestId;
 
     @Column(name = "immutable_locked", nullable = false)
     @Builder.Default

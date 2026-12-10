@@ -25,10 +25,15 @@ public class TemplateVersionDto {
     private String footerNotes;
     private Long createdByUserId;
     private String createdByName;
+    private Long submittedByUserId;
+    private String submittedByName;
+    private LocalDateTime submittedAt;
     private Long approvedByUserId;
     private String approvedByName;
     private LocalDateTime approvedAt;
     private LocalDateTime publishedAt;
+    private Long sourceDocumentId;
+    private Long aiGenerationRequestId;
     private boolean immutableLocked;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

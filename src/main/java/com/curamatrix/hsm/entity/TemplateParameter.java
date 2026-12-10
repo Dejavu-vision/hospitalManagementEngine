@@ -90,6 +90,20 @@ public class TemplateParameter {
     @Column(name = "structure_config_json", columnDefinition = "TEXT")
     private String structureConfigJson;
 
+    @Column(name = "section_group", length = 120)
+    private String sectionGroup;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "provenance", nullable = false, length = 30)
+    @Builder.Default
+    private com.curamatrix.hsm.enums.TemplateProvenance provenance = com.curamatrix.hsm.enums.TemplateProvenance.MANUAL;
+
+    @Column(name = "source_reference", length = 255)
+    private String sourceReference;
+
+    @Column(name = "extraction_warning", length = 500)
+    private String extractionWarning;
+
     @OneToMany(mappedBy = "templateParameter", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("displayOrder ASC")
     @Builder.Default

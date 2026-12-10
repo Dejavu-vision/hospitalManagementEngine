@@ -106,24 +106,42 @@ public class InvestigationTemplateService {
             if (!existing.getTemplate().getId().equals(template.getId())) {
                 throw new InvalidStateTransitionException("TemplateVersion does not belong to this investigation");
             }
-            if (existing.getStatus() == TemplateVersionStatus.DRAFT && !existing.isImmutableLocked()) {
+            if ((existing.getStatus() == TemplateVersionStatus.DRAFT
+                    || existing.getStatus() == TemplateVersionStatus.AI_GENERATED
+                    || existing.getStatus() == TemplateVersionStatus.UNDER_REVIEW
+                    || existing.getStatus() == TemplateVersionStatus.APPROVED)
+                    && !existing.isImmutableLocked()) {
                 targetVersion = existing;
             }
         }
 
         boolean createdNewVersion = false;
+        TemplateVersionStatus requestedStatus = req.getStatus() != null
+                && (req.getStatus() == TemplateVersionStatus.AI_GENERATED || req.getStatus() == TemplateVersionStatus.DRAFT)
+                ? req.getStatus()
+                : TemplateVersionStatus.DRAFT;
+
         if (targetVersion == null) {
-            // Existing version was PUBLISHED/ARCHIVED or none provided -> create next DRAFT version
+            // Existing version was PUBLISHED/ARCHIVED or none provided -> create next version
             int nextVer = Optional.ofNullable(versionRepository.findMaxVersionNumber(template.getId())).orElse(0) + 1;
             targetVersion = TemplateVersion.builder()
                     .template(template)
                     .versionNumber(nextVer)
-                    .status(TemplateVersionStatus.DRAFT)
+                    .status(requestedStatus)
                     .immutableLocked(false)
                     .createdByUserId(actor != null ? actor.getId() : null)
                     .createdByName(actor != null ? actor.getFullName() : "System")
+                    .sourceDocumentId(req.getSourceDocumentId())
+                    .aiGenerationRequestId(req.getAiGenerationRequestId())
                     .build();
             createdNewVersion = true;
+        } else {
+            if (req.getSourceDocumentId() != null) targetVersion.setSourceDocumentId(req.getSourceDocumentId());
+            if (req.getAiGenerationRequestId() != null) targetVersion.setAiGenerationRequestId(req.getAiGenerationRequestId());
+            // Editing an approved version reverts status to UNDER_REVIEW until re-approved
+            if (targetVersion.getStatus() == TemplateVersionStatus.APPROVED) {
+                targetVersion.setStatus(TemplateVersionStatus.UNDER_REVIEW);
+            }
         }
 
         targetVersion.setEffectiveDate(req.getEffectiveDate());
@@ -155,6 +173,113 @@ public class InvestigationTemplateService {
     }
 
     @Transactional
+    public TemplateVersionDto submitForReview(Long versionId, Long expectedTenantId, String comments) {
+        TemplateVersion version = versionRepository.findByIdWithParameters(versionId)
+                .orElseThrow(() -> new ResourceNotFoundException("TemplateVersion", "id", versionId));
+        InvestigationTemplate template = version.getTemplate();
+        if (!Objects.equals(template.getTenantId(), expectedTenantId)) {
+            throw new ResourceNotFoundException("TemplateVersion", "id", versionId);
+        }
+        if (version.getStatus() == TemplateVersionStatus.PUBLISHED || version.getStatus() == TemplateVersionStatus.ARCHIVED) {
+            throw new InvalidStateTransitionException("Published or archived template versions cannot be submitted for review.");
+        }
+        if (version.getParameters() == null || version.getParameters().isEmpty()) {
+            throw new InvalidStateTransitionException("Add at least one parameter before submitting a template for clinical review.");
+        }
+
+        User actor = auditService.resolveCurrentUser();
+        version.setStatus(TemplateVersionStatus.UNDER_REVIEW);
+        version.setSubmittedByUserId(actor != null ? actor.getId() : null);
+        version.setSubmittedByName(actor != null ? actor.getFullName() : "Lab Staff");
+        version.setSubmittedAt(LocalDateTime.now());
+        version = versionRepository.save(version);
+
+        approvalRepository.save(TemplateApproval.builder()
+                .tenantId(template.getTenantId())
+                .templateVersion(version)
+                .action("SUBMITTED_FOR_REVIEW")
+                .actorUserId(actor != null ? actor.getId() : null)
+                .actorName(actor != null ? actor.getFullName() : "Lab Staff")
+                .comments(comments != null ? comments : "Submitted v" + version.getVersionNumber() + " for clinical verification")
+                .build());
+
+        auditService.record(template.getTenantId(), "TemplateVersion", version.getId(), "SUBMIT_REVIEW",
+                "Submitted " + template.getName() + " v" + version.getVersionNumber() + " for review", null, null);
+
+        return toVersionDto(version, true);
+    }
+
+    @Transactional
+    public TemplateVersionDto approveVersion(Long versionId,
+                                             Long expectedTenantId,
+                                             boolean markRangesVerified,
+                                             String approvalComments) {
+        TemplateVersion version = versionRepository.findByIdWithParameters(versionId)
+                .orElseThrow(() -> new ResourceNotFoundException("TemplateVersion", "id", versionId));
+        InvestigationTemplate template = version.getTemplate();
+        if (!Objects.equals(template.getTenantId(), expectedTenantId)) {
+            throw new ResourceNotFoundException("TemplateVersion", "id", versionId);
+        }
+        if (version.getStatus() == TemplateVersionStatus.PUBLISHED || version.getStatus() == TemplateVersionStatus.ARCHIVED) {
+            throw new InvalidStateTransitionException("Published or archived template versions cannot be re-approved.");
+        }
+        if (version.getParameters() == null || version.getParameters().isEmpty()) {
+            throw new InvalidStateTransitionException("Cannot approve an empty template.");
+        }
+
+        User actor = auditService.resolveCurrentUser();
+        LocalDateTime now = LocalDateTime.now();
+        String verifierName = actor != null ? actor.getFullName() : "Authorized Verifier";
+
+        List<Long> paramIds = version.getParameters().stream().map(TemplateParameter::getId).toList();
+        List<ReferenceRange> ranges = paramIds.isEmpty()
+                ? List.of()
+                : referenceRangeRepository.findByTemplateParameterIdInAndActiveTrue(paramIds);
+
+        List<String> unverifiedParams = new ArrayList<>();
+        for (ReferenceRange rr : ranges) {
+            if (!rr.isVerifiedByProfessional()) {
+                if (markRangesVerified) {
+                    rr.setVerifiedByProfessional(true);
+                    rr.setReviewedByName(verifierName);
+                    rr.setReviewedAt(now);
+                    if (approvalComments != null && !approvalComments.isBlank()) {
+                        rr.setVerificationNotes(approvalComments);
+                    }
+                    referenceRangeRepository.save(rr);
+                } else {
+                    unverifiedParams.add(rr.getParameterCode());
+                }
+            }
+        }
+        if (!unverifiedParams.isEmpty()) {
+            throw new InvalidStateTransitionException(
+                    "Unverified clinical reference ranges found for: " + String.join(", ", unverifiedParams)
+                            + ". Review ranges or confirm clinical verification during approval.");
+        }
+
+        version.setStatus(TemplateVersionStatus.APPROVED);
+        version.setApprovedByUserId(actor != null ? actor.getId() : null);
+        version.setApprovedByName(verifierName);
+        version.setApprovedAt(now);
+        version = versionRepository.save(version);
+
+        approvalRepository.save(TemplateApproval.builder()
+                .tenantId(template.getTenantId())
+                .templateVersion(version)
+                .action("APPROVED")
+                .actorUserId(actor != null ? actor.getId() : null)
+                .actorName(verifierName)
+                .comments(approvalComments != null ? approvalComments : "Clinically approved v" + version.getVersionNumber())
+                .build());
+
+        auditService.record(template.getTenantId(), "TemplateVersion", version.getId(), "APPROVE",
+                "Clinically approved " + template.getName() + " v" + version.getVersionNumber(), null, null);
+
+        return toVersionDto(version, true);
+    }
+
+    @Transactional
     public TemplateVersionDto publishVersion(Long versionId, Long expectedTenantId, String approvalComments) {
         TemplateVersion version = versionRepository.findByIdWithParameters(versionId)
                 .orElseThrow(() -> new ResourceNotFoundException("TemplateVersion", "id", versionId));
@@ -172,6 +297,22 @@ public class InvestigationTemplateService {
             throw new InvalidStateTransitionException("Add at least one parameter before publishing a template.");
         }
 
+        // Prevent publishing an AI_GENERATED template before clinical review/verification of unverified ranges
+        List<Long> paramIds = version.getParameters().stream().map(TemplateParameter::getId).toList();
+        List<ReferenceRange> ranges = paramIds.isEmpty()
+                ? List.of()
+                : referenceRangeRepository.findByTemplateParameterIdInAndActiveTrue(paramIds);
+        List<String> unverifiedRanges = ranges.stream()
+                .filter(rr -> !rr.isVerifiedByProfessional())
+                .map(ReferenceRange::getParameterCode)
+                .distinct()
+                .toList();
+        if (!unverifiedRanges.isEmpty()) {
+            throw new InvalidStateTransitionException(
+                    "Cannot publish while reference ranges require professional verification: "
+                            + String.join(", ", unverifiedRanges));
+        }
+
         // Archive currently published versions so only one version is active at a time
         List<TemplateVersion> allVersions = versionRepository.findByTemplateIdOrderByVersionNumberDesc(template.getId());
         for (TemplateVersion v : allVersions) {
@@ -186,9 +327,11 @@ public class InvestigationTemplateService {
         LocalDateTime now = LocalDateTime.now();
         version.setStatus(TemplateVersionStatus.PUBLISHED);
         version.setImmutableLocked(true);
-        version.setApprovedByUserId(actor != null ? actor.getId() : null);
-        version.setApprovedByName(actor != null ? actor.getFullName() : "Administrator");
-        version.setApprovedAt(now);
+        if (version.getApprovedByName() == null) {
+            version.setApprovedByUserId(actor != null ? actor.getId() : null);
+            version.setApprovedByName(actor != null ? actor.getFullName() : "Administrator");
+            version.setApprovedAt(now);
+        }
         version.setPublishedAt(now);
         if (version.getEffectiveDate() == null) {
             version.setEffectiveDate(LocalDate.now());
@@ -343,9 +486,16 @@ public class InvestigationTemplateService {
         rr.setQualitativeNormal(req.getQualitativeNormal());
         rr.setDisplayText(req.getDisplayText());
         rr.setDemoDefault(req.isDemoDefault());
+        rr.setProvenance(req.getProvenance() != null ? req.getProvenance() : com.curamatrix.hsm.enums.TemplateProvenance.MANUAL);
+        rr.setSourceReference(req.getSourceReference());
+        rr.setVerifiedByProfessional(req.getProvenance() == null
+                || req.getProvenance() == com.curamatrix.hsm.enums.TemplateProvenance.MANUAL
+                ? true : req.isVerifiedByProfessional());
+        rr.setVerificationNotes(req.getVerificationNotes());
         rr.setReviewedByName(req.getReviewedByName());
         if (req.getReviewedByName() != null && !req.getReviewedByName().isBlank() && rr.getReviewedAt() == null) {
             rr.setReviewedAt(LocalDateTime.now());
+            rr.setVerifiedByProfessional(true);
         }
         rr.setActive(req.isActive());
 
@@ -421,6 +571,10 @@ public class InvestigationTemplateService {
                     .interpretationInstructions(dto.getInterpretationInstructions())
                     .calculationFormula(dto.getCalculationFormula())
                     .structureConfigJson(dto.getStructureConfigJson())
+                    .sectionGroup(dto.getSectionGroup())
+                    .provenance(dto.getProvenance() != null ? dto.getProvenance() : com.curamatrix.hsm.enums.TemplateProvenance.MANUAL)
+                    .sourceReference(dto.getSourceReference())
+                    .extractionWarning(dto.getExtractionWarning())
                     .build();
 
             if (dto.getOptions() != null) {
@@ -461,6 +615,14 @@ public class InvestigationTemplateService {
                             .qualitativeNormal(rDto.getQualitativeNormal())
                             .displayText(rDto.getDisplayText())
                             .demoDefault(rDto.isDemoDefault())
+                            .provenance(rDto.getProvenance() != null ? rDto.getProvenance() : com.curamatrix.hsm.enums.TemplateProvenance.MANUAL)
+                            .sourceReference(rDto.getSourceReference())
+                            .verifiedByProfessional(rDto.getProvenance() == com.curamatrix.hsm.enums.TemplateProvenance.AI_SUGGESTED
+                                    ? rDto.isVerifiedByProfessional()
+                                    : (rDto.getProvenance() == com.curamatrix.hsm.enums.TemplateProvenance.DOCUMENT_EXTRACTED
+                                        ? rDto.isVerifiedByProfessional()
+                                        : true))
+                            .verificationNotes(rDto.getVerificationNotes())
                             .reviewedByName(rDto.getReviewedByName())
                             .reviewedAt(rDto.getReviewedAt())
                             .active(true)
@@ -540,6 +702,10 @@ public class InvestigationTemplateService {
                     .interpretationInstructions(p.getInterpretationInstructions())
                     .calculationFormula(p.getCalculationFormula())
                     .structureConfigJson(p.getStructureConfigJson())
+                    .sectionGroup(p.getSectionGroup())
+                    .provenance(p.getProvenance())
+                    .sourceReference(p.getSourceReference())
+                    .extractionWarning(p.getExtractionWarning())
                     .options(p.getOptions().stream().map(o -> ParameterOptionDto.builder()
                             .id(o.getId())
                             .optionValue(o.getOptionValue())
@@ -576,10 +742,15 @@ public class InvestigationTemplateService {
                 .footerNotes(v.getFooterNotes())
                 .createdByUserId(v.getCreatedByUserId())
                 .createdByName(v.getCreatedByName())
+                .submittedByUserId(v.getSubmittedByUserId())
+                .submittedByName(v.getSubmittedByName())
+                .submittedAt(v.getSubmittedAt())
                 .approvedByUserId(v.getApprovedByUserId())
                 .approvedByName(v.getApprovedByName())
                 .approvedAt(v.getApprovedAt())
                 .publishedAt(v.getPublishedAt())
+                .sourceDocumentId(v.getSourceDocumentId())
+                .aiGenerationRequestId(v.getAiGenerationRequestId())
                 .immutableLocked(v.isImmutableLocked())
                 .createdAt(v.getCreatedAt())
                 .updatedAt(v.getUpdatedAt())
@@ -608,6 +779,10 @@ public class InvestigationTemplateService {
                 .qualitativeNormal(r.getQualitativeNormal())
                 .displayText(r.getDisplayText())
                 .demoDefault(r.isDemoDefault())
+                .provenance(r.getProvenance())
+                .sourceReference(r.getSourceReference())
+                .verifiedByProfessional(r.isVerifiedByProfessional())
+                .verificationNotes(r.getVerificationNotes())
                 .reviewedByName(r.getReviewedByName())
                 .reviewedAt(r.getReviewedAt())
                 .active(r.isActive())
