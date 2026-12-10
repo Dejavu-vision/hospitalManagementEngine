@@ -26,8 +26,8 @@ public interface LabServiceRepository extends JpaRepository<LabService, Long> {
     Page<LabService> findByTenantIdAndCategoryAndActive(Long tenantId, ServiceCategory category, boolean active, Pageable pageable);
 
     @Query("SELECT ls FROM LabService ls WHERE ls.tenantId = :tenantId AND ls.active = true " +
-           "AND (LOWER(ls.serviceName) LIKE LOWER(CONCAT('%', :query, '%')) " +
-           "OR LOWER(ls.serviceCode) LIKE LOWER(CONCAT('%', :query, '%'))) " +
+           "AND (CAST(:query AS string) IS NULL OR LOWER(ls.serviceName) LIKE LOWER(CONCAT('%', CAST(:query AS string), '%')) " +
+           "OR LOWER(ls.serviceCode) LIKE LOWER(CONCAT('%', CAST(:query AS string), '%'))) " +
            "ORDER BY ls.category, ls.serviceName")
     List<LabService> searchActiveByNameOrCode(@Param("tenantId") Long tenantId,
                                               @Param("query") String query,
