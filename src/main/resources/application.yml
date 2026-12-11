@@ -3,9 +3,9 @@ spring:
     name: hsm
 
   datasource:
-    url: ${SPRING_DATASOURCE_URL:${DB_URL:jdbc:postgresql://dpg-dbq51ron74is739oc4m0-a.virginia-postgres.render.com:5432/curamatrix_db?sslmode=require}}
-    username: ${SPRING_DATASOURCE_USERNAME:${DB_USERNAME:curamatrix_db_user}}
-    password: ${SPRING_DATASOURCE_PASSWORD:${DB_PASSWORD:ut7UPowmHClmLvbPnjuRUbJ7z0nYMJzF}}
+    url: jdbc:postgresql://curamatrixdb1.cfi4e8ooyy6h.ap-southeast-2.rds.amazonaws.com:5432/curamatrix_db
+    username: ${SPRING_DATASOURCE_USERNAME:postgres}
+    password: ${SPRING_DATASOURCE_PASSWORD:Curamatrix99}
     driver-class-name: org.postgresql.Driver
     hikari:
       connection-timeout: 60000
@@ -14,7 +14,6 @@ spring:
       max-lifetime: 1800000
       keepalive-time: 30000
       leak-detection-threshold: 0
-      initialization-fail-timeout: -1
 
   jpa:
     open-in-view: false
@@ -22,7 +21,7 @@ spring:
       ddl-auto: update
     database-platform: org.hibernate.dialect.PostgreSQLDialect
     show-sql: false
-    defer-datasource-initialization: true
+#    defer-datasource-initialization: true.....
     properties:
       hibernate:
         default_batch_fetch_size: 25
@@ -44,7 +43,7 @@ spring:
 
   sql:
     init:
-      mode: always
+      mode: never
 
   jackson:
     serialization:
@@ -59,18 +58,6 @@ jwt:
 deepgram:
   api:
     key: ${DEEPGRAM_API_KEY:}
-
-ai:
-  template:
-    provider: ${AI_TEMPLATE_PROVIDER:AUTO}
-    timeout-seconds: ${AI_TEMPLATE_TIMEOUT_SECONDS:45}
-    gemini:
-      api-key: ${GEMINI_API_KEY:}
-      model: ${GEMINI_MODEL:gemini-2.0-flash}
-    openai:
-      api-key: ${OPENAI_API_KEY:}
-      base-url: ${OPENAI_BASE_URL:https://api.openai.com/v1}
-      model: ${OPENAI_MODEL:gpt-4o-mini}
 
 server:
   port: ${PORT:8080}
@@ -88,11 +75,19 @@ server:
 logging:
   file:
     path: ${LOG_PATH:/app/logs}
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} IST %5p [%t] --- %-40.40logger{39} : %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss.SSS} IST %5p [%t] --- %-40.40logger{39} : %msg%n"
   logback:
     rollingpolicy:
       file-name-pattern: ${LOG_PATH:/app/logs}/hsm-%d{yyyy-MM-dd}.%i.log
       max-history: 7
       clean-history-on-start: false
+  level:
+    root: INFO
+    com.curamatrix.hsm: INFO
+    org.springframework.web.servlet.resource: WARN
+    org.hibernate.SQL: WARN
 
 springdoc:
   api-docs:
