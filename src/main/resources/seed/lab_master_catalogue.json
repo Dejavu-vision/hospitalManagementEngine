@@ -1,0 +1,4146 @@
+[
+  {
+    "code": "RBC_COUNT",
+    "name": "Red Blood Cell (RBC) Count",
+    "categoryCode": "HEMATOLOGY",
+    "subcategory": "Erythrocyte Indices",
+    "investigationType": "SINGLE",
+    "sampleType": "Whole Blood (EDTA)",
+    "tubeName": "Lavender EDTA (2 mL)",
+    "tubeColor": "#8b5cf6",
+    "collectionInstructions": "Invert gently 8 times; avoid hemolysis.",
+    "methodology": "Automated Electrical Impedance",
+    "tat": "2 Hours",
+    "fasting": false,
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "RBC", "name": "RBC Count", "resultType": "NUMERIC", "unit": "10^6/uL", "precision": 2, "critLow": "2.0", "critHigh": "8.0",
+        "ranges": [
+          { "gender": "MALE", "ageGroup": "ADULT", "low": "4.5", "high": "5.9" },
+          { "gender": "FEMALE", "ageGroup": "ADULT", "low": "4.1", "high": "5.1" },
+          { "ageGroup": "PEDIATRIC", "low": "4.0", "high": "5.2" }
+        ]
+      }
+    ]
+  },
+  {
+    "code": "WBC_COUNT",
+    "name": "Total Leukocyte (WBC) Count",
+    "categoryCode": "HEMATOLOGY",
+    "subcategory": "Leukocytes",
+    "investigationType": "SINGLE",
+    "sampleType": "Whole Blood (EDTA)",
+    "tubeName": "Lavender EDTA (2 mL)",
+    "tubeColor": "#8b5cf6",
+    "collectionInstructions": "Process within 6 hours of collection.",
+    "methodology": "Automated Flow Cytometry",
+    "tat": "2 Hours",
+    "fasting": false,
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "WBC", "name": "Total WBC Count", "resultType": "WHOLE_NUMBER", "unit": "cells/uL", "precision": 0, "critLow": "1500", "critHigh": "30000",
+        "ranges": [
+          { "ageGroup": "ADULT", "low": "4000", "high": "11000" },
+          { "ageGroup": "PEDIATRIC", "low": "5000", "high": "14500" }
+        ]
+      }
+    ]
+  },
+  {
+    "code": "PLT_COUNT",
+    "name": "Platelet Count",
+    "categoryCode": "HEMATOLOGY",
+    "subcategory": "Thrombocytes",
+    "investigationType": "SINGLE",
+    "sampleType": "Whole Blood (EDTA)",
+    "tubeName": "Lavender EDTA (2 mL)",
+    "tubeColor": "#8b5cf6",
+    "collectionInstructions": "Confirm low counts on peripheral smear to exclude EDTA clumping.",
+    "methodology": "Automated Impedance + Microscopy",
+    "tat": "2 Hours",
+    "fasting": false,
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "PLT", "name": "Platelet Count", "resultType": "WHOLE_NUMBER", "unit": "10^3/uL", "precision": 0, "critLow": "20", "critHigh": "1000",
+        "ranges": [ { "ageGroup": "ALL", "low": "150", "high": "450" } ]
+      }
+    ]
+  },
+  {
+    "code": "HCT_PCV",
+    "name": "Hematocrit (PCV)",
+    "categoryCode": "HEMATOLOGY",
+    "subcategory": "Erythrocyte Indices",
+    "investigationType": "SINGLE",
+    "sampleType": "Whole Blood (EDTA)",
+    "tubeName": "Lavender EDTA (2 mL)",
+    "tubeColor": "#8b5cf6",
+    "methodology": "Calculated / Microhematocrit",
+    "tat": "2 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "HCT", "name": "Hematocrit (PCV)", "resultType": "DECIMAL", "unit": "%", "precision": 1, "critLow": "18.0", "critHigh": "65.0",
+        "ranges": [
+          { "gender": "MALE", "ageGroup": "ADULT", "low": "40.0", "high": "50.0" },
+          { "gender": "FEMALE", "ageGroup": "ADULT", "low": "36.0", "high": "44.0" }
+        ]
+      }
+    ]
+  },
+  {
+    "code": "RETIC_COUNT",
+    "name": "Reticulocyte Count",
+    "categoryCode": "HEMATOLOGY",
+    "subcategory": "Erythropoiesis",
+    "investigationType": "SINGLE",
+    "sampleType": "Whole Blood (EDTA)",
+    "tubeName": "Lavender EDTA (2 mL)",
+    "tubeColor": "#8b5cf6",
+    "methodology": "Supravital New Methylene Blue / Flow Cytometry",
+    "tat": "4 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "RETIC", "name": "Reticulocyte Count", "resultType": "DECIMAL", "unit": "%", "precision": 1,
+        "ranges": [ { "ageGroup": "ALL", "low": "0.5", "high": "2.5" } ]
+      }
+    ]
+  },
+  {
+    "code": "AEC_COUNT",
+    "name": "Absolute Eosinophil Count (AEC)",
+    "categoryCode": "HEMATOLOGY",
+    "subcategory": "Leukocytes",
+    "investigationType": "SINGLE",
+    "sampleType": "Whole Blood (EDTA)",
+    "tubeName": "Lavender EDTA (2 mL)",
+    "tubeColor": "#8b5cf6",
+    "methodology": "Automated Flow Cytometry",
+    "tat": "2 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "AEC", "name": "Absolute Eosinophil Count", "resultType": "WHOLE_NUMBER", "unit": "cells/uL", "precision": 0,
+        "ranges": [ { "ageGroup": "ALL", "low": "40", "high": "440" } ]
+      }
+    ]
+  },
+  {
+    "code": "BLOOD_GROUP_RH",
+    "name": "ABO Blood Grouping & Rh Typing",
+    "categoryCode": "HEMATOLOGY",
+    "subcategory": "Immunohematology",
+    "investigationType": "PANEL",
+    "sampleType": "Whole Blood (EDTA)",
+    "tubeName": "Lavender EDTA (3 mL)",
+    "tubeColor": "#8b5cf6",
+    "collectionInstructions": "Confirm patient identity strictly before venipuncture.",
+    "methodology": "Column Agglutination / Forward & Reverse Grouping",
+    "tat": "1 Hour",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "ABO_GRP", "name": "ABO Blood Group", "resultType": "DROPDOWN",
+        "options": [
+          { "value": "O", "label": "Group O", "abnormal": false, "def": false },
+          { "value": "A", "label": "Group A", "abnormal": false, "def": false },
+          { "value": "B", "label": "Group B", "abnormal": false, "def": false },
+          { "value": "AB", "label": "Group AB", "abnormal": false, "def": false }
+        ]
+      },
+      { "code": "RH_TYPE", "name": "Rh (D) Typing", "resultType": "DROPDOWN",
+        "options": [
+          { "value": "Positive", "label": "Rh Positive", "abnormal": false, "def": true },
+          { "value": "Negative", "label": "Rh Negative", "abnormal": false, "def": false }
+        ]
+      }
+    ]
+  },
+  {
+    "code": "PT_INR",
+    "name": "Prothrombin Time (PT / INR)",
+    "categoryCode": "HEMATOLOGY",
+    "subcategory": "Coagulation",
+    "investigationType": "PANEL",
+    "sampleType": "Citrated Plasma",
+    "tubeName": "Light Blue Sodium Citrate (2.7 mL)",
+    "tubeColor": "#38bdf8",
+    "collectionInstructions": "Fill strictly to the mark (9:1 blood to anticoagulant ratio).",
+    "methodology": "Automated Optical Coagulometry",
+    "tat": "2 Hours",
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "PT_SEC", "name": "Prothrombin Time (Patient)", "resultType": "DECIMAL", "unit": "sec", "precision": 1, "critHigh": "45.0",
+        "ranges": [ { "ageGroup": "ALL", "low": "11.0", "high": "14.5" } ] },
+      { "code": "PT_CTRL", "name": "Control PT", "resultType": "DECIMAL", "unit": "sec", "precision": 1,
+        "ranges": [ { "ageGroup": "ALL", "low": "11.0", "high": "13.5" } ] },
+      { "code": "INR", "name": "INR", "resultType": "DECIMAL", "unit": "", "precision": 2, "critHigh": "5.0",
+        "ranges": [ { "ageGroup": "ALL", "low": "0.85", "high": "1.15" } ] }
+    ]
+  },
+  {
+    "code": "APTT",
+    "name": "Activated Partial Thromboplastin Time (aPTT)",
+    "categoryCode": "HEMATOLOGY",
+    "subcategory": "Coagulation",
+    "investigationType": "SINGLE",
+    "sampleType": "Citrated Plasma",
+    "tubeName": "Light Blue Sodium Citrate (2.7 mL)",
+    "tubeColor": "#38bdf8",
+    "collectionInstructions": "Fill strictly to mark; separate plasma within 1 hour.",
+    "methodology": "Automated Optical Coagulometry",
+    "tat": "2 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "APTT", "name": "aPTT", "resultType": "DECIMAL", "unit": "sec", "precision": 1, "critHigh": "90.0",
+        "ranges": [ { "ageGroup": "ALL", "low": "25.0", "high": "36.0" } ] }
+    ]
+  },
+  {
+    "code": "D_DIMER",
+    "name": "D-Dimer (Quantitative)",
+    "categoryCode": "HEMATOLOGY",
+    "subcategory": "Coagulation & Fibrinolysis",
+    "investigationType": "SINGLE",
+    "sampleType": "Citrated Plasma",
+    "tubeName": "Light Blue Sodium Citrate (2.7 mL)",
+    "tubeColor": "#38bdf8",
+    "methodology": "Immunoturbidimetry / ELFA",
+    "tat": "2 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "DDIMER", "name": "D-Dimer", "resultType": "WHOLE_NUMBER", "unit": "ng/mL FEU", "precision": 0, "critHigh": "5000",
+        "ranges": [ { "ageGroup": "ALL", "low": "0", "high": "500" } ] }
+    ]
+  },
+  {
+    "code": "FIBRINOGEN",
+    "name": "Plasma Fibrinogen",
+    "categoryCode": "HEMATOLOGY",
+    "subcategory": "Coagulation",
+    "investigationType": "SINGLE",
+    "sampleType": "Citrated Plasma",
+    "tubeName": "Light Blue Sodium Citrate (2.7 mL)",
+    "tubeColor": "#38bdf8",
+    "methodology": "Clauss Clotting Method",
+    "tat": "4 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "FIB", "name": "Fibrinogen", "resultType": "WHOLE_NUMBER", "unit": "mg/dL", "precision": 0, "critLow": "100",
+        "ranges": [ { "ageGroup": "ALL", "low": "200", "high": "400" } ] }
+    ]
+  },
+  {
+    "code": "BT_CT",
+    "name": "Bleeding Time & Clotting Time (BT / CT)",
+    "categoryCode": "HEMATOLOGY",
+    "subcategory": "Coagulation Screening",
+    "investigationType": "PANEL",
+    "sampleType": "Capillary / Whole Blood",
+    "tubeName": "Bedside / Plain Glass Tubes",
+    "tubeColor": "#ef4444",
+    "methodology": "Ivy/Duke Method & Lee-White Tube Method",
+    "tat": "30 Mins",
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "BT", "name": "Bleeding Time (BT)", "resultType": "DECIMAL", "unit": "min", "precision": 1,
+        "ranges": [ { "ageGroup": "ALL", "low": "1.0", "high": "5.0" } ] },
+      { "code": "CT", "name": "Clotting Time (CT)", "resultType": "DECIMAL", "unit": "min", "precision": 1,
+        "ranges": [ { "ageGroup": "ALL", "low": "4.0", "high": "10.0" } ] }
+    ]
+  },
+  {
+    "code": "PERIPHERAL_SMEAR",
+    "name": "Peripheral Blood Smear (PBS)",
+    "categoryCode": "HEMATOLOGY",
+    "subcategory": "Morphology",
+    "investigationType": "PANEL",
+    "sampleType": "Whole Blood (EDTA) + Air-Dried Smear",
+    "tubeName": "Lavender EDTA (2 mL)",
+    "tubeColor": "#8b5cf6",
+    "methodology": "Leishman / Wright-Giemsa Microscopy",
+    "tat": "4 Hours",
+    "templateType": "STRUCTURED_OBSERVATION",
+    "parameters": [
+      { "code": "PBS_RBC", "name": "RBC Morphology", "resultType": "TEXT", "defaultVal": "Normocytic normochromic" },
+      { "code": "PBS_WBC", "name": "WBC Morphology", "resultType": "TEXT", "defaultVal": "Normal count and maturation" },
+      { "code": "PBS_PLT", "name": "Platelets on Smear", "resultType": "TEXT", "defaultVal": "Adequate, no clumps" },
+      { "code": "PBS_PARA", "name": "Hemoparasites", "resultType": "PRESENT_ABSENT", "normalVal": "Absent" },
+      { "code": "PBS_IMP", "name": "Pathologist Impression", "resultType": "NARRATIVE" }
+    ]
+  },
+  {
+    "code": "SICKLING_TEST",
+    "name": "Sickling Test (Sodium Metabisulfite)",
+    "categoryCode": "HEMATOLOGY",
+    "subcategory": "Hemoglobinopathies",
+    "investigationType": "SINGLE",
+    "sampleType": "Whole Blood (EDTA)",
+    "tubeName": "Lavender EDTA (2 mL)",
+    "tubeColor": "#8b5cf6",
+    "methodology": "Sodium Metabisulfite Reduction Slide Test",
+    "tat": "4 Hours",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "SICKLE", "name": "Sickle Cells", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Negative" }
+    ]
+  },
+  {
+    "code": "G6PD_QUANT",
+    "name": "G6PD (Glucose-6-Phosphate Dehydrogenase)",
+    "categoryCode": "HEMATOLOGY",
+    "subcategory": "RBC Enzymes",
+    "investigationType": "SINGLE",
+    "sampleType": "Whole Blood (EDTA)",
+    "tubeName": "Lavender EDTA (2 mL)",
+    "tubeColor": "#8b5cf6",
+    "methodology": "UV Kinetic Spectrophotometry",
+    "tat": "6 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "G6PD", "name": "G6PD Activity", "resultType": "DECIMAL", "unit": "U/g Hb", "precision": 1,
+        "ranges": [ { "ageGroup": "ALL", "low": "7.0", "high": "20.5" } ] }
+    ]
+  },
+  {
+    "code": "COOMBS_DIRECT",
+    "name": "Direct Coombs Test (DAT)",
+    "categoryCode": "HEMATOLOGY",
+    "subcategory": "Immunohematology",
+    "investigationType": "SINGLE",
+    "sampleType": "Whole Blood (EDTA)",
+    "tubeName": "Lavender EDTA (2 mL)",
+    "tubeColor": "#8b5cf6",
+    "methodology": "Column Agglutination Gel Card",
+    "tat": "2 Hours",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "DAT", "name": "Direct Antiglobulin Test (DAT)", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Negative" }
+    ]
+  },
+  {
+    "code": "COOMBS_INDIRECT",
+    "name": "Indirect Coombs Test (ICT)",
+    "categoryCode": "HEMATOLOGY",
+    "subcategory": "Immunohematology",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Red Plain / Gold SST (3.5 mL)",
+    "tubeColor": "#ef4444",
+    "methodology": "Column Agglutination Gel Card",
+    "tat": "2 Hours",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "ICT", "name": "Indirect Antiglobulin Test (ICT)", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Negative" }
+    ]
+  },
+  {
+    "code": "HB_ELECTROPHORESIS",
+    "name": "Hemoglobin Electrophoresis (HPLC)",
+    "categoryCode": "HEMATOLOGY",
+    "subcategory": "Hemoglobinopathies",
+    "investigationType": "PANEL",
+    "sampleType": "Whole Blood (EDTA)",
+    "tubeName": "Lavender EDTA (2 mL)",
+    "tubeColor": "#8b5cf6",
+    "methodology": "Bio-Rad D10 / Capillary HPLC",
+    "tat": "24 Hours",
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "HBA", "name": "Hb A", "resultType": "DECIMAL", "unit": "%", "precision": 1, "ranges": [ { "ageGroup": "ADULT", "low": "95.0", "high": "98.0" } ] },
+      { "code": "HBA2", "name": "Hb A2", "resultType": "DECIMAL", "unit": "%", "precision": 1, "ranges": [ { "ageGroup": "ADULT", "low": "1.5", "high": "3.5" } ] },
+      { "code": "HBF", "name": "Hb F (Fetal)", "resultType": "DECIMAL", "unit": "%", "precision": 1, "ranges": [ { "ageGroup": "ADULT", "low": "0.0", "high": "2.0" } ] },
+      { "code": "HB_IMP", "name": "HPLC Impression", "resultType": "NARRATIVE" }
+    ]
+  },
+  {
+    "code": "GLUCOSE_FBS",
+    "name": "Fasting Blood Glucose (FBS)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Diabetes",
+    "investigationType": "SINGLE",
+    "sampleType": "Fluoride Plasma",
+    "tubeName": "Grey Sodium Fluoride (2 mL)",
+    "tubeColor": "#6b7280",
+    "collectionInstructions": "8-12 hours overnight fasting required.",
+    "methodology": "Hexokinase Photometry",
+    "tat": "1 Hour",
+    "fasting": true,
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "FBS", "name": "Fasting Blood Glucose", "resultType": "WHOLE_NUMBER", "unit": "mg/dL", "precision": 0, "critLow": "45", "critHigh": "400",
+        "ranges": [ { "ageGroup": "ALL", "low": "70", "high": "99" } ] }
+    ]
+  },
+  {
+    "code": "GLUCOSE_PPBS",
+    "name": "Post-Prandial Blood Glucose (PPBS)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Diabetes",
+    "investigationType": "SINGLE",
+    "sampleType": "Fluoride Plasma",
+    "tubeName": "Grey Sodium Fluoride (2 mL)",
+    "tubeColor": "#6b7280",
+    "collectionInstructions": "Collect exactly 2 hours after start of standard meal.",
+    "methodology": "Hexokinase Photometry",
+    "tat": "1 Hour",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "PPBS", "name": "2-Hour Post-Prandial Glucose", "resultType": "WHOLE_NUMBER", "unit": "mg/dL", "precision": 0, "critLow": "45", "critHigh": "450",
+        "ranges": [ { "ageGroup": "ALL", "low": "70", "high": "140" } ] }
+    ]
+  },
+  {
+    "code": "GLUCOSE_RBS",
+    "name": "Random Blood Glucose (RBS)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Diabetes",
+    "investigationType": "SINGLE",
+    "sampleType": "Fluoride Plasma",
+    "tubeName": "Grey Sodium Fluoride (2 mL)",
+    "tubeColor": "#6b7280",
+    "methodology": "Hexokinase Photometry",
+    "tat": "1 Hour",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "RBS", "name": "Random Blood Glucose", "resultType": "WHOLE_NUMBER", "unit": "mg/dL", "precision": 0, "critLow": "45", "critHigh": "450",
+        "ranges": [ { "ageGroup": "ALL", "low": "70", "high": "140" } ] }
+    ]
+  },
+  {
+    "code": "OGTT",
+    "name": "Oral Glucose Tolerance Test (75g OGTT)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Diabetes & Gestational",
+    "investigationType": "PANEL",
+    "sampleType": "Fluoride Plasma (0h, 1h, 2h)",
+    "tubeName": "Grey Sodium Fluoride x 3",
+    "tubeColor": "#6b7280",
+    "collectionInstructions": "Baseline fasting sample followed by 75g oral glucose load; label 0h, 1h, 2h.",
+    "methodology": "Hexokinase Photometry",
+    "tat": "3 Hours",
+    "fasting": true,
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "OGTT_0", "name": "Fasting Glucose (0 hr)", "resultType": "WHOLE_NUMBER", "unit": "mg/dL", "precision": 0, "ranges": [ { "ageGroup": "ALL", "low": "70", "high": "92" } ] },
+      { "code": "OGTT_1", "name": "1-Hour Glucose", "resultType": "WHOLE_NUMBER", "unit": "mg/dL", "precision": 0, "ranges": [ { "ageGroup": "ALL", "low": "70", "high": "180" } ] },
+      { "code": "OGTT_2", "name": "2-Hour Glucose", "resultType": "WHOLE_NUMBER", "unit": "mg/dL", "precision": 0, "ranges": [ { "ageGroup": "ALL", "low": "70", "high": "140" } ] }
+    ]
+  },
+  {
+    "code": "SERUM_INSULIN",
+    "name": "Serum Insulin (Fasting)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Diabetes & Metabolic",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "collectionInstructions": "8-12 hours fasting; separate serum quickly on ice.",
+    "methodology": "Chemiluminescence Immunoassay (CLIA)",
+    "tat": "4 Hours",
+    "fasting": true,
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "INSULIN", "name": "Fasting Serum Insulin", "resultType": "DECIMAL", "unit": "uIU/mL", "precision": 1,
+        "ranges": [ { "ageGroup": "ADULT", "low": "2.6", "high": "24.9" } ] }
+    ]
+  },
+  {
+    "code": "C_PEPTIDE",
+    "name": "Serum C-Peptide (Fasting)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Diabetes & Metabolic",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "CLIA",
+    "tat": "6 Hours",
+    "fasting": true,
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "CPEPTIDE", "name": "C-Peptide", "resultType": "DECIMAL", "unit": "ng/mL", "precision": 2,
+        "ranges": [ { "ageGroup": "ALL", "low": "1.1", "high": "4.4" } ] }
+    ]
+  },
+  {
+    "code": "SERUM_ELECTROLYTES",
+    "name": "Serum Electrolytes (Na, K, Cl, HCO3)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Electrolytes",
+    "investigationType": "PANEL",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "collectionInstructions": "Avoid hemolysis and prolonged tourniquet.",
+    "methodology": "Ion-Selective Electrode (ISE)",
+    "tat": "2 Hours",
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "NA", "name": "Serum Sodium (Na+)", "resultType": "DECIMAL", "unit": "mEq/L", "precision": 1, "critLow": "120", "critHigh": "160", "ranges": [ { "ageGroup": "ALL", "low": "136", "high": "145" } ] },
+      { "code": "K", "name": "Serum Potassium (K+)", "resultType": "DECIMAL", "unit": "mEq/L", "precision": 2, "critLow": "2.5", "critHigh": "6.5", "ranges": [ { "ageGroup": "ALL", "low": "3.5", "high": "5.1" } ] },
+      { "code": "CL", "name": "Serum Chloride (Cl-)", "resultType": "DECIMAL", "unit": "mEq/L", "precision": 1, "critLow": "80", "critHigh": "120", "ranges": [ { "ageGroup": "ALL", "low": "98", "high": "107" } ] },
+      { "code": "HCO3", "name": "Bicarbonate (HCO3-)", "resultType": "DECIMAL", "unit": "mEq/L", "precision": 1, "critLow": "12", "critHigh": "40", "ranges": [ { "ageGroup": "ALL", "low": "22", "high": "29" } ] }
+    ]
+  },
+  {
+    "code": "SERUM_SODIUM",
+    "name": "Serum Sodium (Na+)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Electrolytes",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "ISE",
+    "tat": "2 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "NA", "name": "Sodium", "resultType": "DECIMAL", "unit": "mEq/L", "precision": 1, "critLow": "120", "critHigh": "160", "ranges": [ { "ageGroup": "ALL", "low": "136", "high": "145" } ] }
+    ]
+  },
+  {
+    "code": "SERUM_POTASSIUM",
+    "name": "Serum Potassium (K+)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Electrolytes",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "ISE",
+    "tat": "2 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "K", "name": "Potassium", "resultType": "DECIMAL", "unit": "mEq/L", "precision": 2, "critLow": "2.5", "critHigh": "6.5", "ranges": [ { "ageGroup": "ALL", "low": "3.5", "high": "5.1" } ] }
+    ]
+  },
+  {
+    "code": "SERUM_CALCIUM",
+    "name": "Serum Calcium (Total)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Minerals & Bone",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "Arsenazo III Photometry",
+    "tat": "3 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "CA", "name": "Total Calcium", "resultType": "DECIMAL", "unit": "mg/dL", "precision": 2, "critLow": "6.5", "critHigh": "13.0", "ranges": [ { "ageGroup": "ALL", "low": "8.6", "high": "10.2" } ] }
+    ]
+  },
+  {
+    "code": "IONIZED_CALCIUM",
+    "name": "Ionized Calcium (Ca++)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Minerals & Critical Care",
+    "investigationType": "SINGLE",
+    "sampleType": "Heparinized Whole Blood / Anaerobic Serum",
+    "tubeName": "Balanced Heparin Syringe",
+    "tubeColor": "#22c55e",
+    "methodology": "Direct ISE",
+    "tat": "30 Mins",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "ICA", "name": "Ionized Calcium", "resultType": "DECIMAL", "unit": "mmol/L", "precision": 2, "critLow": "0.80", "critHigh": "1.60", "ranges": [ { "ageGroup": "ALL", "low": "1.12", "high": "1.32" } ] }
+    ]
+  },
+  {
+    "code": "SERUM_MAGNESIUM",
+    "name": "Serum Magnesium (Mg++)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Minerals & Electrolytes",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "Xylidyl Blue Colorimetric",
+    "tat": "3 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "MG", "name": "Magnesium", "resultType": "DECIMAL", "unit": "mg/dL", "precision": 2, "critLow": "1.0", "critHigh": "4.5", "ranges": [ { "ageGroup": "ALL", "low": "1.7", "high": "2.4" } ] }
+    ]
+  },
+  {
+    "code": "SERUM_PHOSPHORUS",
+    "name": "Serum Inorganic Phosphorus",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Minerals & Bone",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "Phosphomolybdate UV",
+    "tat": "3 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "PHOS", "name": "Phosphorus", "resultType": "DECIMAL", "unit": "mg/dL", "precision": 2, "critLow": "1.0",
+        "ranges": [
+          { "ageGroup": "ADULT", "low": "2.5", "high": "4.5" },
+          { "ageGroup": "PEDIATRIC", "low": "4.0", "high": "7.0" }
+        ]
+      }
+    ]
+  },
+  {
+    "code": "SERUM_UREA",
+    "name": "Blood Urea / BUN",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Renal",
+    "investigationType": "PANEL",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "Urease GLDH UV Kinetic",
+    "tat": "2 Hours",
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "UREA", "name": "Blood Urea", "resultType": "DECIMAL", "unit": "mg/dL", "precision": 1, "critHigh": "150", "ranges": [ { "ageGroup": "ALL", "low": "15", "high": "40" } ] },
+      { "code": "BUN", "name": "Blood Urea Nitrogen (BUN)", "resultType": "DECIMAL", "unit": "mg/dL", "precision": 1, "formula": "UREA / 2.14", "ranges": [ { "ageGroup": "ALL", "low": "7", "high": "20" } ] }
+    ]
+  },
+  {
+    "code": "SERUM_CREATININE",
+    "name": "Serum Creatinine & eGFR",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Renal",
+    "investigationType": "PANEL",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "Enzymatic / IDMS-Traceable Jaffe",
+    "tat": "2 Hours",
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "CREAT", "name": "Serum Creatinine", "resultType": "DECIMAL", "unit": "mg/dL", "precision": 2, "critHigh": "5.0",
+        "ranges": [
+          { "gender": "MALE", "ageGroup": "ADULT", "low": "0.7", "high": "1.3" },
+          { "gender": "FEMALE", "ageGroup": "ADULT", "low": "0.6", "high": "1.1" }
+        ]
+      },
+      { "code": "EGFR", "name": "Estimated GFR (CKD-EPI)", "resultType": "WHOLE_NUMBER", "unit": "mL/min/1.73m2", "precision": 0, "ranges": [ { "ageGroup": "ALL", "low": "90", "high": "140" } ] }
+    ]
+  },
+  {
+    "code": "SERUM_URIC_ACID",
+    "name": "Serum Uric Acid",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Renal & Purine",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "Uricase-Peroxidase Photometry",
+    "tat": "3 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "URIC", "name": "Serum Uric Acid", "resultType": "DECIMAL", "unit": "mg/dL", "precision": 1, "critHigh": "12.0",
+        "ranges": [
+          { "gender": "MALE", "ageGroup": "ADULT", "low": "3.5", "high": "7.2" },
+          { "gender": "FEMALE", "ageGroup": "ADULT", "low": "2.6", "high": "6.0" }
+        ]
+      }
+    ]
+  },
+  {
+    "code": "GGT",
+    "name": "Gamma-Glutamyl Transferase (GGT)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Hepatic Panel",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "IFCC Enzymatic Photometry",
+    "tat": "3 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "GGT", "name": "GGT", "resultType": "WHOLE_NUMBER", "unit": "U/L", "precision": 0,
+        "ranges": [
+          { "gender": "MALE", "ageGroup": "ADULT", "low": "10", "high": "71" },
+          { "gender": "FEMALE", "ageGroup": "ADULT", "low": "6", "high": "42" }
+        ]
+      }
+    ]
+  },
+  {
+    "code": "SERUM_LDH",
+    "name": "Lactate Dehydrogenase (LDH)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Enzymes",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "collectionInstructions": "Reject hemolyzed samples.",
+    "methodology": "UV Kinetic Pyruvate-Lactate",
+    "tat": "3 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "LDH", "name": "Serum LDH", "resultType": "WHOLE_NUMBER", "unit": "U/L", "precision": 0, "critHigh": "1000", "ranges": [ { "ageGroup": "ALL", "low": "125", "high": "220" } ] }
+    ]
+  },
+  {
+    "code": "CPK_TOTAL",
+    "name": "Creatine Phosphokinase (CPK / CK Total)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Muscle & Cardiac Enzymes",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "IFCC UV Kinetic",
+    "tat": "3 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "CPK", "name": "Total CPK", "resultType": "WHOLE_NUMBER", "unit": "U/L", "precision": 0, "critHigh": "2000",
+        "ranges": [
+          { "gender": "MALE", "ageGroup": "ADULT", "low": "39", "high": "308" },
+          { "gender": "FEMALE", "ageGroup": "ADULT", "low": "26", "high": "192" }
+        ]
+      }
+    ]
+  },
+  {
+    "code": "CK_MB",
+    "name": "CK-MB (Cardiac Isoenzyme)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Cardiac Markers",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "Immunoinhibition / CLIA",
+    "tat": "1 Hour",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "CKMB", "name": "CK-MB", "resultType": "DECIMAL", "unit": "U/L", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "0", "high": "25" } ] }
+    ]
+  },
+  {
+    "code": "SERUM_AMYLASE",
+    "name": "Serum Amylase",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Pancreatic Enzymes",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "CNPG3 Kinetic",
+    "tat": "3 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "AMYL", "name": "Serum Amylase", "resultType": "WHOLE_NUMBER", "unit": "U/L", "precision": 0, "critHigh": "500", "ranges": [ { "ageGroup": "ALL", "low": "28", "high": "100" } ] }
+    ]
+  },
+  {
+    "code": "SERUM_LIPASE",
+    "name": "Serum Lipase",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Pancreatic Enzymes",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "Enzymatic Colorimetric",
+    "tat": "3 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "LIPASE", "name": "Serum Lipase", "resultType": "WHOLE_NUMBER", "unit": "U/L", "precision": 0, "critHigh": "300", "ranges": [ { "ageGroup": "ALL", "low": "13", "high": "60" } ] }
+    ]
+  },
+  {
+    "code": "TROPONIN_I",
+    "name": "High-Sensitivity Cardiac Troponin I",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Cardiac Markers",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum / Heparinized Plasma",
+    "tubeName": "Gold SST / Green Heparin",
+    "tubeColor": "#22c55e",
+    "collectionInstructions": "STAT emergency sample — process immediately.",
+    "methodology": "High-Sensitivity CMIA / CLIA",
+    "tat": "45 Mins",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "TROP_I", "name": "Troponin I (hs-cTnI)", "resultType": "DECIMAL", "unit": "ng/L", "precision": 1, "critHigh": "50.0",
+        "ranges": [
+          { "gender": "MALE", "ageGroup": "ADULT", "low": "0", "high": "34.2" },
+          { "gender": "FEMALE", "ageGroup": "ADULT", "low": "0", "high": "15.6" }
+        ]
+      }
+    ]
+  },
+  {
+    "code": "TROPONIN_T",
+    "name": "Cardiac Troponin T (hs-cTnT)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Cardiac Markers",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum / Heparinized Plasma",
+    "tubeName": "Gold SST / Green Heparin",
+    "tubeColor": "#22c55e",
+    "methodology": "ECLIA",
+    "tat": "45 Mins",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "TROPT", "name": "Troponin T (hs-cTnT)", "resultType": "DECIMAL", "unit": "ng/L", "precision": 1, "critHigh": "52.0", "ranges": [ { "ageGroup": "ALL", "low": "0", "high": "14.0" } ] }
+    ]
+  },
+  {
+    "code": "NT_PROBNP",
+    "name": "NT-proBNP (Cardiac Failure Marker)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Cardiac Markers",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum / EDTA Plasma",
+    "tubeName": "Gold SST or Lavender EDTA",
+    "tubeColor": "#eab308",
+    "methodology": "ECLIA",
+    "tat": "2 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "NTPROBNP", "name": "NT-proBNP", "resultType": "WHOLE_NUMBER", "unit": "pg/mL", "precision": 0, "critHigh": "5000",
+        "ranges": [
+          { "ageGroup": "ADULT", "low": "0", "high": "125" },
+          { "ageGroup": "GERIATRIC", "low": "0", "high": "450" }
+        ]
+      }
+    ]
+  },
+  {
+    "code": "IRON_PROFILE",
+    "name": "Iron Profile (Iron, TIBC, TSAT, Ferritin)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Anemia Workup",
+    "investigationType": "PANEL",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "collectionInstructions": "Morning fasting sample before iron supplements.",
+    "methodology": "Ferrozine Colorimetric + CLIA",
+    "tat": "6 Hours",
+    "fasting": true,
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "IRON", "name": "Serum Iron", "resultType": "WHOLE_NUMBER", "unit": "ug/dL", "precision": 0,
+        "ranges": [
+          { "gender": "MALE", "ageGroup": "ADULT", "low": "65", "high": "175" },
+          { "gender": "FEMALE", "ageGroup": "ADULT", "low": "50", "high": "170" }
+        ]
+      },
+      { "code": "TIBC", "name": "TIBC", "resultType": "WHOLE_NUMBER", "unit": "ug/dL", "precision": 0, "ranges": [ { "ageGroup": "ALL", "low": "250", "high": "450" } ] },
+      { "code": "TSAT", "name": "Transferrin Saturation", "resultType": "DECIMAL", "unit": "%", "precision": 1, "formula": "(IRON * 100) / TIBC", "ranges": [ { "ageGroup": "ALL", "low": "20", "high": "50" } ] },
+      { "code": "FERRITIN", "name": "Serum Ferritin", "resultType": "DECIMAL", "unit": "ng/mL", "precision": 1,
+        "ranges": [
+          { "gender": "MALE", "ageGroup": "ADULT", "low": "30", "high": "400" },
+          { "gender": "FEMALE", "ageGroup": "ADULT", "low": "15", "high": "150" }
+        ]
+      }
+    ]
+  },
+  {
+    "code": "SERUM_FERRITIN",
+    "name": "Serum Ferritin",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Anemia Workup",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "CLIA",
+    "tat": "4 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "FERRITIN", "name": "Serum Ferritin", "resultType": "DECIMAL", "unit": "ng/mL", "precision": 1, "critHigh": "1000",
+        "ranges": [
+          { "gender": "MALE", "ageGroup": "ADULT", "low": "30", "high": "400" },
+          { "gender": "FEMALE", "ageGroup": "ADULT", "low": "15", "high": "150" }
+        ]
+      }
+    ]
+  },
+  {
+    "code": "ABG_PANEL",
+    "name": "Arterial Blood Gas (ABG) Panel",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Critical Care & Blood Gases",
+    "investigationType": "PANEL",
+    "sampleType": "Heparinized Arterial Whole Blood",
+    "tubeName": "Pre-Heparinized ABG Syringe (On Ice)",
+    "tubeColor": "#22c55e",
+    "collectionInstructions": "Expel air bubbles immediately, cap syringe, place on ice slurry, deliver STAT.",
+    "methodology": "Blood Gas Analyzer (Electrochemistry)",
+    "tat": "15 Mins",
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "ABG_PH", "name": "pH", "resultType": "DECIMAL", "unit": "", "precision": 2, "critLow": "7.20", "critHigh": "7.60", "ranges": [ { "ageGroup": "ALL", "low": "7.35", "high": "7.45" } ] },
+      { "code": "ABG_PCO2", "name": "pCO2", "resultType": "DECIMAL", "unit": "mmHg", "precision": 1, "critLow": "20", "critHigh": "70", "ranges": [ { "ageGroup": "ALL", "low": "35", "high": "45" } ] },
+      { "code": "ABG_PO2", "name": "pO2", "resultType": "DECIMAL", "unit": "mmHg", "precision": 1, "critLow": "45", "ranges": [ { "ageGroup": "ALL", "low": "80", "high": "100" } ] },
+      { "code": "ABG_HCO3", "name": "HCO3-", "resultType": "DECIMAL", "unit": "mmol/L", "precision": 1, "critLow": "10", "critHigh": "40", "ranges": [ { "ageGroup": "ALL", "low": "22", "high": "26" } ] },
+      { "code": "ABG_LAC", "name": "Lactate", "resultType": "DECIMAL", "unit": "mmol/L", "precision": 2, "critHigh": "4.0", "ranges": [ { "ageGroup": "ALL", "low": "0.5", "high": "2.0" } ] }
+    ]
+  },
+  {
+    "code": "LACTATE_PLASMA",
+    "name": "Plasma Lactate",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Critical Care",
+    "investigationType": "SINGLE",
+    "sampleType": "Fluoride-Oxalate Plasma (On Ice)",
+    "tubeName": "Grey Fluoride Tube on Ice",
+    "tubeColor": "#6b7280",
+    "collectionInstructions": "Collect without tourniquet; transport immediately on ice.",
+    "methodology": "Lactate Oxidase Photometry",
+    "tat": "45 Mins",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "LACTATE", "name": "Plasma Lactate", "resultType": "DECIMAL", "unit": "mmol/L", "precision": 2, "critHigh": "4.0", "ranges": [ { "ageGroup": "ALL", "low": "0.5", "high": "2.2" } ] }
+    ]
+  },
+  {
+    "code": "AMMONIA_PLASMA",
+    "name": "Plasma Ammonia",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Hepatic Encephalopathy",
+    "investigationType": "SINGLE",
+    "sampleType": "EDTA Plasma (On Ice)",
+    "tubeName": "Lavender EDTA on Ice",
+    "tubeColor": "#8b5cf6",
+    "collectionInstructions": "Transport immediately on ice; separate plasma within 15 minutes.",
+    "methodology": "GLDH UV Kinetic",
+    "tat": "1 Hour",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "NH3", "name": "Plasma Ammonia", "resultType": "WHOLE_NUMBER", "unit": "umol/L", "precision": 0, "critHigh": "100", "ranges": [ { "ageGroup": "ADULT", "low": "11", "high": "51" } ] }
+    ]
+  },
+  {
+    "code": "HOMOCYSTEINE",
+    "name": "Serum Homocysteine",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Cardiovascular Risk",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum / EDTA Plasma",
+    "tubeName": "Gold SST / Lavender EDTA",
+    "tubeColor": "#eab308",
+    "methodology": "Enzymatic / CLIA",
+    "tat": "6 Hours",
+    "fasting": true,
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "HCY", "name": "Homocysteine", "resultType": "DECIMAL", "unit": "umol/L", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "5.0", "high": "15.0" } ] }
+    ]
+  },
+  {
+    "code": "APOLIPOPROTEINS",
+    "name": "Apolipoprotein A1 & B (ApoB / ApoA1)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Cardiovascular Risk",
+    "investigationType": "PANEL",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "Immunoturbidimetry",
+    "tat": "6 Hours",
+    "fasting": true,
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "APOA1", "name": "Apolipoprotein A1", "resultType": "WHOLE_NUMBER", "unit": "mg/dL", "precision": 0, "ranges": [ { "ageGroup": "ALL", "low": "110", "high": "205" } ] },
+      { "code": "APOB", "name": "Apolipoprotein B", "resultType": "WHOLE_NUMBER", "unit": "mg/dL", "precision": 0, "ranges": [ { "ageGroup": "ALL", "low": "55", "high": "130" } ] },
+      { "code": "APOB_A1", "name": "ApoB / ApoA1 Ratio", "resultType": "DECIMAL", "unit": "", "precision": 2, "formula": "APOB / APOA1", "ranges": [ { "ageGroup": "ALL", "low": "0.30", "high": "0.90" } ] }
+    ]
+  },
+  {
+    "code": "LPA",
+    "name": "Lipoprotein (a) [Lp(a)]",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Cardiovascular Risk",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "Immunoturbidimetry",
+    "tat": "6 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "LPA", "name": "Lipoprotein (a)", "resultType": "DECIMAL", "unit": "mg/dL", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "0", "high": "30.0" } ] }
+    ]
+  },
+  {
+    "code": "TSH_SINGLE",
+    "name": "Thyroid Stimulating Hormone (TSH Ultra-Sensitive)",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Endocrinology",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "3rd Gen CLIA",
+    "tat": "4 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "TSH", "name": "TSH", "resultType": "DECIMAL", "unit": "uIU/mL", "precision": 2,
+        "ranges": [
+          { "ageGroup": "ADULT", "low": "0.40", "high": "4.20" },
+          { "ageGroup": "PEDIATRIC", "low": "0.70", "high": "6.40" }
+        ]
+      }
+    ]
+  },
+  {
+    "code": "FREE_T3",
+    "name": "Free Triiodothyronine (Free T3)",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Endocrinology",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "CLIA",
+    "tat": "4 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "FT3", "name": "Free T3", "resultType": "DECIMAL", "unit": "pg/mL", "precision": 2, "ranges": [ { "ageGroup": "ALL", "low": "2.3", "high": "4.2" } ] }
+    ]
+  },
+  {
+    "code": "FREE_T4",
+    "name": "Free Thyroxine (Free T4)",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Endocrinology",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "CLIA",
+    "tat": "4 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "FT4", "name": "Free T4", "resultType": "DECIMAL", "unit": "ng/dL", "precision": 2, "ranges": [ { "ageGroup": "ALL", "low": "0.89", "high": "1.76" } ] }
+    ]
+  },
+  {
+    "code": "ANTI_TPO",
+    "name": "Anti-Thyroid Peroxidase (Anti-TPO) Antibodies",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Thyroid Autoantibodies",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "CLIA",
+    "tat": "6 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "ANTITPO", "name": "Anti-TPO Antibody", "resultType": "DECIMAL", "unit": "IU/mL", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "0", "high": "34.0" } ] }
+    ]
+  },
+  {
+    "code": "CRP_QUANT",
+    "name": "C-Reactive Protein (CRP Quantitative)",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Inflammation",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "Immunoturbidimetry",
+    "tat": "2 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "CRP", "name": "C-Reactive Protein (CRP)", "resultType": "DECIMAL", "unit": "mg/L", "precision": 2, "critHigh": "200.0", "ranges": [ { "ageGroup": "ALL", "low": "0.0", "high": "5.0" } ] }
+    ]
+  },
+  {
+    "code": "HS_CRP",
+    "name": "High-Sensitivity CRP (hs-CRP)",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Cardiovascular Risk",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "Latex-Enhanced Immunoturbidimetry",
+    "tat": "3 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "HSCRP", "name": "hs-CRP", "resultType": "DECIMAL", "unit": "mg/L", "precision": 2, "ranges": [ { "ageGroup": "ALL", "low": "0.0", "high": "3.0" } ] }
+    ]
+  },
+  {
+    "code": "PROCALCITONIN",
+    "name": "Serum Procalcitonin (PCT)",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Sepsis Marker",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "collectionInstructions": "STAT processing recommended for suspected sepsis.",
+    "methodology": "ECLIA / ELFA",
+    "tat": "2 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "PCT", "name": "Procalcitonin", "resultType": "DECIMAL", "unit": "ng/mL", "precision": 2, "critHigh": "10.0", "ranges": [ { "ageGroup": "ALL", "low": "0.0", "high": "0.50" } ] }
+    ]
+  },
+  {
+    "code": "VITAMIN_D",
+    "name": "25-Hydroxy Vitamin D (Total)",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Vitamins",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "CLIA",
+    "tat": "6 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "VIT_D", "name": "25-OH Vitamin D", "resultType": "DECIMAL", "unit": "ng/mL", "precision": 1, "critLow": "5.0", "critHigh": "150.0", "ranges": [ { "ageGroup": "ALL", "low": "30.0", "high": "100.0" } ] }
+    ]
+  },
+  {
+    "code": "VITAMIN_B12",
+    "name": "Serum Vitamin B12",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Vitamins",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "CLIA",
+    "tat": "6 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "VIT_B12", "name": "Vitamin B12", "resultType": "WHOLE_NUMBER", "unit": "pg/mL", "precision": 0, "ranges": [ { "ageGroup": "ALL", "low": "211", "high": "911" } ] }
+    ]
+  },
+  {
+    "code": "SERUM_FOLATE",
+    "name": "Serum Folate (Vitamin B9)",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Vitamins",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "CLIA",
+    "tat": "6 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "FOLATE", "name": "Serum Folate", "resultType": "DECIMAL", "unit": "ng/mL", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "3.1", "high": "17.5" } ] }
+    ]
+  },
+  {
+    "code": "BETA_HCG",
+    "name": "Serum Beta-hCG (Quantitative)",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Reproductive Endocrinology",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "CLIA / ECLIA",
+    "tat": "2 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "BHCG", "name": "Beta-hCG", "resultType": "DECIMAL", "unit": "mIU/mL", "precision": 1, "ranges": [ { "gender": "FEMALE", "ageGroup": "ADULT", "low": "0.0", "high": "5.0" } ] }
+    ]
+  },
+  {
+    "code": "PSA_TOTAL",
+    "name": "Prostate Specific Antigen (Total PSA)",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Tumor Markers",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "CLIA",
+    "tat": "4 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "PSA", "name": "Total PSA", "resultType": "DECIMAL", "unit": "ng/mL", "precision": 2, "ranges": [ { "gender": "MALE", "ageGroup": "ADULT", "low": "0.0", "high": "4.0" } ] }
+    ]
+  },
+  {
+    "code": "CA_125",
+    "name": "CA-125 (Ovarian Tumor Marker)",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Tumor Markers",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "CLIA / ECLIA",
+    "tat": "6 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "CA125", "name": "CA-125", "resultType": "DECIMAL", "unit": "U/mL", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "0", "high": "35.0" } ] }
+    ]
+  },
+  {
+    "code": "CEA_MARKER",
+    "name": "Carcinoembryonic Antigen (CEA)",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Tumor Markers",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "CLIA",
+    "tat": "6 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "CEA", "name": "CEA", "resultType": "DECIMAL", "unit": "ng/mL", "precision": 2, "ranges": [ { "ageGroup": "ALL", "low": "0", "high": "5.0" } ] }
+    ]
+  },
+  {
+    "code": "AFP_MARKER",
+    "name": "Alpha-Fetoprotein (AFP)",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Tumor Markers",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "CLIA",
+    "tat": "6 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "AFP", "name": "AFP", "resultType": "DECIMAL", "unit": "ng/mL", "precision": 1, "ranges": [ { "ageGroup": "ADULT", "low": "0", "high": "10.0" } ] }
+    ]
+  },
+  {
+    "code": "CA_19_9",
+    "name": "CA 19-9 (Pancreatic/GI Tumor Marker)",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Tumor Markers",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "CLIA",
+    "tat": "6 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "CA199", "name": "CA 19-9", "resultType": "DECIMAL", "unit": "U/mL", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "0", "high": "37.0" } ] }
+    ]
+  },
+  {
+    "code": "FERTILITY_PANEL",
+    "name": "FSH, LH & Prolactin Profile",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Reproductive Endocrinology",
+    "investigationType": "PANEL",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "CLIA",
+    "tat": "6 Hours",
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "FSH", "name": "FSH", "resultType": "DECIMAL", "unit": "mIU/mL", "precision": 2, "ranges": [ { "ageGroup": "ADULT", "low": "1.5", "high": "12.4" } ] },
+      { "code": "LH", "name": "LH", "resultType": "DECIMAL", "unit": "mIU/mL", "precision": 2, "ranges": [ { "ageGroup": "ADULT", "low": "1.7", "high": "12.6" } ] },
+      { "code": "PRL", "name": "Prolactin", "resultType": "DECIMAL", "unit": "ng/mL", "precision": 1,
+        "ranges": [
+          { "gender": "MALE", "ageGroup": "ADULT", "low": "4.0", "high": "15.2" },
+          { "gender": "FEMALE", "ageGroup": "ADULT", "low": "4.8", "high": "23.3" }
+        ]
+      }
+    ]
+  },
+  {
+    "code": "FSH",
+    "name": "Follicle Stimulating Hormone (FSH)",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Reproductive Endocrinology",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "CLIA",
+    "tat": "4 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "FSH", "name": "FSH", "resultType": "DECIMAL", "unit": "mIU/mL", "precision": 2, "ranges": [ { "ageGroup": "ADULT", "low": "1.5", "high": "12.4" } ] }
+    ]
+  },
+  {
+    "code": "LH",
+    "name": "Luteinizing Hormone (LH)",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Reproductive Endocrinology",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "CLIA",
+    "tat": "4 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "LH", "name": "LH", "resultType": "DECIMAL", "unit": "mIU/mL", "precision": 2, "ranges": [ { "ageGroup": "ADULT", "low": "1.7", "high": "12.6" } ] }
+    ]
+  },
+  {
+    "code": "PROLACTIN",
+    "name": "Serum Prolactin",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Reproductive Endocrinology",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "CLIA",
+    "tat": "4 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "PRL", "name": "Prolactin", "resultType": "DECIMAL", "unit": "ng/mL", "precision": 1,
+        "ranges": [
+          { "gender": "MALE", "ageGroup": "ADULT", "low": "4.0", "high": "15.2" },
+          { "gender": "FEMALE", "ageGroup": "ADULT", "low": "4.8", "high": "23.3" }
+        ]
+      }
+    ]
+  },
+  {
+    "code": "TESTOSTERONE_TOTAL",
+    "name": "Total Testosterone",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Endocrinology",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "collectionInstructions": "Morning 8-10 AM fasting sample preferred.",
+    "methodology": "CLIA",
+    "tat": "6 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "TEST_T", "name": "Total Testosterone", "resultType": "DECIMAL", "unit": "ng/dL", "precision": 1,
+        "ranges": [
+          { "gender": "MALE", "ageGroup": "ADULT", "low": "240", "high": "950" },
+          { "gender": "FEMALE", "ageGroup": "ADULT", "low": "8", "high": "60" }
+        ]
+      }
+    ]
+  },
+  {
+    "code": "AMH_HORMONE",
+    "name": "Anti-Mullerian Hormone (AMH)",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Fertility",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "ECLIA",
+    "tat": "12 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "AMH", "name": "AMH", "resultType": "DECIMAL", "unit": "ng/mL", "precision": 2, "ranges": [ { "gender": "FEMALE", "ageGroup": "ADULT", "low": "1.0", "high": "4.0" } ] }
+    ]
+  },
+  {
+    "code": "SERUM_CORTISOL_AM",
+    "name": "Serum Cortisol (Morning 8 AM)",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Adrenal Endocrinology",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "collectionInstructions": "Collect strictly between 7:00 AM - 9:00 AM.",
+    "methodology": "CLIA",
+    "tat": "6 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "CORT_AM", "name": "Cortisol (Morning)", "resultType": "DECIMAL", "unit": "ug/dL", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "6.2", "high": "19.4" } ] }
+    ]
+  },
+  {
+    "code": "PTH_INTACT",
+    "name": "Intact Parathyroid Hormone (iPTH)",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Bone & Mineral Endocrinology",
+    "investigationType": "SINGLE",
+    "sampleType": "EDTA Plasma / Serum",
+    "tubeName": "Lavender EDTA on Ice",
+    "tubeColor": "#8b5cf6",
+    "methodology": "CLIA",
+    "tat": "6 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "IPTH", "name": "Intact PTH", "resultType": "DECIMAL", "unit": "pg/mL", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "15.0", "high": "65.0" } ] }
+    ]
+  },
+  {
+    "code": "IGE_TOTAL",
+    "name": "Total Serum IgE",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Allergy & Immunology",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "CLIA / FEIA",
+    "tat": "6 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "IGE", "name": "Total IgE", "resultType": "DECIMAL", "unit": "IU/mL", "precision": 1, "ranges": [ { "ageGroup": "ADULT", "low": "0", "high": "100.0" } ] }
+    ]
+  },
+  {
+    "code": "ANA_SCREEN",
+    "name": "Antinuclear Antibody (ANA) Screen by IFA",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Autoimmune",
+    "investigationType": "PANEL",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "Indirect Immunofluorescence (HEp-2)",
+    "tat": "24 Hours",
+    "templateType": "STRUCTURED_OBSERVATION",
+    "parameters": [
+      { "code": "ANA_RES", "name": "ANA Screen (1:80)", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Negative" },
+      { "code": "ANA_PAT", "name": "Immunofluorescence Pattern & Titre", "resultType": "TEXT", "defaultVal": "No nuclear staining observed" }
+    ]
+  },
+  {
+    "code": "ANTI_CCP",
+    "name": "Anti-CCP (Cyclic Citrullinated Peptide)",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Autoimmune",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "CLIA / ELISA",
+    "tat": "12 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "ACCP", "name": "Anti-CCP", "resultType": "DECIMAL", "unit": "U/mL", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "0", "high": "17.0" } ] }
+    ]
+  },
+  {
+    "code": "WIDAL_TEST",
+    "name": "Widal Agglutination Test (Enteric Fever)",
+    "categoryCode": "SEROLOGY",
+    "subcategory": "Bacterial Serology",
+    "investigationType": "PANEL",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "Slide / Tube Agglutination",
+    "tat": "2 Hours",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "WIDAL_TO", "name": "S. Typhi 'O' Titre", "resultType": "DROPDOWN",
+        "options": [
+          { "value": "Negative (<1:40)", "label": "Negative (<1:40)", "abnormal": false, "def": true },
+          { "value": "1:80", "label": "1:80", "abnormal": false, "def": false },
+          { "value": "1:160", "label": "1:160 (Significant)", "abnormal": true, "def": false },
+          { "value": "1:320", "label": "1:320 (High Titre)", "abnormal": true, "def": false }
+        ]
+      },
+      { "code": "WIDAL_TH", "name": "S. Typhi 'H' Titre", "resultType": "DROPDOWN",
+        "options": [
+          { "value": "Negative (<1:40)", "label": "Negative (<1:40)", "abnormal": false, "def": true },
+          { "value": "1:80", "label": "1:80", "abnormal": false, "def": false },
+          { "value": "1:160", "label": "1:160 (Significant)", "abnormal": true, "def": false },
+          { "value": "1:320", "label": "1:320 (High Titre)", "abnormal": true, "def": false }
+        ]
+      },
+      { "code": "WIDAL_AH", "name": "S. Paratyphi 'AH'", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Negative" },
+      { "code": "WIDAL_BH", "name": "S. Paratyphi 'BH'", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Negative" }
+    ]
+  },
+  {
+    "code": "TYPHIDOT_IGM",
+    "name": "TyphiDot IgM / IgG Rapid Test",
+    "categoryCode": "SEROLOGY",
+    "subcategory": "Bacterial Serology",
+    "investigationType": "PANEL",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "Dot EIA / Immunochromatography",
+    "tat": "1 Hour",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "TYPHI_IGM", "name": "S. Typhi IgM", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Negative" },
+      { "code": "TYPHI_IGG", "name": "S. Typhi IgG", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Negative" }
+    ]
+  },
+  {
+    "code": "DENGUE_PROFILE",
+    "name": "Dengue NS1 Antigen, IgM & IgG",
+    "categoryCode": "SEROLOGY",
+    "subcategory": "Arbovirus Serology",
+    "investigationType": "PANEL",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "Rapid Immunochromatography / ELISA",
+    "tat": "2 Hours",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "DEN_NS1", "name": "Dengue NS1 Antigen", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Negative" },
+      { "code": "DEN_IGM", "name": "Dengue IgM Antibody", "resultType": "REACTIVE_NON_REACTIVE", "normalVal": "Non-Reactive" },
+      { "code": "DEN_IGG", "name": "Dengue IgG Antibody", "resultType": "REACTIVE_NON_REACTIVE", "normalVal": "Non-Reactive" }
+    ]
+  },
+  {
+    "code": "MALARIA_AG",
+    "name": "Malaria Antigen (Pf / Pv) Card Test",
+    "categoryCode": "SEROLOGY",
+    "subcategory": "Parasitology",
+    "investigationType": "PANEL",
+    "sampleType": "Whole Blood (EDTA)",
+    "tubeName": "Lavender EDTA (2 mL)",
+    "tubeColor": "#8b5cf6",
+    "methodology": "Lateral Flow Immunochromatography",
+    "tat": "1 Hour",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "MAL_PF", "name": "Plasmodium falciparum (HRP-2)", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Negative" },
+      { "code": "MAL_PV", "name": "Plasmodium vivax (pLDH)", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Negative" }
+    ]
+  },
+  {
+    "code": "CHIKUNGUNYA_IGM",
+    "name": "Chikungunya IgM Antibody",
+    "categoryCode": "SEROLOGY",
+    "subcategory": "Arbovirus Serology",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "Rapid / MAC-ELISA",
+    "tat": "3 Hours",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "CHIK_IGM", "name": "Chikungunya IgM", "resultType": "REACTIVE_NON_REACTIVE", "normalVal": "Non-Reactive" }
+    ]
+  },
+  {
+    "code": "LEPTOSPIRA_IGM",
+    "name": "Leptospira IgM Antibody",
+    "categoryCode": "SEROLOGY",
+    "subcategory": "Zoonotic Serology",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "ELISA / Rapid Card",
+    "tat": "4 Hours",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "LEPTO_IGM", "name": "Leptospira IgM", "resultType": "REACTIVE_NON_REACTIVE", "normalVal": "Non-Reactive" }
+    ]
+  },
+  {
+    "code": "SCRUB_TYPHUS_IGM",
+    "name": "Scrub Typhus IgM Antibody",
+    "categoryCode": "SEROLOGY",
+    "subcategory": "Rickettsial Serology",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "ELISA / Immunochromatography",
+    "tat": "4 Hours",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "SCRUB_IGM", "name": "Orientia tsutsugamushi IgM", "resultType": "REACTIVE_NON_REACTIVE", "normalVal": "Non-Reactive" }
+    ]
+  },
+  {
+    "code": "HIV_SCREEN",
+    "name": "HIV 1 & 2 Antibody / Antigen (4th Gen)",
+    "categoryCode": "SEROLOGY",
+    "subcategory": "Viral Markers",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "CMIA / 4th Gen ELISA",
+    "tat": "4 Hours",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "HIV12", "name": "HIV 1 & 2 Ag/Ab Combo", "resultType": "REACTIVE_NON_REACTIVE", "normalVal": "Non-Reactive" }
+    ]
+  },
+  {
+    "code": "HBSAG",
+    "name": "Hepatitis B Surface Antigen (HBsAg)",
+    "categoryCode": "SEROLOGY",
+    "subcategory": "Viral Markers",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "CMIA / Rapid ELISA",
+    "tat": "3 Hours",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "HBSAG", "name": "HBsAg", "resultType": "REACTIVE_NON_REACTIVE", "normalVal": "Non-Reactive" }
+    ]
+  },
+  {
+    "code": "HCV_AB",
+    "name": "Anti-HCV (Hepatitis C) Antibody",
+    "categoryCode": "SEROLOGY",
+    "subcategory": "Viral Markers",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "CMIA / ELISA",
+    "tat": "4 Hours",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "HCV", "name": "Anti-HCV Antibody", "resultType": "REACTIVE_NON_REACTIVE", "normalVal": "Non-Reactive" }
+    ]
+  },
+  {
+    "code": "HAV_IGM",
+    "name": "Anti-HAV IgM (Hepatitis A)",
+    "categoryCode": "SEROLOGY",
+    "subcategory": "Hepatitis Serology",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "CMIA / ELISA",
+    "tat": "6 Hours",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "HAV_IGM", "name": "Anti-HAV IgM", "resultType": "REACTIVE_NON_REACTIVE", "normalVal": "Non-Reactive" }
+    ]
+  },
+  {
+    "code": "HEV_IGM",
+    "name": "Anti-HEV IgM (Hepatitis E)",
+    "categoryCode": "SEROLOGY",
+    "subcategory": "Hepatitis Serology",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "ELISA",
+    "tat": "6 Hours",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "HEV_IGM", "name": "Anti-HEV IgM", "resultType": "REACTIVE_NON_REACTIVE", "normalVal": "Non-Reactive" }
+    ]
+  },
+  {
+    "code": "VDRL_RPR",
+    "name": "VDRL / RPR (Syphilis Screen)",
+    "categoryCode": "SEROLOGY",
+    "subcategory": "STI Serology",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "Carbon Antigen Flocculation",
+    "tat": "2 Hours",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "VDRL", "name": "VDRL / RPR", "resultType": "REACTIVE_NON_REACTIVE", "normalVal": "Non-Reactive" }
+    ]
+  },
+  {
+    "code": "RA_FACTOR",
+    "name": "Rheumatoid Factor (RA Quantitative)",
+    "categoryCode": "SEROLOGY",
+    "subcategory": "Autoimmune Serology",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "Immunoturbidimetry",
+    "tat": "3 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "RAF", "name": "Rheumatoid Factor", "resultType": "DECIMAL", "unit": "IU/mL", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "0", "high": "14.0" } ] }
+    ]
+  },
+  {
+    "code": "ASO_TITRE",
+    "name": "Anti-Streptolysin O (ASO) Titre",
+    "categoryCode": "SEROLOGY",
+    "subcategory": "Bacterial Serology",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "Immunoturbidimetry",
+    "tat": "3 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "ASO", "name": "ASO Titre", "resultType": "WHOLE_NUMBER", "unit": "IU/mL", "precision": 0, "ranges": [ { "ageGroup": "ALL", "low": "0", "high": "200" } ] }
+    ]
+  },
+  {
+    "code": "URINE_CULTURE",
+    "name": "Urine Culture & Antimicrobial Sensitivity",
+    "categoryCode": "MICROBIOLOGY",
+    "subcategory": "Bacteriology",
+    "investigationType": "PANEL",
+    "sampleType": "Mid-stream Clean-Catch Urine",
+    "tubeName": "Sterile Urine Container (30 mL)",
+    "tubeColor": "#f59e0b",
+    "collectionInstructions": "Clean-catch mid-stream urine prior to antibiotics.",
+    "methodology": "CLED/MacConkey Culture + AST",
+    "tat": "48 Hours",
+    "templateType": "CULTURE_SENSITIVITY",
+    "parameters": [
+      { "code": "UC_CFU", "name": "Colony Count", "resultType": "TEXT", "unit": "CFU/mL", "defaultVal": "No significant growth" },
+      { "code": "UC_RES", "name": "Culture Status", "resultType": "DROPDOWN",
+        "options": [
+          { "value": "No growth after 48h", "label": "No growth after 48h", "abnormal": false, "def": true },
+          { "value": "Significant bacteriuria", "label": "Significant growth (>10^5 CFU/mL)", "abnormal": true, "def": false },
+          { "value": "Mixed growth", "label": "Mixed urogenital flora", "abnormal": true, "def": false }
+        ]
+      },
+      { "code": "UC_AST", "name": "Organism & Antibiogram", "resultType": "REPEATING_GROUP" },
+      { "code": "UC_NOTE", "name": "Microbiologist Comments", "resultType": "NARRATIVE" }
+    ]
+  },
+  {
+    "code": "SPUTUM_CULTURE",
+    "name": "Sputum Culture & Sensitivity",
+    "categoryCode": "MICROBIOLOGY",
+    "subcategory": "Respiratory Bacteriology",
+    "investigationType": "PANEL",
+    "sampleType": "Deep-Cough Morning Sputum",
+    "tubeName": "Sterile Wide-Mouth Container",
+    "tubeColor": "#f59e0b",
+    "methodology": "Gram Stain + Aerobic Culture + AST",
+    "tat": "48-72 Hours",
+    "templateType": "CULTURE_SENSITIVITY",
+    "parameters": [
+      { "code": "SC_GRAM", "name": "Direct Gram Stain", "resultType": "TEXT", "defaultVal": "<10 epithelial cells/LPF" },
+      { "code": "SC_AST", "name": "Organism & Antibiogram", "resultType": "REPEATING_GROUP" },
+      { "code": "SC_NOTE", "name": "Microbiologist Comments", "resultType": "NARRATIVE" }
+    ]
+  },
+  {
+    "code": "PUS_CULTURE",
+    "name": "Pus / Wound Swab Culture & Sensitivity",
+    "categoryCode": "MICROBIOLOGY",
+    "subcategory": "Bacteriology",
+    "investigationType": "PANEL",
+    "sampleType": "Pus Aspirate / Deep Wound Swab",
+    "tubeName": "Sterile Transport Swab / Syringe",
+    "tubeColor": "#f59e0b",
+    "methodology": "Aerobic Culture + Kirby-Bauer / VITEK AST",
+    "tat": "48-72 Hours",
+    "templateType": "CULTURE_SENSITIVITY",
+    "parameters": [
+      { "code": "PC_GRAM", "name": "Direct Gram Stain", "resultType": "TEXT", "defaultVal": "Pus cells seen" },
+      { "code": "PC_AST", "name": "Organism & Antibiogram", "resultType": "REPEATING_GROUP" },
+      { "code": "PC_NOTE", "name": "Microbiologist Comments", "resultType": "NARRATIVE" }
+    ]
+  },
+  {
+    "code": "THROAT_CULTURE",
+    "name": "Throat Swab Culture & Sensitivity",
+    "categoryCode": "MICROBIOLOGY",
+    "subcategory": "Upper Respiratory Bacteriology",
+    "investigationType": "PANEL",
+    "sampleType": "Tonsillopharyngeal Swab",
+    "tubeName": "Sterile Culture Swab",
+    "tubeColor": "#f59e0b",
+    "methodology": "Blood Agar Culture + AST",
+    "tat": "48 Hours",
+    "templateType": "CULTURE_SENSITIVITY",
+    "parameters": [
+      { "code": "TC_RES", "name": "Culture Observation", "resultType": "TEXT", "defaultVal": "Normal upper respiratory flora" },
+      { "code": "TC_AST", "name": "Pathogen & Antibiogram", "resultType": "REPEATING_GROUP" }
+    ]
+  },
+  {
+    "code": "STOOL_CULTURE",
+    "name": "Stool Culture & Sensitivity",
+    "categoryCode": "MICROBIOLOGY",
+    "subcategory": "Enteric Bacteriology",
+    "investigationType": "PANEL",
+    "sampleType": "Fresh Stool / Rectal Swab",
+    "tubeName": "Sterile Stool Container",
+    "tubeColor": "#d97706",
+    "methodology": "Selective Enteric Media + AST",
+    "tat": "48-72 Hours",
+    "templateType": "CULTURE_SENSITIVITY",
+    "parameters": [
+      { "code": "STC_RES", "name": "Culture Status", "resultType": "TEXT", "defaultVal": "No Salmonella/Shigella/Vibrio isolated" },
+      { "code": "STC_AST", "name": "Organism & Antibiogram", "resultType": "REPEATING_GROUP" }
+    ]
+  },
+  {
+    "code": "CSF_CULTURE",
+    "name": "CSF Culture & Sensitivity",
+    "categoryCode": "MICROBIOLOGY",
+    "subcategory": "Sterile Body Fluid Culture",
+    "investigationType": "PANEL",
+    "sampleType": "Cerebrospinal Fluid (CSF)",
+    "tubeName": "Sterile CSF Tube",
+    "tubeColor": "#38bdf8",
+    "collectionInstructions": "STAT sample — deliver immediately at room temperature; never refrigerate.",
+    "methodology": "Gram Stain + Chocolate/Blood Agar + AST",
+    "tat": "48 Hours",
+    "templateType": "CULTURE_SENSITIVITY",
+    "parameters": [
+      { "code": "CC_GRAM", "name": "Direct CSF Gram Stain", "resultType": "TEXT", "defaultVal": "No organisms seen" },
+      { "code": "CC_AST", "name": "Organism & Antibiogram", "resultType": "REPEATING_GROUP" },
+      { "code": "CC_NOTE", "name": "Microbiologist Comments", "resultType": "NARRATIVE" }
+    ]
+  },
+  {
+    "code": "AFB_SMEAR",
+    "name": "Sputum AFB Smear (Ziehl-Neelsen Stain)",
+    "categoryCode": "MICROBIOLOGY",
+    "subcategory": "Mycobacteriology",
+    "investigationType": "SINGLE",
+    "sampleType": "Early Morning Sputum",
+    "tubeName": "Sterile Screw-Cap Container",
+    "tubeColor": "#dc2626",
+    "methodology": "Ziehl-Neelsen Acid-Fast Microscopy",
+    "tat": "4 Hours",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "AFB", "name": "Acid-Fast Bacilli (AFB)", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Negative" }
+    ]
+  },
+  {
+    "code": "GRAM_STAIN",
+    "name": "Gram Stain Direct Microscopy",
+    "categoryCode": "MICROBIOLOGY",
+    "subcategory": "Stains",
+    "investigationType": "SINGLE",
+    "sampleType": "Clinical Specimen / Smear",
+    "tubeName": "Sterile Container / Glass Slide",
+    "tubeColor": "#f59e0b",
+    "methodology": "Gram Stain Microscopy",
+    "tat": "1 Hour",
+    "templateType": "STRUCTURED_OBSERVATION",
+    "parameters": [
+      { "code": "GRAM_PUS", "name": "Polymorphs / Pus Cells", "resultType": "TEXT", "defaultVal": "Occasional" },
+      { "code": "GRAM_ORG", "name": "Organisms Seen", "resultType": "NARRATIVE" }
+    ]
+  },
+  {
+    "code": "KOH_FUNGAL",
+    "name": "KOH Mount (Fungal Microscopy)",
+    "categoryCode": "MICROBIOLOGY",
+    "subcategory": "Mycology",
+    "investigationType": "SINGLE",
+    "sampleType": "Skin Scraping / Nail / Sputum",
+    "tubeName": "Sterile Dry Container",
+    "tubeColor": "#f59e0b",
+    "methodology": "10-20% Potassium Hydroxide Direct Microscopy",
+    "tat": "2 Hours",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "KOH_HYP", "name": "Fungal Hyphae / Spores", "resultType": "PRESENT_ABSENT", "normalVal": "Absent" },
+      { "code": "KOH_NOTE", "name": "Microscopy Note", "resultType": "NARRATIVE" }
+    ]
+  },
+  {
+    "code": "GENEXPERT_MTB",
+    "name": "GeneXpert MTB/RIF (CBNAAT)",
+    "categoryCode": "MICROBIOLOGY",
+    "subcategory": "Mycobacteriology",
+    "investigationType": "PANEL",
+    "sampleType": "Sputum / BAL / Tissue",
+    "tubeName": "Sterile Falcon Tube",
+    "tubeColor": "#dc2626",
+    "methodology": "Real-Time Cartridge PCR",
+    "tat": "4 Hours",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "XPERT_MTB", "name": "M. tuberculosis Complex DNA", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Not Detected" },
+      { "code": "XPERT_RIF", "name": "Rifampicin Resistance", "resultType": "DROPDOWN",
+        "options": [
+          { "value": "Not Applicable (MTB Negative)", "label": "Not Applicable", "abnormal": false, "def": true },
+          { "value": "Not Detected", "label": "Rifampicin Sensitive", "abnormal": false, "def": false },
+          { "value": "Detected", "label": "Rifampicin Resistance Detected", "abnormal": true, "def": false }
+        ]
+      }
+    ]
+  },
+  {
+    "code": "SEMEN_ANALYSIS",
+    "name": "Semen Analysis (Complete Spermiogram)",
+    "categoryCode": "CLINICAL_PATHOLOGY",
+    "subcategory": "Andrology",
+    "investigationType": "PANEL",
+    "sampleType": "Fresh Ejaculate",
+    "tubeName": "Sterile Warm Container",
+    "tubeColor": "#f59e0b",
+    "collectionInstructions": "2-7 days abstinence; deliver to lab within 30 minutes.",
+    "methodology": "WHO 6th Edition Manual Microscopy",
+    "tat": "3 Hours",
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "SEM_VOL", "name": "Volume", "resultType": "DECIMAL", "unit": "mL", "precision": 1, "ranges": [ { "gender": "MALE", "ageGroup": "ADULT", "low": "1.4", "high": "6.0" } ] },
+      { "code": "SEM_PH", "name": "pH", "resultType": "DECIMAL", "unit": "", "precision": 1, "ranges": [ { "gender": "MALE", "ageGroup": "ADULT", "low": "7.2", "high": "8.0" } ] },
+      { "code": "SEM_CONC", "name": "Sperm Concentration", "resultType": "DECIMAL", "unit": "million/mL", "precision": 1, "ranges": [ { "gender": "MALE", "ageGroup": "ADULT", "low": "16.0", "high": "150.0" } ] },
+      { "code": "SEM_MOT", "name": "Total Motility (PR+NP)", "resultType": "WHOLE_NUMBER", "unit": "%", "precision": 0, "ranges": [ { "gender": "MALE", "ageGroup": "ADULT", "low": "42", "high": "100" } ] },
+      { "code": "SEM_MORPH", "name": "Normal Morphology", "resultType": "WHOLE_NUMBER", "unit": "%", "precision": 0, "ranges": [ { "gender": "MALE", "ageGroup": "ADULT", "low": "4", "high": "100" } ] },
+      { "code": "SEM_IMP", "name": "Andrology Remarks", "resultType": "NARRATIVE" }
+    ]
+  },
+  {
+    "code": "CSF_ROUTINE",
+    "name": "CSF Routine, Biochemistry & Cell Count",
+    "categoryCode": "CLINICAL_PATHOLOGY",
+    "subcategory": "Body Fluids",
+    "investigationType": "PANEL",
+    "sampleType": "Cerebrospinal Fluid (CSF)",
+    "tubeName": "3 Sterile CSF Tubes",
+    "tubeColor": "#38bdf8",
+    "collectionInstructions": "STAT neuro sample — transport immediately.",
+    "methodology": "Neubauer Chamber + Photometry",
+    "tat": "1 Hour",
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "CSF_APP", "name": "Appearance", "resultType": "TEXT", "defaultVal": "Clear & colorless" },
+      { "code": "CSF_PROT", "name": "CSF Protein", "resultType": "DECIMAL", "unit": "mg/dL", "precision": 1, "critHigh": "200", "ranges": [ { "ageGroup": "ALL", "low": "15", "high": "45" } ] },
+      { "code": "CSF_GLUC", "name": "CSF Glucose", "resultType": "WHOLE_NUMBER", "unit": "mg/dL", "precision": 0, "critLow": "20", "ranges": [ { "ageGroup": "ALL", "low": "40", "high": "70" } ] },
+      { "code": "CSF_WBC", "name": "Total Nucleated Cells", "resultType": "WHOLE_NUMBER", "unit": "cells/uL", "precision": 0, "critHigh": "100", "ranges": [ { "ageGroup": "ALL", "low": "0", "high": "5" } ] }
+    ]
+  },
+  {
+    "code": "PLEURAL_FLUID",
+    "name": "Pleural Fluid Routine & ADA",
+    "categoryCode": "CLINICAL_PATHOLOGY",
+    "subcategory": "Body Fluids",
+    "investigationType": "PANEL",
+    "sampleType": "Pleural Fluid",
+    "tubeName": "EDTA + Plain Sterile Tube",
+    "tubeColor": "#38bdf8",
+    "methodology": "Microscopy + Photometry",
+    "tat": "3 Hours",
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "PF_APP", "name": "Appearance", "resultType": "TEXT", "defaultVal": "Straw colored" },
+      { "code": "PF_PROT", "name": "Fluid Protein", "resultType": "DECIMAL", "unit": "g/dL", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "1.0", "high": "3.0" } ] },
+      { "code": "PF_ADA", "name": "Adenosine Deaminase (ADA)", "resultType": "DECIMAL", "unit": "U/L", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "0", "high": "40.0" } ] },
+      { "code": "PF_CELLS", "name": "Total Cell Count & Differential", "resultType": "NARRATIVE" }
+    ]
+  },
+  {
+    "code": "ASCITIC_FLUID",
+    "name": "Ascitic Fluid Routine & SAAG Workup",
+    "categoryCode": "CLINICAL_PATHOLOGY",
+    "subcategory": "Body Fluids",
+    "investigationType": "PANEL",
+    "sampleType": "Ascitic / Peritoneal Fluid",
+    "tubeName": "EDTA + Plain Sterile Tube",
+    "tubeColor": "#38bdf8",
+    "methodology": "Microscopy + Clinical Chemistry",
+    "tat": "3 Hours",
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "AF_APP", "name": "Gross Appearance", "resultType": "TEXT", "defaultVal": "Clear yellow" },
+      { "code": "AF_PROT", "name": "Fluid Total Protein", "resultType": "DECIMAL", "unit": "g/dL", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "0.5", "high": "2.5" } ] },
+      { "code": "AF_ALB", "name": "Fluid Albumin", "resultType": "DECIMAL", "unit": "g/dL", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "0.3", "high": "2.0" } ] },
+      { "code": "AF_CELLS", "name": "PMN & Total Cell Count", "resultType": "NARRATIVE" }
+    ]
+  },
+  {
+    "code": "URINE_UPT",
+    "name": "Urine Pregnancy Test (UPT)",
+    "categoryCode": "CLINICAL_PATHOLOGY",
+    "subcategory": "Urinalysis",
+    "investigationType": "SINGLE",
+    "sampleType": "First-Morning Urine",
+    "tubeName": "Clean Urine Container (10 mL)",
+    "tubeColor": "#f59e0b",
+    "methodology": "Rapid Immunoassay Strip",
+    "tat": "30 Mins",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "UPT", "name": "Urine hCG (UPT)", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Negative" }
+    ]
+  },
+  {
+    "code": "URINE_ACR",
+    "name": "Urine Microalbumin / Creatinine Ratio (ACR)",
+    "categoryCode": "CLINICAL_PATHOLOGY",
+    "subcategory": "Renal Screening",
+    "investigationType": "PANEL",
+    "sampleType": "Random Spot Urine",
+    "tubeName": "Clean Urine Container (10 mL)",
+    "tubeColor": "#f59e0b",
+    "methodology": "Immunoturbidimetry + Jaffe",
+    "tat": "3 Hours",
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "U_MALB", "name": "Urine Microalbumin", "resultType": "DECIMAL", "unit": "mg/L", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "0", "high": "20.0" } ] },
+      { "code": "U_ACR", "name": "Albumin / Creatinine Ratio", "resultType": "DECIMAL", "unit": "mg/g", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "0", "high": "30.0" } ] }
+    ]
+  },
+  {
+    "code": "URINE_24H_PROT",
+    "name": "24-Hour Urine Total Protein",
+    "categoryCode": "CLINICAL_PATHOLOGY",
+    "subcategory": "Renal Screening",
+    "investigationType": "PANEL",
+    "sampleType": "24-Hour Urine Collection",
+    "tubeName": "24-Hour Urine Jug (No Preservative)",
+    "tubeColor": "#f59e0b",
+    "methodology": "Pyrogallol Red Photometry",
+    "tat": "4 Hours",
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "U24_VOL", "name": "Total 24h Volume", "resultType": "WHOLE_NUMBER", "unit": "mL", "precision": 0, "ranges": [ { "ageGroup": "ALL", "low": "800", "high": "2500" } ] },
+      { "code": "U24_PROT", "name": "24h Urine Protein", "resultType": "DECIMAL", "unit": "mg/24h", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "0", "high": "150.0" } ] }
+    ]
+  },
+  {
+    "code": "HISTO_BIOPSY_SMALL",
+    "name": "Histopathology Biopsy (Small Specimen)",
+    "categoryCode": "HISTOPATHOLOGY",
+    "subcategory": "Surgical Pathology",
+    "investigationType": "SINGLE",
+    "sampleType": "10% Neutral Buffered Formalin Tissue",
+    "tubeName": "Leak-Proof Biopsy Container",
+    "tubeColor": "#475569",
+    "methodology": "Paraffin Section + H&E Staining",
+    "tat": "3-5 Days",
+    "templateType": "NARRATIVE",
+    "parameters": [
+      { "code": "HP_SITE", "name": "Specimen & Site", "resultType": "TEXT" },
+      { "code": "HP_GROSS", "name": "Gross Examination", "resultType": "NARRATIVE" },
+      { "code": "HP_MICRO", "name": "Microscopic Features", "resultType": "NARRATIVE" },
+      { "code": "HP_IMP", "name": "Final Histopathological Diagnosis", "resultType": "NARRATIVE" }
+    ]
+  },
+  {
+    "code": "HISTO_BIOPSY_LARGE",
+    "name": "Histopathology Radical / Large Specimen",
+    "categoryCode": "HISTOPATHOLOGY",
+    "subcategory": "Oncologic Pathology",
+    "investigationType": "SINGLE",
+    "sampleType": "10% Neutral Buffered Formalin Resection",
+    "tubeName": "Large Formalin Specimen Jar",
+    "tubeColor": "#475569",
+    "methodology": "CAP Synoptic Protocol + H&E",
+    "tat": "5-7 Days",
+    "templateType": "NARRATIVE",
+    "parameters": [
+      { "code": "HPL_SITE", "name": "Organ & Procedure", "resultType": "TEXT" },
+      { "code": "HPL_GROSS", "name": "Gross Synoptic Findings", "resultType": "NARRATIVE" },
+      { "code": "HPL_MARGINS", "name": "Margins & Lymph Nodes", "resultType": "NARRATIVE" },
+      { "code": "HPL_IMP", "name": "Final Staging & Diagnosis", "resultType": "NARRATIVE" }
+    ]
+  },
+  {
+    "code": "PAP_SMEAR",
+    "name": "Cervical Pap Smear (Liquid-Based Cytology)",
+    "categoryCode": "CYTOLOGY",
+    "subcategory": "Gynecologic Cytology",
+    "investigationType": "SINGLE",
+    "sampleType": "Cervical Brush in LBC Vial",
+    "tubeName": "ThinPrep / SurePath LBC Vial",
+    "tubeColor": "#ec4899",
+    "methodology": "Liquid-Based Cytology (Bethesda System)",
+    "tat": "48 Hours",
+    "templateType": "NARRATIVE",
+    "parameters": [
+      { "code": "PAP_ADEQ", "name": "Specimen Adequacy", "resultType": "TEXT", "defaultVal": "Satisfactory for evaluation" },
+      { "code": "PAP_DESC", "name": "Cytomorphology Findings", "resultType": "NARRATIVE" },
+      { "code": "PAP_IMP", "name": "Bethesda Interpretation", "resultType": "NARRATIVE" }
+    ]
+  },
+  {
+    "code": "FNAC_REPORT",
+    "name": "Fine Needle Aspiration Cytology (FNAC)",
+    "categoryCode": "CYTOLOGY",
+    "subcategory": "Non-Gynecologic Cytology",
+    "investigationType": "SINGLE",
+    "sampleType": "Aspirate Smears (Air-Dried & Fixed)",
+    "tubeName": "Slide Mailer (4 Slides)",
+    "tubeColor": "#ec4899",
+    "methodology": "MGG & Papanicolaou Staining",
+    "tat": "24 Hours",
+    "templateType": "NARRATIVE",
+    "parameters": [
+      { "code": "FNAC_SITE", "name": "Site of Aspiration", "resultType": "TEXT" },
+      { "code": "FNAC_MICRO", "name": "Microscopic Features", "resultType": "NARRATIVE" },
+      { "code": "FNAC_IMP", "name": "Cytological Impression", "resultType": "NARRATIVE" }
+    ]
+  },
+  {
+    "code": "FLUID_CYTOLOGY",
+    "name": "Body Fluid Cytology (Malignant Cells)",
+    "categoryCode": "CYTOLOGY",
+    "subcategory": "Exfoliative Cytology",
+    "investigationType": "SINGLE",
+    "sampleType": "Pleural / Ascitic / CSF / BAL Fluid",
+    "tubeName": "Sterile Fluid Container",
+    "tubeColor": "#ec4899",
+    "methodology": "Cytospin + Pap / MGG Stain",
+    "tat": "24 Hours",
+    "templateType": "NARRATIVE",
+    "parameters": [
+      { "code": "FC_DESC", "name": "Cytomorphology Description", "resultType": "NARRATIVE" },
+      { "code": "FC_IMP", "name": "Impression (Malignant Cells)", "resultType": "NARRATIVE" }
+    ]
+  },
+  {
+    "code": "RT_PCR_RESP",
+    "name": "Respiratory Viral Panel (RT-PCR)",
+    "categoryCode": "MOLECULAR_DIAGNOSTICS",
+    "subcategory": "Infectious Molecular",
+    "investigationType": "PANEL",
+    "sampleType": "Nasopharyngeal / Oropharyngeal Swab",
+    "tubeName": "Viral Transport Medium (VTM)",
+    "tubeColor": "#6366f1",
+    "methodology": "Multiplex Real-Time RT-PCR",
+    "tat": "12 Hours",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "PCR_COV", "name": "SARS-CoV-2 RNA", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Not Detected" },
+      { "code": "PCR_INFA", "name": "Influenza A RNA", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Not Detected" },
+      { "code": "PCR_INFB", "name": "Influenza B RNA", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Not Detected" },
+      { "code": "PCR_RSV", "name": "RSV A/B RNA", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Not Detected" }
+    ]
+  },
+  {
+    "code": "HBV_DNA_QUANT",
+    "name": "Hepatitis B Virus (HBV) Viral Load (PCR)",
+    "categoryCode": "MOLECULAR_DIAGNOSTICS",
+    "subcategory": "Hepatitis Molecular",
+    "investigationType": "SINGLE",
+    "sampleType": "EDTA Plasma",
+    "tubeName": "Lavender EDTA (4 mL)",
+    "tubeColor": "#8b5cf6",
+    "methodology": "Real-Time Quantitative PCR",
+    "tat": "48 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "HBV_VL", "name": "HBV DNA Viral Load", "resultType": "TEXT", "unit": "IU/mL", "defaultVal": "Target Not Detected (<10 IU/mL)" }
+    ]
+  },
+  {
+    "code": "HCV_RNA_QUANT",
+    "name": "Hepatitis C Virus (HCV) Viral Load (PCR)",
+    "categoryCode": "MOLECULAR_DIAGNOSTICS",
+    "subcategory": "Hepatitis Molecular",
+    "investigationType": "SINGLE",
+    "sampleType": "EDTA Plasma",
+    "tubeName": "Lavender EDTA (4 mL)",
+    "tubeColor": "#8b5cf6",
+    "methodology": "Real-Time Quantitative RT-PCR",
+    "tat": "48 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "HCV_VL", "name": "HCV RNA Viral Load", "resultType": "TEXT", "unit": "IU/mL", "defaultVal": "Target Not Detected (<15 IU/mL)" }
+    ]
+  },
+  {
+    "code": "BNP_CARDIAC",
+    "name": "B-Type Natriuretic Peptide (BNP)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Cardiac Markers",
+    "investigationType": "SINGLE",
+    "sampleType": "EDTA Plasma",
+    "tubeName": "Lavender EDTA (3 mL)",
+    "tubeColor": "#8b5cf6",
+    "methodology": "CMIA / CLIA",
+    "tat": "1 Hour",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "BNP", "name": "BNP", "resultType": "WHOLE_NUMBER", "unit": "pg/mL", "precision": 0, "critHigh": "1000", "ranges": [ { "ageGroup": "ALL", "low": "0", "high": "100" } ] }
+    ]
+  },
+  {
+    "code": "TRANSFERRIN",
+    "name": "Serum Transferrin",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Anemia Workup",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "Immunoturbidimetry",
+    "tat": "6 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "TRANSF", "name": "Transferrin", "resultType": "WHOLE_NUMBER", "unit": "mg/dL", "precision": 0, "ranges": [ { "ageGroup": "ALL", "low": "200", "high": "360" } ] }
+    ]
+  },
+  {
+    "code": "ALBUMIN_GLOBULIN",
+    "name": "Serum Albumin / Globulin (A:G) Ratio",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Proteins",
+    "investigationType": "PANEL",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "BCG + Biuret",
+    "tat": "3 Hours",
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "TP", "name": "Total Protein", "resultType": "DECIMAL", "unit": "g/dL", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "6.4", "high": "8.3" } ] },
+      { "code": "ALB", "name": "Serum Albumin", "resultType": "DECIMAL", "unit": "g/dL", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "3.5", "high": "5.2" } ] },
+      { "code": "GLOB", "name": "Serum Globulin", "resultType": "DECIMAL", "unit": "g/dL", "precision": 1, "formula": "TP - ALB", "ranges": [ { "ageGroup": "ALL", "low": "2.0", "high": "3.5" } ] },
+      { "code": "AG", "name": "A:G Ratio", "resultType": "DECIMAL", "unit": "", "precision": 2, "formula": "ALB / (TP - ALB)", "ranges": [ { "ageGroup": "ALL", "low": "1.1", "high": "2.2" } ] }
+    ]
+  },
+  {
+    "code": "BILIRUBIN_PROFILE",
+    "name": "Serum Bilirubin (Total, Direct, Indirect)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Hepatic Panel",
+    "investigationType": "PANEL",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "Diazo Photometry",
+    "tat": "3 Hours",
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "TBIL", "name": "Total Bilirubin", "resultType": "DECIMAL", "unit": "mg/dL", "precision": 2, "critHigh": "15.0", "ranges": [ { "ageGroup": "ADULT", "low": "0.2", "high": "1.2" } ] },
+      { "code": "DBIL", "name": "Direct Bilirubin", "resultType": "DECIMAL", "unit": "mg/dL", "precision": 2, "ranges": [ { "ageGroup": "ADULT", "low": "0.0", "high": "0.3" } ] },
+      { "code": "IBIL", "name": "Indirect Bilirubin", "resultType": "DECIMAL", "unit": "mg/dL", "precision": 2, "formula": "TBIL - DBIL", "ranges": [ { "ageGroup": "ADULT", "low": "0.2", "high": "0.9" } ] }
+    ]
+  },
+  {
+    "code": "ESTRADIOL_E2",
+    "name": "Serum Estradiol (E2)",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Reproductive Endocrinology",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "CLIA",
+    "tat": "6 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "E2", "name": "Estradiol (E2)", "resultType": "DECIMAL", "unit": "pg/mL", "precision": 1, "ranges": [ { "gender": "FEMALE", "ageGroup": "ADULT", "low": "21", "high": "251" } ] }
+    ]
+  },
+  {
+    "code": "PROGESTERONE",
+    "name": "Serum Progesterone",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Reproductive Endocrinology",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "CLIA",
+    "tat": "6 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "PROG", "name": "Progesterone", "resultType": "DECIMAL", "unit": "ng/mL", "precision": 2, "ranges": [ { "gender": "FEMALE", "ageGroup": "ADULT", "low": "0.1", "high": "24.0" } ] }
+    ]
+  },
+  {
+    "code": "DHEA_S",
+    "name": "Serum DHEA-Sulfate (DHEA-S)",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Adrenal Endocrinology",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "CLIA",
+    "tat": "6 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "DHEAS", "name": "DHEA-S", "resultType": "DECIMAL", "unit": "ug/dL", "precision": 1,
+        "ranges": [
+          { "gender": "MALE", "ageGroup": "ADULT", "low": "80", "high": "560" },
+          { "gender": "FEMALE", "ageGroup": "ADULT", "low": "35", "high": "430" }
+        ]
+      }
+    ]
+  },
+  {
+    "code": "GROWTH_HORMONE",
+    "name": "Human Growth Hormone (hGH)",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Pituitary Endocrinology",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "CLIA",
+    "tat": "12 Hours",
+    "fasting": true,
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "HGH", "name": "Growth Hormone", "resultType": "DECIMAL", "unit": "ng/mL", "precision": 2, "ranges": [ { "ageGroup": "ADULT", "low": "0.0", "high": "8.0" } ] }
+    ]
+  },
+  {
+    "code": "TORCH_IGM",
+    "name": "TORCH Panel IgM (Toxoplasma, Rubella, CMV, HSV)",
+    "categoryCode": "SEROLOGY",
+    "subcategory": "Antenatal Screening",
+    "investigationType": "PANEL",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "CLIA / ELISA",
+    "tat": "12 Hours",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "TOXO_M", "name": "Toxoplasma IgM", "resultType": "REACTIVE_NON_REACTIVE", "normalVal": "Non-Reactive" },
+      { "code": "RUB_M", "name": "Rubella IgM", "resultType": "REACTIVE_NON_REACTIVE", "normalVal": "Non-Reactive" },
+      { "code": "CMV_M", "name": "CMV IgM", "resultType": "REACTIVE_NON_REACTIVE", "normalVal": "Non-Reactive" },
+      { "code": "HSV_M", "name": "HSV 1 & 2 IgM", "resultType": "REACTIVE_NON_REACTIVE", "normalVal": "Non-Reactive" }
+    ]
+  },
+  {
+    "code": "TORCH_IGG",
+    "name": "TORCH Panel IgG (Toxoplasma, Rubella, CMV, HSV)",
+    "categoryCode": "SEROLOGY",
+    "subcategory": "Antenatal Screening",
+    "investigationType": "PANEL",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "CLIA / ELISA",
+    "tat": "12 Hours",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "TOXO_G", "name": "Toxoplasma IgG", "resultType": "REACTIVE_NON_REACTIVE", "normalVal": "Non-Reactive" },
+      { "code": "RUB_G", "name": "Rubella IgG", "resultType": "REACTIVE_NON_REACTIVE", "normalVal": "Non-Reactive" },
+      { "code": "CMV_G", "name": "CMV IgG", "resultType": "REACTIVE_NON_REACTIVE", "normalVal": "Non-Reactive" },
+      { "code": "HSV_G", "name": "HSV 1 & 2 IgG", "resultType": "REACTIVE_NON_REACTIVE", "normalVal": "Non-Reactive" }
+    ]
+  },
+  {
+    "code": "HPYLORI_AG",
+    "name": "Helicobacter pylori Stool Antigen",
+    "categoryCode": "MICROBIOLOGY",
+    "subcategory": "GI Microbiology",
+    "investigationType": "SINGLE",
+    "sampleType": "Fresh Stool",
+    "tubeName": "Clean Stool Container",
+    "tubeColor": "#d97706",
+    "methodology": "Lateral Flow Immunochromatography",
+    "tat": "2 Hours",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "HPYL", "name": "H. pylori Antigen", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Negative" }
+    ]
+  },
+  {
+    "code": "CALPROTECTIN",
+    "name": "Fecal Calprotectin (Quantitative)",
+    "categoryCode": "CLINICAL_PATHOLOGY",
+    "subcategory": "GI Inflammation",
+    "investigationType": "SINGLE",
+    "sampleType": "Fresh Stool",
+    "tubeName": "Clean Stool Container",
+    "tubeColor": "#d97706",
+    "methodology": "FEIA / ELISA",
+    "tat": "24 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "FCALP", "name": "Fecal Calprotectin", "resultType": "WHOLE_NUMBER", "unit": "ug/g", "precision": 0, "ranges": [ { "ageGroup": "ALL", "low": "0", "high": "50" } ] }
+    ]
+  },
+  {
+    "code": "TROPONIN_QUAL",
+    "name": "Troponin I Rapid Qualitative Card",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Cardiac POC",
+    "investigationType": "SINGLE",
+    "sampleType": "Whole Blood / Serum",
+    "tubeName": "EDTA / Heparin / SST",
+    "tubeColor": "#22c55e",
+    "methodology": "Immunochromatography",
+    "tat": "20 Mins",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "TROPI_Q", "name": "Troponin I Rapid", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Negative" }
+    ]
+  },
+  {
+    "code": "OSMOLALITY_SERUM",
+    "name": "Serum Osmolality",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Electrolytes & Osmolality",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Red Plain / Gold SST",
+    "tubeColor": "#eab308",
+    "methodology": "Freezing Point Depression Osmometry",
+    "tat": "3 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "SOSM", "name": "Serum Osmolality", "resultType": "WHOLE_NUMBER", "unit": "mOsm/kg", "precision": 0, "critLow": "250", "critHigh": "325", "ranges": [ { "ageGroup": "ALL", "low": "275", "high": "295" } ] }
+    ]
+  },
+  {
+    "code": "OSMOLALITY_URINE",
+    "name": "Urine Osmolality",
+    "categoryCode": "CLINICAL_PATHOLOGY",
+    "subcategory": "Renal Concentration",
+    "investigationType": "SINGLE",
+    "sampleType": "Random / Early Morning Urine",
+    "tubeName": "Clean Urine Container",
+    "tubeColor": "#f59e0b",
+    "methodology": "Freezing Point Depression Osmometry",
+    "tat": "3 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "UOSM", "name": "Urine Osmolality", "resultType": "WHOLE_NUMBER", "unit": "mOsm/kg", "precision": 0, "ranges": [ { "ageGroup": "ALL", "low": "300", "high": "900" } ] }
+    ]
+  },
+  {
+    "code": "CPK_MB_MASS",
+    "name": "CK-MB Mass (Quantitative)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Cardiac Markers",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "CMIA / ECLIA",
+    "tat": "1 Hour",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "CKMBM", "name": "CK-MB Mass", "resultType": "DECIMAL", "unit": "ng/mL", "precision": 2, "ranges": [ { "ageGroup": "ALL", "low": "0.0", "high": "5.0" } ] }
+    ]
+  },
+  {
+    "code": "MYOGLOBIN",
+    "name": "Serum Myoglobin",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Cardiac & Muscle Markers",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "CLIA / Immunoturbidimetry",
+    "tat": "2 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "MYOG", "name": "Serum Myoglobin", "resultType": "DECIMAL", "unit": "ng/mL", "precision": 1,
+        "ranges": [
+          { "gender": "MALE", "ageGroup": "ADULT", "low": "28", "high": "72" },
+          { "gender": "FEMALE", "ageGroup": "ADULT", "low": "25", "high": "58" }
+        ]
+      }
+    ]
+  },
+  {
+    "code": "COMPLEMENT_C3",
+    "name": "Complement C3",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Complement System",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "Nephelometry / Immunoturbidimetry",
+    "tat": "12 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "C3", "name": "Complement C3", "resultType": "WHOLE_NUMBER", "unit": "mg/dL", "precision": 0, "ranges": [ { "ageGroup": "ALL", "low": "90", "high": "180" } ] }
+    ]
+  },
+  {
+    "code": "COMPLEMENT_C4",
+    "name": "Complement C4",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Complement System",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "Nephelometry / Immunoturbidimetry",
+    "tat": "12 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "C4", "name": "Complement C4", "resultType": "WHOLE_NUMBER", "unit": "mg/dL", "precision": 0, "ranges": [ { "ageGroup": "ALL", "low": "10", "high": "40" } ] }
+    ]
+  },
+  {
+    "code": "ANTIDSDNA",
+    "name": "Anti-dsDNA Antibody (Quantitative)",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Autoimmune",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "ELISA / CLIA",
+    "tat": "24 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "DSDNA", "name": "Anti-dsDNA", "resultType": "DECIMAL", "unit": "IU/mL", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "0", "high": "15.0" } ] }
+    ]
+  },
+  {
+    "code": "CELIAC_TTG",
+    "name": "Tissue Transglutaminase (tTG) IgA Antibody",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Celiac Serology",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "ELISA / CLIA",
+    "tat": "24 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "TTG_IGA", "name": "Anti-tTG IgA", "resultType": "DECIMAL", "unit": "U/mL", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "0", "high": "10.0" } ] }
+    ]
+  },
+  {
+    "code": "COAG_PROFILE",
+    "name": "Coagulation Profile (PT, INR, aPTT, BT, CT)",
+    "categoryCode": "HEMATOLOGY",
+    "subcategory": "Coagulation",
+    "investigationType": "PANEL",
+    "sampleType": "Citrated Plasma",
+    "tubeName": "Light Blue Sodium Citrate (2.7 mL)",
+    "tubeColor": "#38bdf8",
+    "methodology": "Optical Coagulometry",
+    "tat": "2 Hours",
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "PT", "name": "Prothrombin Time", "resultType": "DECIMAL", "unit": "sec", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "11.0", "high": "14.5" } ] },
+      { "code": "INR", "name": "INR", "resultType": "DECIMAL", "unit": "", "precision": 2, "ranges": [ { "ageGroup": "ALL", "low": "0.85", "high": "1.15" } ] },
+      { "code": "APTT", "name": "aPTT", "resultType": "DECIMAL", "unit": "sec", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "25.0", "high": "36.0" } ] }
+    ]
+  },
+  {
+    "code": "LUPUS_ANTICOAG",
+    "name": "Lupus Anticoagulant (dRVVT Screen/Confirm)",
+    "categoryCode": "HEMATOLOGY",
+    "subcategory": "Thrombophilia",
+    "investigationType": "PANEL",
+    "sampleType": "Double-Spun Platelet-Poor Citrated Plasma",
+    "tubeName": "Light Blue Citrate x 2 Tubes",
+    "tubeColor": "#38bdf8",
+    "methodology": "dRVVT Screen & Confirm",
+    "tat": "24 Hours",
+    "templateType": "STRUCTURED_OBSERVATION",
+    "parameters": [
+      { "code": "LA_SCR", "name": "dRVVT Screen Ratio", "resultType": "DECIMAL", "unit": "", "precision": 2, "ranges": [ { "ageGroup": "ALL", "low": "0.8", "high": "1.2" } ] },
+      { "code": "LA_INT", "name": "Lupus Anticoagulant Status", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Negative" }
+    ]
+  },
+  {
+    "code": "CERULOPLASMIN",
+    "name": "Serum Ceruloplasmin",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Copper Metabolism",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "Immunoturbidimetry",
+    "tat": "12 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "CERULO", "name": "Ceruloplasmin", "resultType": "DECIMAL", "unit": "mg/dL", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "20.0", "high": "60.0" } ] }
+    ]
+  },
+  {
+    "code": "SERUM_COPPER",
+    "name": "Serum Copper",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Trace Elements",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Royal Blue Trace Element Tube",
+    "tubeColor": "#2563eb",
+    "methodology": "ICP-MS / Colorimetric",
+    "tat": "24 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "CU", "name": "Serum Copper", "resultType": "WHOLE_NUMBER", "unit": "ug/dL", "precision": 0, "ranges": [ { "ageGroup": "ALL", "low": "70", "high": "140" } ] }
+    ]
+  },
+  {
+    "code": "SERUM_ZINC",
+    "name": "Serum Zinc",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Trace Elements",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Royal Blue Trace Element Tube",
+    "tubeColor": "#2563eb",
+    "methodology": "ICP-MS / Colorimetric",
+    "tat": "24 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "ZN", "name": "Serum Zinc", "resultType": "WHOLE_NUMBER", "unit": "ug/dL", "precision": 0, "ranges": [ { "ageGroup": "ALL", "low": "60", "high": "120" } ] }
+    ]
+  },
+  {
+    "code": "URINE_KETONES",
+    "name": "Urine Ketone Bodies (Acetone)",
+    "categoryCode": "CLINICAL_PATHOLOGY",
+    "subcategory": "Urinalysis",
+    "investigationType": "SINGLE",
+    "sampleType": "Fresh Urine",
+    "tubeName": "Clean Urine Container (10 mL)",
+    "tubeColor": "#f59e0b",
+    "methodology": "Nitroprusside Dipstick",
+    "tat": "30 Mins",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "UKET", "name": "Urine Ketones", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Negative" }
+    ]
+  },
+  {
+    "code": "URINE_BENCE_JONES",
+    "name": "Urine Bence-Jones Protein",
+    "categoryCode": "CLINICAL_PATHOLOGY",
+    "subcategory": "Myeloma Screening",
+    "investigationType": "SINGLE",
+    "sampleType": "Fresh First-Morning Urine",
+    "tubeName": "Clean Urine Container (30 mL)",
+    "tubeColor": "#f59e0b",
+    "methodology": "Heat Precipitation / Immunofixation",
+    "tat": "4 Hours",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "BJP", "name": "Bence-Jones Protein", "resultType": "PRESENT_ABSENT", "normalVal": "Absent" }
+    ]
+  },
+  {
+    "code": "SYNOVIAL_FLUID",
+    "name": "Synovial Fluid Routine & Crystal Microscopy",
+    "categoryCode": "CLINICAL_PATHOLOGY",
+    "subcategory": "Body Fluids",
+    "investigationType": "PANEL",
+    "sampleType": "Synovial Fluid",
+    "tubeName": "EDTA + Heparin + Sterile Tube",
+    "tubeColor": "#38bdf8",
+    "methodology": "Wet Mount + Polarized Light Microscopy",
+    "tat": "3 Hours",
+    "templateType": "STRUCTURED_OBSERVATION",
+    "parameters": [
+      { "code": "SYN_VIS", "name": "Appearance & Viscosity", "resultType": "TEXT", "defaultVal": "Clear, high viscosity" },
+      { "code": "SYN_WBC", "name": "WBC Count", "resultType": "WHOLE_NUMBER", "unit": "cells/uL", "precision": 0, "ranges": [ { "ageGroup": "ALL", "low": "0", "high": "200" } ] },
+      { "code": "SYN_CRYS", "name": "Crystals (MSU / CPPD)", "resultType": "PRESENT_ABSENT", "normalVal": "Absent" },
+      { "code": "SYN_IMP", "name": "Pathologist Remarks", "resultType": "NARRATIVE" }
+    ]
+  },
+  {
+    "code": "BONE_MARROW_ASP",
+    "name": "Bone Marrow Aspiration & Morphology Report",
+    "categoryCode": "HEMATOLOGY",
+    "subcategory": "Hematopathology",
+    "investigationType": "SINGLE",
+    "sampleType": "Bone Marrow Aspirate Smears + EDTA",
+    "tubeName": "Slide Mailer + Lavender EDTA",
+    "tubeColor": "#8b5cf6",
+    "methodology": "MGG + Perls Iron Stain Microscopy",
+    "tat": "48 Hours",
+    "templateType": "NARRATIVE",
+    "parameters": [
+      { "code": "BM_CELL", "name": "Cellularity & M:E Ratio", "resultType": "TEXT" },
+      { "code": "BM_MYEL", "name": "Myeloid, Erythroid & Megakaryocytic Series", "resultType": "NARRATIVE" },
+      { "code": "BM_IRON", "name": "Perls Iron Store", "resultType": "TEXT" },
+      { "code": "BM_IMP", "name": "Final Bone Marrow Impression", "resultType": "NARRATIVE" }
+    ]
+  },
+  {
+    "code": "THROMBOPHILIA_PANEL",
+    "name": "Thrombophilia Profile (Protein C, Protein S, AT-III)",
+    "categoryCode": "HEMATOLOGY",
+    "subcategory": "Thrombophilia",
+    "investigationType": "PANEL",
+    "sampleType": "Citrated Plasma",
+    "tubeName": "Light Blue Citrate x 2 Tubes",
+    "tubeColor": "#38bdf8",
+    "methodology": "Chromogenic / Clotting Assays",
+    "tat": "24 Hours",
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "PROTC", "name": "Protein C Activity", "resultType": "DECIMAL", "unit": "%", "precision": 1, "ranges": [ { "ageGroup": "ADULT", "low": "70", "high": "140" } ] },
+      { "code": "PROTS", "name": "Protein S Free Antigen", "resultType": "DECIMAL", "unit": "%", "precision": 1, "ranges": [ { "ageGroup": "ADULT", "low": "60", "high": "130" } ] },
+      { "code": "AT3", "name": "Antithrombin III", "resultType": "DECIMAL", "unit": "%", "precision": 1, "ranges": [ { "ageGroup": "ADULT", "low": "80", "high": "120" } ] }
+    ]
+  },
+  {
+    "code": "HLA_B27",
+    "name": "HLA-B27 by Flow Cytometry / PCR",
+    "categoryCode": "MOLECULAR_DIAGNOSTICS",
+    "subcategory": "Autoimmune Genetics",
+    "investigationType": "SINGLE",
+    "sampleType": "Whole Blood (EDTA)",
+    "tubeName": "Lavender EDTA (3 mL)",
+    "tubeColor": "#8b5cf6",
+    "methodology": "Flow Cytometry / Real-Time PCR",
+    "tat": "24 Hours",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "HLAB27", "name": "HLA-B27", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Negative" }
+    ]
+  },
+  {
+    "code": "BCR_ABL_QUANT",
+    "name": "BCR-ABL1 Quantitative (IS%) RT-PCR",
+    "categoryCode": "MOLECULAR_DIAGNOSTICS",
+    "subcategory": "Hematology Oncology",
+    "investigationType": "SINGLE",
+    "sampleType": "Whole Blood (EDTA)",
+    "tubeName": "Lavender EDTA (5 mL)",
+    "tubeColor": "#8b5cf6",
+    "methodology": "Quantitative Real-Time RT-PCR",
+    "tat": "72 Hours",
+    "templateType": "STRUCTURED_OBSERVATION",
+    "parameters": [
+      { "code": "BCR_RES", "name": "BCR-ABL1 Transcript", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Not Detected" },
+      { "code": "BCR_IS", "name": "BCR-ABL1 / ABL1 Ratio (IS)", "resultType": "TEXT", "unit": "% IS" }
+    ]
+  },
+  {
+    "code": "TROP_BNP_CHEST",
+    "name": "Acute Chest Pain Panel (hs-Troponin I, CK-MB, D-Dimer)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Emergency Cardiology",
+    "investigationType": "PANEL",
+    "sampleType": "Serum + Citrated Plasma",
+    "tubeName": "Gold SST + Light Blue Citrate",
+    "tubeColor": "#22c55e",
+    "methodology": "STAT Immunoassay + Coagulometry",
+    "tat": "45 Mins",
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "TROP_I", "name": "Troponin I (hs-cTnI)", "resultType": "DECIMAL", "unit": "ng/L", "precision": 1, "critHigh": "50.0", "ranges": [ { "ageGroup": "ALL", "low": "0", "high": "19.8" } ] },
+      { "code": "CKMB", "name": "CK-MB Mass", "resultType": "DECIMAL", "unit": "ng/mL", "precision": 2, "ranges": [ { "ageGroup": "ALL", "low": "0", "high": "5.0" } ] },
+      { "code": "DDIMER", "name": "D-Dimer", "resultType": "WHOLE_NUMBER", "unit": "ng/mL FEU", "precision": 0, "critHigh": "5000", "ranges": [ { "ageGroup": "ALL", "low": "0", "high": "500" } ] }
+    ]
+  },
+  {
+    "code": "SEPSIS_PANEL",
+    "name": "ICU Sepsis Panel (CRP, Procalcitonin, Lactate)",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Critical Care",
+    "investigationType": "PANEL",
+    "sampleType": "Serum + Fluoride Plasma on Ice",
+    "tubeName": "Gold SST + Grey Fluoride on Ice",
+    "tubeColor": "#ef4444",
+    "methodology": "Immunoturbidimetry + ECLIA + Photometry",
+    "tat": "1 Hour",
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "CRP", "name": "C-Reactive Protein (CRP)", "resultType": "DECIMAL", "unit": "mg/L", "precision": 2, "critHigh": "200", "ranges": [ { "ageGroup": "ALL", "low": "0", "high": "5.0" } ] },
+      { "code": "PCT", "name": "Procalcitonin (PCT)", "resultType": "DECIMAL", "unit": "ng/mL", "precision": 2, "critHigh": "10.0", "ranges": [ { "ageGroup": "ALL", "low": "0", "high": "0.50" } ] },
+      { "code": "LAC", "name": "Plasma Lactate", "resultType": "DECIMAL", "unit": "mmol/L", "precision": 2, "critHigh": "4.0", "ranges": [ { "ageGroup": "ALL", "low": "0.5", "high": "2.2" } ] }
+    ]
+  },
+  {
+    "code": "FEVER_PANEL",
+    "name": "Acute Fever Panel (Malaria, Dengue, Widal, CBC)",
+    "categoryCode": "SEROLOGY",
+    "subcategory": "Infectious Screening",
+    "investigationType": "PANEL",
+    "sampleType": "Serum + EDTA Whole Blood",
+    "tubeName": "Gold SST + Lavender EDTA",
+    "tubeColor": "#eab308",
+    "methodology": "Serology + Rapid Card",
+    "tat": "2 Hours",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "FEV_MAL", "name": "Malaria Antigen (Pf/Pv)", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Negative" },
+      { "code": "FEV_DEN_NS1", "name": "Dengue NS1 Antigen", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Negative" },
+      { "code": "FEV_DEN_IGM", "name": "Dengue IgM", "resultType": "REACTIVE_NON_REACTIVE", "normalVal": "Non-Reactive" },
+      { "code": "FEV_TYPHI", "name": "TyphiDot IgM", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Negative" }
+    ]
+  },
+  {
+    "code": "ANC_PROFILE",
+    "name": "Antenatal Care (ANC) Profile",
+    "categoryCode": "SEROLOGY",
+    "subcategory": "Obstetrics Screening",
+    "investigationType": "PANEL",
+    "sampleType": "Serum + EDTA Whole Blood",
+    "tubeName": "Gold SST + Lavender EDTA",
+    "tubeColor": "#ec4899",
+    "methodology": "CMIA / Serology / Hemoglobin",
+    "tat": "4 Hours",
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "ANC_HB", "name": "Hemoglobin", "resultType": "DECIMAL", "unit": "g/dL", "precision": 1, "ranges": [ { "gender": "FEMALE", "ageGroup": "ADULT", "low": "11.0", "high": "15.0" } ] },
+      { "code": "ANC_ABO", "name": "ABO & Rh Group", "resultType": "TEXT" },
+      { "code": "ANC_HIV", "name": "HIV 1 & 2", "resultType": "REACTIVE_NON_REACTIVE", "normalVal": "Non-Reactive" },
+      { "code": "ANC_HBSAG", "name": "HBsAg", "resultType": "REACTIVE_NON_REACTIVE", "normalVal": "Non-Reactive" },
+      { "code": "ANC_HCV", "name": "Anti-HCV", "resultType": "REACTIVE_NON_REACTIVE", "normalVal": "Non-Reactive" },
+      { "code": "ANC_VDRL", "name": "VDRL / RPR", "resultType": "REACTIVE_NON_REACTIVE", "normalVal": "Non-Reactive" }
+    ]
+  },
+  {
+    "code": "PRE_OP_PROFILE",
+    "name": "Pre-Operative Surgical Clearance Profile",
+    "categoryCode": "SEROLOGY",
+    "subcategory": "Surgical Screening",
+    "investigationType": "PANEL",
+    "sampleType": "Serum + Citrate + EDTA",
+    "tubeName": "Gold SST + Blue Citrate + Lavender EDTA",
+    "tubeColor": "#ef4444",
+    "methodology": "CMIA + Coagulometry",
+    "tat": "3 Hours",
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "PRE_HB", "name": "Hemoglobin", "resultType": "DECIMAL", "unit": "g/dL", "precision": 1, "ranges": [ { "ageGroup": "ADULT", "low": "12.0", "high": "17.0" } ] },
+      { "code": "PRE_INR", "name": "PT / INR", "resultType": "DECIMAL", "unit": "", "precision": 2, "ranges": [ { "ageGroup": "ALL", "low": "0.85", "high": "1.15" } ] },
+      { "code": "PRE_RBS", "name": "Random Blood Glucose", "resultType": "WHOLE_NUMBER", "unit": "mg/dL", "precision": 0, "ranges": [ { "ageGroup": "ALL", "low": "70", "high": "140" } ] },
+      { "code": "PRE_HIV", "name": "HIV 1 & 2", "resultType": "REACTIVE_NON_REACTIVE", "normalVal": "Non-Reactive" },
+      { "code": "PRE_HBSAG", "name": "HBsAg", "resultType": "REACTIVE_NON_REACTIVE", "normalVal": "Non-Reactive" },
+      { "code": "PRE_HCV", "name": "Anti-HCV", "resultType": "REACTIVE_NON_REACTIVE", "normalVal": "Non-Reactive" }
+    ]
+  },
+  {
+    "code": "DIABETIC_SCREEN",
+    "name": "Comprehensive Diabetic Monitoring Panel",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Diabetes",
+    "investigationType": "PANEL",
+    "sampleType": "Fluoride + EDTA + Spot Urine",
+    "tubeName": "Grey Fluoride + Lavender EDTA + Urine Cup",
+    "tubeColor": "#6b7280",
+    "methodology": "HPLC + Hexokinase + Immunoturbidimetry",
+    "tat": "4 Hours",
+    "fasting": true,
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "DM_FBS", "name": "Fasting Blood Glucose", "resultType": "WHOLE_NUMBER", "unit": "mg/dL", "precision": 0, "ranges": [ { "ageGroup": "ALL", "low": "70", "high": "99" } ] },
+      { "code": "DM_HBA1C", "name": "HbA1c", "resultType": "DECIMAL", "unit": "%", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "4.0", "high": "5.6" } ] },
+      { "code": "DM_CREAT", "name": "Serum Creatinine", "resultType": "DECIMAL", "unit": "mg/dL", "precision": 2, "ranges": [ { "ageGroup": "ADULT", "low": "0.6", "high": "1.3" } ] },
+      { "code": "DM_ACR", "name": "Urine Microalbumin/Creatinine Ratio", "resultType": "DECIMAL", "unit": "mg/g", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "0", "high": "30.0" } ] }
+    ]
+  },
+  {
+    "code": "ARTHRITIS_PANEL",
+    "name": "Rheumatoid / Arthritis Screening Panel",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Autoimmune",
+    "investigationType": "PANEL",
+    "sampleType": "Serum + EDTA",
+    "tubeName": "Gold SST + Lavender EDTA",
+    "tubeColor": "#eab308",
+    "methodology": "Immunoturbidimetry + CLIA",
+    "tat": "6 Hours",
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "AR_RF", "name": "Rheumatoid Factor", "resultType": "DECIMAL", "unit": "IU/mL", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "0", "high": "14.0" } ] },
+      { "code": "AR_CCP", "name": "Anti-CCP", "resultType": "DECIMAL", "unit": "U/mL", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "0", "high": "17.0" } ] },
+      { "code": "AR_CRP", "name": "CRP Quantitative", "resultType": "DECIMAL", "unit": "mg/L", "precision": 2, "ranges": [ { "ageGroup": "ALL", "low": "0", "high": "5.0" } ] },
+      { "code": "AR_URIC", "name": "Serum Uric Acid", "resultType": "DECIMAL", "unit": "mg/dL", "precision": 1, "ranges": [ { "ageGroup": "ADULT", "low": "2.6", "high": "7.2" } ] }
+    ]
+  },
+  {
+    "code": "PCOS_PANEL",
+    "name": "PCOS Endocrine Panel (FSH, LH, PRL, Testosterone, TSH)",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Reproductive Endocrinology",
+    "investigationType": "PANEL",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (5 mL)",
+    "tubeColor": "#ec4899",
+    "collectionInstructions": "Day 2-3 of menstrual cycle recommended.",
+    "methodology": "CLIA",
+    "tat": "6 Hours",
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "PCOS_FSH", "name": "FSH", "resultType": "DECIMAL", "unit": "mIU/mL", "precision": 2, "ranges": [ { "gender": "FEMALE", "ageGroup": "ADULT", "low": "3.0", "high": "12.0" } ] },
+      { "code": "PCOS_LH", "name": "LH", "resultType": "DECIMAL", "unit": "mIU/mL", "precision": 2, "ranges": [ { "gender": "FEMALE", "ageGroup": "ADULT", "low": "2.0", "high": "12.0" } ] },
+      { "code": "PCOS_PRL", "name": "Prolactin", "resultType": "DECIMAL", "unit": "ng/mL", "precision": 1, "ranges": [ { "gender": "FEMALE", "ageGroup": "ADULT", "low": "4.8", "high": "23.3" } ] },
+      { "code": "PCOS_TT", "name": "Total Testosterone", "resultType": "DECIMAL", "unit": "ng/dL", "precision": 1, "ranges": [ { "gender": "FEMALE", "ageGroup": "ADULT", "low": "8", "high": "60" } ] },
+      { "code": "PCOS_TSH", "name": "TSH", "resultType": "DECIMAL", "unit": "uIU/mL", "precision": 2, "ranges": [ { "ageGroup": "ADULT", "low": "0.40", "high": "4.20" } ] }
+    ]
+  },
+  {
+    "code": "COAG_DIC_PANEL",
+    "name": "DIC Screening Panel (PT, aPTT, D-Dimer, Fibrinogen, PLT)",
+    "categoryCode": "HEMATOLOGY",
+    "subcategory": "Critical Care Hematology",
+    "investigationType": "PANEL",
+    "sampleType": "Citrated Plasma + EDTA",
+    "tubeName": "Light Blue Citrate + Lavender EDTA",
+    "tubeColor": "#38bdf8",
+    "methodology": "Optical Coagulometry + Impedance",
+    "tat": "1 Hour",
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "DIC_PT", "name": "PT / INR", "resultType": "DECIMAL", "unit": "", "precision": 2, "ranges": [ { "ageGroup": "ALL", "low": "0.85", "high": "1.15" } ] },
+      { "code": "DIC_APTT", "name": "aPTT", "resultType": "DECIMAL", "unit": "sec", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "25", "high": "36" } ] },
+      { "code": "DIC_DD", "name": "D-Dimer", "resultType": "WHOLE_NUMBER", "unit": "ng/mL FEU", "precision": 0, "ranges": [ { "ageGroup": "ALL", "low": "0", "high": "500" } ] },
+      { "code": "DIC_FIB", "name": "Fibrinogen", "resultType": "WHOLE_NUMBER", "unit": "mg/dL", "precision": 0, "ranges": [ { "ageGroup": "ALL", "low": "200", "high": "400" } ] }
+    ]
+  },
+  {
+    "code": "HEPATITIS_PANEL",
+    "name": "Viral Hepatitis Screening Panel (HBsAg, Anti-HCV, HAV IgM, HEV IgM)",
+    "categoryCode": "SEROLOGY",
+    "subcategory": "Hepatitis Serology",
+    "investigationType": "PANEL",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "CMIA / ELISA",
+    "tat": "6 Hours",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "HEP_B", "name": "HBsAg", "resultType": "REACTIVE_NON_REACTIVE", "normalVal": "Non-Reactive" },
+      { "code": "HEP_C", "name": "Anti-HCV", "resultType": "REACTIVE_NON_REACTIVE", "normalVal": "Non-Reactive" },
+      { "code": "HEP_A", "name": "Anti-HAV IgM", "resultType": "REACTIVE_NON_REACTIVE", "normalVal": "Non-Reactive" },
+      { "code": "HEP_E", "name": "Anti-HEV IgM", "resultType": "REACTIVE_NON_REACTIVE", "normalVal": "Non-Reactive" }
+    ]
+  },
+  {
+    "code": "IHC_BREAST_PANEL",
+    "name": "Breast Biomarker IHC Panel (ER, PR, HER2, Ki-67)",
+    "categoryCode": "HISTOPATHOLOGY",
+    "subcategory": "Immunohistochemistry",
+    "investigationType": "PANEL",
+    "sampleType": "FFPE Tissue Block",
+    "tubeName": "FFPE Block + H&E Slide",
+    "tubeColor": "#475569",
+    "methodology": "Automated Immunohistochemistry (IHC)",
+    "tat": "4-5 Days",
+    "templateType": "STRUCTURED_OBSERVATION",
+    "parameters": [
+      { "code": "IHC_ER", "name": "Estrogen Receptor (ER)", "resultType": "TEXT" },
+      { "code": "IHC_PR", "name": "Progesterone Receptor (PR)", "resultType": "TEXT" },
+      { "code": "IHC_HER2", "name": "HER2/neu Score", "resultType": "DROPDOWN",
+        "options": [
+          { "value": "0 (Negative)", "label": "0 (Negative)", "abnormal": false, "def": false },
+          { "value": "1+ (Negative)", "label": "1+ (Negative)", "abnormal": false, "def": false },
+          { "value": "2+ (Equivocal - FISH advised)", "label": "2+ (Equivocal)", "abnormal": true, "def": false },
+          { "value": "3+ (Positive)", "label": "3+ (Positive)", "abnormal": true, "def": false }
+        ]
+      },
+      { "code": "IHC_KI67", "name": "Ki-67 Proliferation Index", "resultType": "TEXT", "unit": "%" },
+      { "code": "IHC_IMP", "name": "Pathologist Summary", "resultType": "NARRATIVE" }
+    ]
+  },
+  {
+    "code": "DENGUE_PCR",
+    "name": "Dengue Virus RNA Qualitative RT-PCR",
+    "categoryCode": "MOLECULAR_DIAGNOSTICS",
+    "subcategory": "Arbovirus Molecular",
+    "investigationType": "SINGLE",
+    "sampleType": "EDTA Plasma / Serum",
+    "tubeName": "Lavender EDTA (3 mL)",
+    "tubeColor": "#6366f1",
+    "methodology": "Real-Time RT-PCR",
+    "tat": "12 Hours",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "DEN_PCR", "name": "Dengue Virus RNA", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Not Detected" }
+    ]
+  },
+  {
+    "code": "TB_QUANTIFERON",
+    "name": "Interferon Gamma Release Assay (TB Gold / IGRA)",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Mycobacteriology",
+    "investigationType": "SINGLE",
+    "sampleType": "Whole Blood in QFT Tubes",
+    "tubeName": "QuantiFERON 4-Tube Set",
+    "tubeColor": "#6366f1",
+    "methodology": "ELISA Interferon-Gamma Release",
+    "tat": "48 Hours",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "QFT_RES", "name": "TB-IGRA Result", "resultType": "DROPDOWN",
+        "options": [
+          { "value": "Negative", "label": "Negative", "abnormal": false, "def": true },
+          { "value": "Positive", "label": "Positive", "abnormal": true, "def": false },
+          { "value": "Indeterminate", "label": "Indeterminate", "abnormal": true, "def": false }
+        ]
+      }
+    ]
+  },
+  {
+    "code": "CA_15_3",
+    "name": "CA 15-3 (Breast Tumor Marker)",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Tumor Markers",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "CLIA",
+    "tat": "6 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "CA153", "name": "CA 15-3", "resultType": "DECIMAL", "unit": "U/mL", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "0", "high": "25.0" } ] }
+    ]
+  },
+  {
+    "code": "FREE_PSA",
+    "name": "Free PSA & Free/Total PSA Ratio",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Tumor Markers",
+    "investigationType": "PANEL",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "CLIA",
+    "tat": "6 Hours",
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "TPSA", "name": "Total PSA", "resultType": "DECIMAL", "unit": "ng/mL", "precision": 2, "ranges": [ { "gender": "MALE", "ageGroup": "ADULT", "low": "0", "high": "4.0" } ] },
+      { "code": "FPSA", "name": "Free PSA", "resultType": "DECIMAL", "unit": "ng/mL", "precision": 2, "ranges": [ { "gender": "MALE", "ageGroup": "ADULT", "low": "0", "high": "1.0" } ] },
+      { "code": "FPSA_PCT", "name": "Free / Total PSA %", "resultType": "DECIMAL", "unit": "%", "precision": 1, "formula": "(FPSA * 100) / TPSA", "ranges": [ { "gender": "MALE", "ageGroup": "ADULT", "low": "25", "high": "100" } ] }
+    ]
+  },
+  {
+    "code": "SERUM_GGT_ALP",
+    "name": "Biliary Cholestasis Panel (ALP, GGT)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Hepatic Panel",
+    "investigationType": "PANEL",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "IFCC Enzymatic",
+    "tat": "3 Hours",
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "ALP", "name": "Alkaline Phosphatase (ALP)", "resultType": "WHOLE_NUMBER", "unit": "U/L", "precision": 0, "ranges": [ { "ageGroup": "ADULT", "low": "40", "high": "130" } ] },
+      { "code": "GGT", "name": "GGT", "resultType": "WHOLE_NUMBER", "unit": "U/L", "precision": 0, "ranges": [ { "ageGroup": "ADULT", "low": "6", "high": "71" } ] }
+    ]
+  },
+  {
+    "code": "RENAL_STONE_24H",
+    "name": "24-Hour Urine Calcium & Uric Acid",
+    "categoryCode": "CLINICAL_PATHOLOGY",
+    "subcategory": "Nephrolithiasis",
+    "investigationType": "PANEL",
+    "sampleType": "24-Hour Acidified Urine",
+    "tubeName": "24h Collection Container",
+    "tubeColor": "#f59e0b",
+    "methodology": "Photometry",
+    "tat": "6 Hours",
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "U24_CA", "name": "24h Urine Calcium", "resultType": "WHOLE_NUMBER", "unit": "mg/24h", "precision": 0, "ranges": [ { "ageGroup": "ALL", "low": "100", "high": "300" } ] },
+      { "code": "U24_UA", "name": "24h Urine Uric Acid", "resultType": "WHOLE_NUMBER", "unit": "mg/24h", "precision": 0, "ranges": [ { "ageGroup": "ALL", "low": "250", "high": "750" } ] }
+    ]
+  },
+  {
+    "code": "URINE_DRUG_SCREEN",
+    "name": "Urine 6-Drug Toxicology Screen",
+    "categoryCode": "CLINICAL_PATHOLOGY",
+    "subcategory": "Toxicology",
+    "investigationType": "PANEL",
+    "sampleType": "Random Urine (Supervised)",
+    "tubeName": "Tamper-Evident Urine Cup (30 mL)",
+    "tubeColor": "#f59e0b",
+    "methodology": "Lateral Flow Immunoassay",
+    "tat": "1 Hour",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "TOX_AMP", "name": "Amphetamines", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Negative" },
+      { "code": "TOX_BZO", "name": "Benzodiazepines", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Negative" },
+      { "code": "TOX_COC", "name": "Cocaine", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Negative" },
+      { "code": "TOX_OPI", "name": "Opiates / Morphine", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Negative" },
+      { "code": "TOX_THC", "name": "Cannabinoids (THC)", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Negative" },
+      { "code": "TOX_BAR", "name": "Barbiturates", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Negative" }
+    ]
+  },
+  {
+    "code": "ETHANOL_SERUM",
+    "name": "Blood Alcohol (Ethanol Quantitative)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Toxicology",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum / Fluoride Plasma",
+    "tubeName": "Grey Fluoride (Capped Tightly)",
+    "tubeColor": "#6b7280",
+    "collectionInstructions": "Clean skin with non-alcoholic antiseptic (povidone-iodine); do NOT use alcohol swab.",
+    "methodology": "Alcohol Dehydrogenase UV",
+    "tat": "1 Hour",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "ETOH", "name": "Blood Ethanol", "resultType": "DECIMAL", "unit": "mg/dL", "precision": 1, "critHigh": "300", "ranges": [ { "ageGroup": "ALL", "low": "0", "high": "10.0" } ] }
+    ]
+  },
+  {
+    "code": "DIGOXIN_LEVEL",
+    "name": "Serum Digoxin (Therapeutic Drug Monitoring)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Therapeutic Drug Monitoring",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Red Plain Tube (No Gel)",
+    "tubeColor": "#ef4444",
+    "collectionInstructions": "Draw 6-24 hours after last dose (trough).",
+    "methodology": "CMIA / Immunoassay",
+    "tat": "4 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "DIGOX", "name": "Serum Digoxin", "resultType": "DECIMAL", "unit": "ng/mL", "precision": 2, "critHigh": "2.5", "ranges": [ { "ageGroup": "ALL", "low": "0.5", "high": "2.0" } ] }
+    ]
+  },
+  {
+    "code": "PHENYTOIN_LEVEL",
+    "name": "Serum Phenytoin (TDM)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Therapeutic Drug Monitoring",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Red Plain Tube (No Gel)",
+    "tubeColor": "#ef4444",
+    "methodology": "CMIA / Immunoassay",
+    "tat": "4 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "PHENY", "name": "Serum Phenytoin", "resultType": "DECIMAL", "unit": "ug/mL", "precision": 1, "critHigh": "30.0", "ranges": [ { "ageGroup": "ALL", "low": "10.0", "high": "20.0" } ] }
+    ]
+  },
+  {
+    "code": "VALPROATE_LEVEL",
+    "name": "Serum Valproic Acid (TDM)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Therapeutic Drug Monitoring",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Red Plain Tube (No Gel)",
+    "tubeColor": "#ef4444",
+    "methodology": "CMIA / Immunoassay",
+    "tat": "4 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "VALP", "name": "Valproic Acid", "resultType": "DECIMAL", "unit": "ug/mL", "precision": 1, "critHigh": "150.0", "ranges": [ { "ageGroup": "ALL", "low": "50.0", "high": "100.0" } ] }
+    ]
+  },
+  {
+    "code": "TACROLIMUS_LEVEL",
+    "name": "Whole Blood Tacrolimus (FK506)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Transplant TDM",
+    "investigationType": "SINGLE",
+    "sampleType": "Whole Blood (EDTA)",
+    "tubeName": "Lavender EDTA (3 mL)",
+    "tubeColor": "#8b5cf6",
+    "collectionInstructions": "Draw trough level immediately prior to morning dose.",
+    "methodology": "CMIA / LC-MS/MS",
+    "tat": "6 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "TACRO", "name": "Tacrolimus", "resultType": "DECIMAL", "unit": "ng/mL", "precision": 1, "critHigh": "25.0", "ranges": [ { "ageGroup": "ALL", "low": "5.0", "high": "15.0" } ] }
+    ]
+  },
+  {
+    "code": "LITHIUM_SERUM",
+    "name": "Serum Lithium (TDM)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Therapeutic Drug Monitoring",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Red Plain Tube (Do NOT use Lithium Heparin)",
+    "tubeColor": "#ef4444",
+    "methodology": "ISE / Colorimetric",
+    "tat": "3 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "LI", "name": "Serum Lithium", "resultType": "DECIMAL", "unit": "mmol/L", "precision": 2, "critHigh": "2.0", "ranges": [ { "ageGroup": "ALL", "low": "0.60", "high": "1.20" } ] }
+    ]
+  },
+  {
+    "code": "ALLERGY_PHADIATOP",
+    "name": "Adult / Pediatric Allergy Screen (Phadiatop)",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Allergy",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "ImmunoCAP FEIA",
+    "tat": "24 Hours",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "PHAD", "name": "Inhalant Allergy Screen", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Negative" }
+    ]
+  },
+  {
+    "code": "RUBELLA_IGG",
+    "name": "Rubella IgG Immunity",
+    "categoryCode": "SEROLOGY",
+    "subcategory": "Antenatal Immunity",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "CMIA",
+    "tat": "6 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "RUB_IGG", "name": "Rubella IgG", "resultType": "DECIMAL", "unit": "IU/mL", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "10.0", "high": "500.0" } ] }
+    ]
+  },
+  {
+    "code": "ANTI_HBS",
+    "name": "Anti-HBs (Hepatitis B Surface Antibody Titre)",
+    "categoryCode": "SEROLOGY",
+    "subcategory": "Vaccination Immunity",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "CMIA",
+    "tat": "6 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "AHBS", "name": "Anti-HBs Titre", "resultType": "DECIMAL", "unit": "mIU/mL", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "10.0", "high": "1000.0" } ] }
+    ]
+  },
+  {
+    "code": "HBEAG",
+    "name": "Hepatitis B e-Antigen (HBeAg)",
+    "categoryCode": "SEROLOGY",
+    "subcategory": "Hepatitis Serology",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "CMIA / ELISA",
+    "tat": "6 Hours",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "HBEAG", "name": "HBeAg", "resultType": "REACTIVE_NON_REACTIVE", "normalVal": "Non-Reactive" }
+    ]
+  },
+  {
+    "code": "MP_SMEAR",
+    "name": "Malaria Parasite Peripheral Smear (Thick & Thin)",
+    "categoryCode": "HEMATOLOGY",
+    "subcategory": "Parasitology",
+    "investigationType": "SINGLE",
+    "sampleType": "Whole Blood (EDTA) + Smears",
+    "tubeName": "Lavender EDTA (2 mL)",
+    "tubeColor": "#8b5cf6",
+    "methodology": "Giemsa Thick & Thin Smear Microscopy",
+    "tat": "2 Hours",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "MP_RES", "name": "Malaria Parasite on Smear", "resultType": "PRESENT_ABSENT", "normalVal": "Absent" },
+      { "code": "MP_NOTE", "name": "Species & Parasite Density", "resultType": "TEXT" }
+    ]
+  },
+  {
+    "code": "MICROFILARIA_SMEAR",
+    "name": "Microfilaria Night Blood Smear",
+    "categoryCode": "HEMATOLOGY",
+    "subcategory": "Parasitology",
+    "investigationType": "SINGLE",
+    "sampleType": "Midnight Venous EDTA Blood",
+    "tubeName": "Lavender EDTA (2 mL)",
+    "tubeColor": "#8b5cf6",
+    "collectionInstructions": "Collect between 10 PM - 2 AM for W. bancrofti periodicity.",
+    "methodology": "Wet Mount + Giemsa Concentration",
+    "tat": "4 Hours",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "MF", "name": "Microfilaria", "resultType": "PRESENT_ABSENT", "normalVal": "Absent" }
+    ]
+  },
+  {
+    "code": "LEUKOCYTE_ALK_PHOS",
+    "name": "Absolute Neutrophil Count (ANC)",
+    "categoryCode": "HEMATOLOGY",
+    "subcategory": "Oncology / Neutropenia",
+    "investigationType": "SINGLE",
+    "sampleType": "Whole Blood (EDTA)",
+    "tubeName": "Lavender EDTA (2 mL)",
+    "tubeColor": "#8b5cf6",
+    "methodology": "Automated 5-Part Differential",
+    "tat": "2 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "ANC", "name": "Absolute Neutrophil Count", "resultType": "WHOLE_NUMBER", "unit": "cells/uL", "precision": 0, "critLow": "500", "ranges": [ { "ageGroup": "ALL", "low": "1500", "high": "8000" } ] }
+    ]
+  },
+  {
+    "code": "ABSOLUTE_LYMPH_COUNT",
+    "name": "Absolute Lymphocyte Count (ALC)",
+    "categoryCode": "HEMATOLOGY",
+    "subcategory": "Leukocytes",
+    "investigationType": "SINGLE",
+    "sampleType": "Whole Blood (EDTA)",
+    "tubeName": "Lavender EDTA (2 mL)",
+    "tubeColor": "#8b5cf6",
+    "methodology": "Automated 5-Part Differential",
+    "tat": "2 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "ALC", "name": "Absolute Lymphocyte Count", "resultType": "WHOLE_NUMBER", "unit": "cells/uL", "precision": 0, "ranges": [ { "ageGroup": "ADULT", "low": "1000", "high": "4000" } ] }
+    ]
+  },
+  {
+    "code": "TIBC_SINGLE",
+    "name": "Total Iron Binding Capacity (TIBC)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Anemia Workup",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "Colorimetric / Direct UIBC + Iron",
+    "tat": "4 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "TIBC", "name": "TIBC", "resultType": "WHOLE_NUMBER", "unit": "ug/dL", "precision": 0, "ranges": [ { "ageGroup": "ALL", "low": "250", "high": "450" } ] }
+    ]
+  },
+  {
+    "code": "SERUM_IRON_SINGLE",
+    "name": "Serum Iron",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Anemia Workup",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "Ferrozine Colorimetric",
+    "tat": "4 Hours",
+    "fasting": true,
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "FE", "name": "Serum Iron", "resultType": "WHOLE_NUMBER", "unit": "ug/dL", "precision": 0,
+        "ranges": [
+          { "gender": "MALE", "ageGroup": "ADULT", "low": "65", "high": "175" },
+          { "gender": "FEMALE", "ageGroup": "ADULT", "low": "50", "high": "170" }
+        ]
+      }
+    ]
+  },
+  {
+    "code": "TOTAL_CHOLESTEROL",
+    "name": "Serum Total Cholesterol",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Lipid Assay",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "CHOD-PAP Enzymatic",
+    "tat": "2 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "TC", "name": "Total Cholesterol", "resultType": "WHOLE_NUMBER", "unit": "mg/dL", "precision": 0, "ranges": [ { "ageGroup": "ALL", "low": "0", "high": "200" } ] }
+    ]
+  },
+  {
+    "code": "SERUM_TRIGLYCERIDES",
+    "name": "Serum Triglycerides",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Lipid Assay",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "GPO-PAP Enzymatic",
+    "tat": "2 Hours",
+    "fasting": true,
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "TG", "name": "Triglycerides", "resultType": "WHOLE_NUMBER", "unit": "mg/dL", "precision": 0, "critHigh": "1000", "ranges": [ { "ageGroup": "ALL", "low": "0", "high": "150" } ] }
+    ]
+  },
+  {
+    "code": "LDL_DIRECT",
+    "name": "LDL Cholesterol (Direct)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Lipid Assay",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "Direct Homogeneous Enzymatic",
+    "tat": "2 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "LDL_D", "name": "Direct LDL Cholesterol", "resultType": "WHOLE_NUMBER", "unit": "mg/dL", "precision": 0, "ranges": [ { "ageGroup": "ALL", "low": "0", "high": "100" } ] }
+    ]
+  },
+  {
+    "code": "HDL_SINGLE",
+    "name": "HDL Cholesterol",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Lipid Assay",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "Direct Homogeneous Enzymatic",
+    "tat": "2 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "HDL", "name": "HDL Cholesterol", "resultType": "WHOLE_NUMBER", "unit": "mg/dL", "precision": 0,
+        "ranges": [
+          { "gender": "MALE", "ageGroup": "ADULT", "low": "40", "high": "60" },
+          { "gender": "FEMALE", "ageGroup": "ADULT", "low": "50", "high": "65" }
+        ]
+      }
+    ]
+  },
+  {
+    "code": "APGAR_NEONATE_BILI",
+    "name": "Neonatal Bilirubin (Total & Direct)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Neonatology",
+    "investigationType": "PANEL",
+    "sampleType": "Capillary / Venous Serum (Light-Protected)",
+    "tubeName": "Amber Microtainer (0.5 mL)",
+    "tubeColor": "#f59e0b",
+    "collectionInstructions": "Protect from phototherapy/sunlight immediately after draw.",
+    "methodology": "Diazo / Bilirubinometer",
+    "tat": "30 Mins",
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "NBIL_T", "name": "Neonatal Total Bilirubin", "resultType": "DECIMAL", "unit": "mg/dL", "precision": 1, "critHigh": "15.0", "ranges": [ { "ageGroup": "NEONATE", "low": "1.0", "high": "12.0" } ] },
+      { "code": "NBIL_D", "name": "Neonatal Direct Bilirubin", "resultType": "DECIMAL", "unit": "mg/dL", "precision": 2, "ranges": [ { "ageGroup": "NEONATE", "low": "0.0", "high": "0.5" } ] }
+    ]
+  },
+  {
+    "code": "TOTAL_IGE_PED",
+    "name": "Cord Blood / Neonatal TSH Screen",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Newborn Screening",
+    "investigationType": "SINGLE",
+    "sampleType": "Cord Blood / Heel-Prick Serum",
+    "tubeName": "Gold SST / Microtainer",
+    "tubeColor": "#eab308",
+    "methodology": "CLIA",
+    "tat": "4 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "NTSH", "name": "Neonatal TSH", "resultType": "DECIMAL", "unit": "uIU/mL", "precision": 2, "critHigh": "20.0", "ranges": [ { "ageGroup": "NEONATE", "low": "0.7", "high": "15.2" } ] }
+    ]
+  },
+  {
+    "code": "ACTH_PLASMA",
+    "name": "Plasma ACTH (Adrenocorticotropic Hormone)",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Pituitary Endocrinology",
+    "investigationType": "SINGLE",
+    "sampleType": "Chilled EDTA Plasma",
+    "tubeName": "Pre-chilled Lavender EDTA on Ice",
+    "tubeColor": "#8b5cf6",
+    "collectionInstructions": "Draw 8 AM sample into pre-chilled EDTA tube; spin refrigerated immediately.",
+    "methodology": "CLIA",
+    "tat": "12 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "ACTH", "name": "Plasma ACTH", "resultType": "DECIMAL", "unit": "pg/mL", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "7.2", "high": "63.3" } ] }
+    ]
+  },
+  {
+    "code": "ALDOSTERONE_RENIN",
+    "name": "Aldosterone / Direct Renin Ratio (ARR)",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Hypertension Endocrinology",
+    "investigationType": "PANEL",
+    "sampleType": "EDTA Plasma + Serum",
+    "tubeName": "Lavender EDTA (Ambient) + Gold SST",
+    "tubeColor": "#8b5cf6",
+    "methodology": "CLIA",
+    "tat": "24 Hours",
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "ALDO", "name": "Serum Aldosterone", "resultType": "DECIMAL", "unit": "ng/dL", "precision": 1, "ranges": [ { "ageGroup": "ADULT", "low": "2.5", "high": "39.2" } ] },
+      { "code": "RENIN", "name": "Direct Renin", "resultType": "DECIMAL", "unit": "uIU/mL", "precision": 1, "ranges": [ { "ageGroup": "ADULT", "low": "4.4", "high": "46.1" } ] }
+    ]
+  },
+  {
+    "code": "PSA_SCREEN_AGE",
+    "name": "Carbohydrate Antigen (CA 72-4)",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Tumor Markers",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "ECLIA",
+    "tat": "12 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "CA724", "name": "CA 72-4", "resultType": "DECIMAL", "unit": "U/mL", "precision": 2, "ranges": [ { "ageGroup": "ALL", "low": "0", "high": "6.9" } ] }
+    ]
+  },
+  {
+    "code": "FUNGAL_CULTURE",
+    "name": "Fungal Culture & Identification",
+    "categoryCode": "MICROBIOLOGY",
+    "subcategory": "Mycology",
+    "investigationType": "PANEL",
+    "sampleType": "Nail / Skin / Sputum / Fluid",
+    "tubeName": "Sterile Dry Container",
+    "tubeColor": "#f59e0b",
+    "methodology": "Sabouraud Dextrose Agar (SDA) Incubation",
+    "tat": "14-21 Days",
+    "templateType": "CULTURE_SENSITIVITY",
+    "parameters": [
+      { "code": "FC_KOH", "name": "Direct KOH Mount", "resultType": "TEXT", "defaultVal": "No fungal elements seen" },
+      { "code": "FC_GROW", "name": "Fungal Culture Result", "resultType": "NARRATIVE" }
+    ]
+  },
+  {
+    "code": "HIGH_VAGINAL_SWAB",
+    "name": "High Vaginal Swab (HVS) Culture & Sensitivity",
+    "categoryCode": "MICROBIOLOGY",
+    "subcategory": "Genital Tract Microbiology",
+    "investigationType": "PANEL",
+    "sampleType": "High Vaginal Swab in Transport Medium",
+    "tubeName": "Amies Transport Swab",
+    "tubeColor": "#f59e0b",
+    "methodology": "Wet Mount + Gram Stain + Culture + AST",
+    "tat": "48 Hours",
+    "templateType": "CULTURE_SENSITIVITY",
+    "parameters": [
+      { "code": "HVS_WET", "name": "Wet Mount (Trichomonas / Clue Cells / Yeast)", "resultType": "TEXT", "defaultVal": "No Trichomonas or yeast seen" },
+      { "code": "HVS_AST", "name": "Organism & Antibiogram", "resultType": "REPEATING_GROUP" }
+    ]
+  },
+  {
+    "code": "COVID_RAPID_AG",
+    "name": "SARS-CoV-2 Rapid Antigen Test",
+    "categoryCode": "SEROLOGY",
+    "subcategory": "Respiratory Rapid Tests",
+    "investigationType": "SINGLE",
+    "sampleType": "Nasopharyngeal Swab",
+    "tubeName": "Extraction Buffer Swab Kit",
+    "tubeColor": "#6366f1",
+    "methodology": "Lateral Flow Immunoassay",
+    "tat": "30 Mins",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "COV_AG", "name": "SARS-CoV-2 Antigen", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Negative" }
+    ]
+  },
+  {
+    "code": "BRUCELLA_SEROLOGY",
+    "name": "Brucella IgM / IgG Antibody",
+    "categoryCode": "SEROLOGY",
+    "subcategory": "Zoonotic Serology",
+    "investigationType": "PANEL",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "ELISA",
+    "tat": "12 Hours",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "BRUC_M", "name": "Brucella IgM", "resultType": "REACTIVE_NON_REACTIVE", "normalVal": "Non-Reactive" },
+      { "code": "BRUC_G", "name": "Brucella IgG", "resultType": "REACTIVE_NON_REACTIVE", "normalVal": "Non-Reactive" }
+    ]
+  },
+  {
+    "code": "STOOL_REDUCING",
+    "name": "Stool pH & Reducing Substances",
+    "categoryCode": "CLINICAL_PATHOLOGY",
+    "subcategory": "Pediatric Gastroenterology",
+    "investigationType": "PANEL",
+    "sampleType": "Fresh Liquid Stool",
+    "tubeName": "Clean Stool Container",
+    "tubeColor": "#d97706",
+    "methodology": "pH Strip + Benedict Reduction",
+    "tat": "2 Hours",
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "ST_PH", "name": "Stool pH", "resultType": "DECIMAL", "unit": "", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "6.0", "high": "7.5" } ] },
+      { "code": "ST_RED", "name": "Reducing Substances", "resultType": "PRESENT_ABSENT", "normalVal": "Absent" }
+    ]
+  },
+  {
+    "code": "URINE_SPECIFIC_GRAV",
+    "name": "Urine Sodium & Potassium (Spot)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Renal Electrolytes",
+    "investigationType": "PANEL",
+    "sampleType": "Random Spot Urine",
+    "tubeName": "Clean Urine Container (10 mL)",
+    "tubeColor": "#f59e0b",
+    "methodology": "Indirect ISE",
+    "tat": "2 Hours",
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "UNA", "name": "Urine Sodium", "resultType": "WHOLE_NUMBER", "unit": "mEq/L", "precision": 0, "ranges": [ { "ageGroup": "ALL", "low": "20", "high": "220" } ] },
+      { "code": "UK", "name": "Urine Potassium", "resultType": "WHOLE_NUMBER", "unit": "mEq/L", "precision": 0, "ranges": [ { "ageGroup": "ALL", "low": "25", "high": "125" } ] }
+    ]
+  },
+  {
+    "code": "HPV_DNA_HR",
+    "name": "High-Risk HPV DNA (16, 18 & Pooled) PCR",
+    "categoryCode": "MOLECULAR_DIAGNOSTICS",
+    "subcategory": "Gynecologic Oncology",
+    "investigationType": "PANEL",
+    "sampleType": "Cervical LBC / Swab Specimen",
+    "tubeName": "LBC / Cobas PCR Vial",
+    "tubeColor": "#ec4899",
+    "methodology": "Real-Time PCR",
+    "tat": "48 Hours",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "HPV16", "name": "HPV Genotype 16", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Not Detected" },
+      { "code": "HPV18", "name": "HPV Genotype 18", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Not Detected" },
+      { "code": "HPV_OTH", "name": "Other High-Risk HPV (12 Pooled)", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Not Detected" }
+    ]
+  },
+  {
+    "code": "EGFR_MUTATION_PCR",
+    "name": "EGFR Mutation Panel (Real-Time PCR)",
+    "categoryCode": "MOLECULAR_DIAGNOSTICS",
+    "subcategory": "Oncology Molecular",
+    "investigationType": "SINGLE",
+    "sampleType": "FFPE Tissue / Liquid Biopsy Plasma",
+    "tubeName": "FFPE Block / Streck cfDNA Tube",
+    "tubeColor": "#6366f1",
+    "methodology": "ARMS Real-Time PCR",
+    "tat": "5 Days",
+    "templateType": "NARRATIVE",
+    "parameters": [
+      { "code": "EGFR_RES", "name": "EGFR Exon 18-21 Mutation Status", "resultType": "NARRATIVE" }
+    ]
+  },
+  {
+    "code": "SERUM_CHOLINESTERASE",
+    "name": "Serum Pseudocholinesterase (Organophosphate Toxicity)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Emergency Toxicology",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "Butyrylthiocholine Photometry",
+    "tat": "2 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "PCHE", "name": "Pseudocholinesterase", "resultType": "WHOLE_NUMBER", "unit": "U/L", "precision": 0, "critLow": "1500", "ranges": [ { "ageGroup": "ALL", "low": "4620", "high": "11500" } ] }
+    ]
+  },
+  {
+    "code": "ACETAMINOPHEN_LEVEL",
+    "name": "Serum Paracetamol (Acetaminophen) Level",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Emergency Toxicology",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Red Plain / Gold SST",
+    "tubeColor": "#eab308",
+    "collectionInstructions": "Note exact time since ingestion for Rumack-Matthew nomogram.",
+    "methodology": "Enzymatic Photometry",
+    "tat": "1 Hour",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "ACET", "name": "Acetaminophen", "resultType": "DECIMAL", "unit": "ug/mL", "precision": 1, "critHigh": "150.0", "ranges": [ { "ageGroup": "ALL", "low": "10.0", "high": "30.0" } ] }
+    ]
+  },
+  {
+    "code": "SERUM_ADA",
+    "name": "Serum Adenosine Deaminase (ADA)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Infectious Enzymes",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "Enzymatic Giusti Method",
+    "tat": "4 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "S_ADA", "name": "Serum ADA", "resultType": "DECIMAL", "unit": "U/L", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "0", "high": "15.0" } ] }
+    ]
+  },
+  {
+    "code": "SERUM_GGT_SINGLE",
+    "name": "Serum Ceruloplasmin & Copper Panel (Wilson Disease)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Hepatology Metabolic",
+    "investigationType": "PANEL",
+    "sampleType": "Serum",
+    "tubeName": "Gold SST + Royal Blue Trace Tube",
+    "tubeColor": "#2563eb",
+    "methodology": "Immunoturbidimetry + ICP-MS",
+    "tat": "24 Hours",
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "WIL_CER", "name": "Ceruloplasmin", "resultType": "DECIMAL", "unit": "mg/dL", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "20", "high": "60" } ] },
+      { "code": "WIL_CU", "name": "Serum Copper", "resultType": "WHOLE_NUMBER", "unit": "ug/dL", "precision": 0, "ranges": [ { "ageGroup": "ALL", "low": "70", "high": "140" } ] }
+    ]
+  },
+  {
+    "code": "HB_TOTAL_COOX",
+    "name": "Methemoglobin & Carboxyhemoglobin",
+    "categoryCode": "HEMATOLOGY",
+    "subcategory": "Co-Oximetry",
+    "investigationType": "PANEL",
+    "sampleType": "Heparinized Whole Blood",
+    "tubeName": "Heparin Syringe on Ice",
+    "tubeColor": "#22c55e",
+    "methodology": "Spectrophotometric Co-Oximetry",
+    "tat": "30 Mins",
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "METHB", "name": "Methemoglobin", "resultType": "DECIMAL", "unit": "%", "precision": 1, "critHigh": "15.0", "ranges": [ { "ageGroup": "ALL", "low": "0.0", "high": "1.5" } ] },
+      { "code": "COHB", "name": "Carboxyhemoglobin", "resultType": "DECIMAL", "unit": "%", "precision": 1, "critHigh": "20.0", "ranges": [ { "ageGroup": "ALL", "low": "0.0", "high": "2.0" } ] }
+    ]
+  },
+  {
+    "code": "PLASMA_RENIN_ACT",
+    "name": "Vitamin A (Retinol)",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Vitamins",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum (Light-Protected)",
+    "tubeName": "Amber-Wrapped SST Tube",
+    "tubeColor": "#eab308",
+    "methodology": "HPLC",
+    "tat": "48 Hours",
+    "fasting": true,
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "VITA", "name": "Vitamin A", "resultType": "DECIMAL", "unit": "ug/dL", "precision": 1, "ranges": [ { "ageGroup": "ADULT", "low": "30.0", "high": "80.0" } ] }
+    ]
+  },
+  {
+    "code": "VITAMIN_E",
+    "name": "Vitamin E (Alpha-Tocopherol)",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Vitamins",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum (Light-Protected)",
+    "tubeName": "Amber-Wrapped SST Tube",
+    "tubeColor": "#eab308",
+    "methodology": "HPLC",
+    "tat": "48 Hours",
+    "fasting": true,
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "VITE", "name": "Vitamin E", "resultType": "DECIMAL", "unit": "mg/L", "precision": 1, "ranges": [ { "ageGroup": "ADULT", "low": "5.5", "high": "17.0" } ] }
+    ]
+  },
+  {
+    "code": "PROTHROMBIN_G20210A",
+    "name": "Factor V Leiden Mutation PCR",
+    "categoryCode": "MOLECULAR_DIAGNOSTICS",
+    "subcategory": "Thrombophilia Genetics",
+    "investigationType": "SINGLE",
+    "sampleType": "Whole Blood (EDTA)",
+    "tubeName": "Lavender EDTA (3 mL)",
+    "tubeColor": "#8b5cf6",
+    "methodology": "Real-Time Allelic Discrimination PCR",
+    "tat": "72 Hours",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "FVL", "name": "Factor V Leiden (R506Q)", "resultType": "DROPDOWN",
+        "options": [
+          { "value": "Wild Type (Normal)", "label": "Normal / No Mutation", "abnormal": false, "def": true },
+          { "value": "Heterozygous Mutant", "label": "Heterozygous Detected", "abnormal": true, "def": false },
+          { "value": "Homozygous Mutant", "label": "Homozygous Detected", "abnormal": true, "def": false }
+        ]
+      }
+    ]
+  },
+  {
+    "code": "CMV_DNA_PCR",
+    "name": "Cytomegalovirus (CMV) Quantitative PCR",
+    "categoryCode": "MOLECULAR_DIAGNOSTICS",
+    "subcategory": "Transplant Virology",
+    "investigationType": "SINGLE",
+    "sampleType": "EDTA Plasma / Whole Blood",
+    "tubeName": "Lavender EDTA (4 mL)",
+    "tubeColor": "#8b5cf6",
+    "methodology": "Real-Time Quantitative PCR",
+    "tat": "48 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "CMV_VL", "name": "CMV DNA", "resultType": "TEXT", "unit": "IU/mL", "defaultVal": "Target Not Detected" }
+    ]
+  },
+  {
+    "code": "EBV_DNA_PCR",
+    "name": "Epstein-Barr Virus (EBV) Quantitative PCR",
+    "categoryCode": "MOLECULAR_DIAGNOSTICS",
+    "subcategory": "Transplant Virology",
+    "investigationType": "SINGLE",
+    "sampleType": "EDTA Whole Blood",
+    "tubeName": "Lavender EDTA (4 mL)",
+    "tubeColor": "#8b5cf6",
+    "methodology": "Real-Time Quantitative PCR",
+    "tat": "48 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "EBV_VL", "name": "EBV DNA", "resultType": "TEXT", "unit": "copies/mL", "defaultVal": "Target Not Detected" }
+    ]
+  },
+  {
+    "code": "URINE_BILI_URO",
+    "name": "Urine Bile Salts & Bile Pigments",
+    "categoryCode": "CLINICAL_PATHOLOGY",
+    "subcategory": "Urinalysis",
+    "investigationType": "PANEL",
+    "sampleType": "Fresh Urine",
+    "tubeName": "Clean Urine Container (10 mL)",
+    "tubeColor": "#f59e0b",
+    "methodology": "Hay's Sulfur / Fouchet Test",
+    "tat": "1 Hour",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "BSALT", "name": "Bile Salts", "resultType": "PRESENT_ABSENT", "normalVal": "Absent" },
+      { "code": "BPIG", "name": "Bile Pigments", "resultType": "PRESENT_ABSENT", "normalVal": "Absent" }
+    ]
+  },
+  {
+    "code": "URINE_PORPHOBILIN",
+    "name": "Urine Porphobilinogen (PBG)",
+    "categoryCode": "CLINICAL_PATHOLOGY",
+    "subcategory": "Porphyria Screen",
+    "investigationType": "SINGLE",
+    "sampleType": "Fresh Light-Protected Urine",
+    "tubeName": "Amber/Foil-Wrapped Urine Cup",
+    "tubeColor": "#f59e0b",
+    "methodology": "Watson-Schwartz Qualitative Assay",
+    "tat": "3 Hours",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "UPBG", "name": "Porphobilinogen", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Negative" }
+    ]
+  },
+  {
+    "code": "IMMUNOGLOBULIN_PROFILE",
+    "name": "Serum Immunoglobulins (IgG, IgA, IgM)",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Humoral Immunity",
+    "investigationType": "PANEL",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "Nephelometry / Immunoturbidimetry",
+    "tat": "12 Hours",
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "IGG", "name": "IgG", "resultType": "WHOLE_NUMBER", "unit": "mg/dL", "precision": 0, "ranges": [ { "ageGroup": "ADULT", "low": "700", "high": "1600" } ] },
+      { "code": "IGA", "name": "IgA", "resultType": "WHOLE_NUMBER", "unit": "mg/dL", "precision": 0, "ranges": [ { "ageGroup": "ADULT", "low": "70", "high": "400" } ] },
+      { "code": "IGM", "name": "IgM", "resultType": "WHOLE_NUMBER", "unit": "mg/dL", "precision": 0, "ranges": [ { "ageGroup": "ADULT", "low": "40", "high": "230" } ] }
+    ]
+  },
+  {
+    "code": "SPEP_SERUM",
+    "name": "Serum Protein Electrophoresis (SPEP)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Myeloma & Proteins",
+    "investigationType": "PANEL",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "Capillary Electrophoresis",
+    "tat": "24 Hours",
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "SPEP_ALB", "name": "Albumin Fraction", "resultType": "DECIMAL", "unit": "%", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "55.8", "high": "66.1" } ] },
+      { "code": "SPEP_A1", "name": "Alpha-1 Globulin", "resultType": "DECIMAL", "unit": "%", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "2.9", "high": "4.9" } ] },
+      { "code": "SPEP_A2", "name": "Alpha-2 Globulin", "resultType": "DECIMAL", "unit": "%", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "7.1", "high": "11.8" } ] },
+      { "code": "SPEP_BETA", "name": "Beta Globulin", "resultType": "DECIMAL", "unit": "%", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "8.4", "high": "13.1" } ] },
+      { "code": "SPEP_GAMMA", "name": "Gamma Globulin", "resultType": "DECIMAL", "unit": "%", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "11.1", "high": "18.8" } ] },
+      { "code": "SPEP_M", "name": "M-Band / Paraprotein", "resultType": "NARRATIVE" }
+    ]
+  },
+  {
+    "code": "SERUM_INSULIN_PP",
+    "name": "Serum Insulin (Post-Prandial 2 Hr)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Diabetes & Metabolic",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "CLIA",
+    "tat": "4 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "INS_PP", "name": "PP Insulin (2 hr)", "resultType": "DECIMAL", "unit": "uIU/mL", "precision": 1, "ranges": [ { "ageGroup": "ADULT", "low": "18.0", "high": "276.0" } ] }
+    ]
+  },
+  {
+    "code": "SERUM_KETONES",
+    "name": "Beta-Hydroxybutyrate (Serum Ketones)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Diabetes Critical Care",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum / Plasma",
+    "tubeName": "Gold SST / Green Heparin",
+    "tubeColor": "#22c55e",
+    "methodology": "Enzymatic Photometry",
+    "tat": "1 Hour",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "BHB", "name": "Beta-Hydroxybutyrate", "resultType": "DECIMAL", "unit": "mmol/L", "precision": 2, "critHigh": "3.0", "ranges": [ { "ageGroup": "ALL", "low": "0.02", "high": "0.27" } ] }
+    ]
+  },
+  {
+    "code": "ANGIOTENSIN_ACE",
+    "name": "Serum Angiotensin Converting Enzyme (ACE)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Pulmonary / Sarcoidosis",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "FAPGG Kinetic Photometry",
+    "tat": "12 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "ACE", "name": "Serum ACE", "resultType": "WHOLE_NUMBER", "unit": "U/L", "precision": 0, "ranges": [ { "ageGroup": "ADULT", "low": "8", "high": "52" } ] }
+    ]
+  },
+  {
+    "code": "ALPHA1_ANTITRYPSIN",
+    "name": "Alpha-1 Antitrypsin (AAT)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Hepatic / Pulmonary",
+    "investigationType": "SINGLE",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "Nephelometry / Immunoturbidimetry",
+    "tat": "24 Hours",
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "AAT", "name": "Alpha-1 Antitrypsin", "resultType": "WHOLE_NUMBER", "unit": "mg/dL", "precision": 0, "ranges": [ { "ageGroup": "ALL", "low": "90", "high": "200" } ] }
+    ]
+  },
+  {
+    "code": "CROSS_MATCH_COMPAT",
+    "name": "Blood Cross-Match & Compatibility Test",
+    "categoryCode": "HEMATOLOGY",
+    "subcategory": "Blood Bank",
+    "investigationType": "PANEL",
+    "sampleType": "Whole Blood (EDTA) + Serum",
+    "tubeName": "Lavender EDTA + Red Plain",
+    "tubeColor": "#ef4444",
+    "methodology": "Gel Card AHG Major Cross-Match",
+    "tat": "45 Mins",
+    "templateType": "STRUCTURED_OBSERVATION",
+    "parameters": [
+      { "code": "XM_PT_GRP", "name": "Recipient ABO/Rh", "resultType": "TEXT" },
+      { "code": "XM_UNIT", "name": "Donor Unit Bag Number", "resultType": "TEXT" },
+      { "code": "XM_COMP", "name": "Compatibility Status", "resultType": "DROPDOWN",
+        "options": [
+          { "value": "Compatible (AHG Phase)", "label": "Compatible", "abnormal": false, "def": true },
+          { "value": "Incompatible", "label": "Incompatible - Do Not Issue", "abnormal": true, "def": false }
+        ]
+      }
+    ]
+  },
+  {
+    "code": "CSF_GRAM_CULTURE",
+    "name": "Pleural / Ascitic Fluid Culture & Sensitivity",
+    "categoryCode": "MICROBIOLOGY",
+    "subcategory": "Sterile Fluid Bacteriology",
+    "investigationType": "PANEL",
+    "sampleType": "Pleural / Ascitic Fluid",
+    "tubeName": "Sterile Container / Blood Culture Bottle",
+    "tubeColor": "#38bdf8",
+    "methodology": "Gram Stain + Automated Culture + AST",
+    "tat": "48-72 Hours",
+    "templateType": "CULTURE_SENSITIVITY",
+    "parameters": [
+      { "code": "BFC_GRAM", "name": "Direct Gram Stain", "resultType": "TEXT", "defaultVal": "No organisms seen" },
+      { "code": "BFC_AST", "name": "Organism & Antibiogram", "resultType": "REPEATING_GROUP" },
+      { "code": "BFC_NOTE", "name": "Microbiologist Comments", "resultType": "NARRATIVE" }
+    ]
+  },
+  {
+    "code": "STOOL_ROTAVIRUS",
+    "name": "Stool Rotavirus & Adenovirus Antigen",
+    "categoryCode": "MICROBIOLOGY",
+    "subcategory": "Pediatric Virology",
+    "investigationType": "PANEL",
+    "sampleType": "Fresh Stool",
+    "tubeName": "Clean Stool Container",
+    "tubeColor": "#d97706",
+    "methodology": "Lateral Flow Immunochromatography",
+    "tat": "2 Hours",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "ROTA", "name": "Rotavirus Antigen", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Negative" },
+      { "code": "ADENO", "name": "Adenovirus Antigen", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Negative" }
+    ]
+  },
+  {
+    "code": "CLOSTRIDIUM_DIFF",
+    "name": "C. difficile GDH & Toxin A/B",
+    "categoryCode": "MICROBIOLOGY",
+    "subcategory": "GI Microbiology",
+    "investigationType": "PANEL",
+    "sampleType": "Fresh Unformed Stool",
+    "tubeName": "Clean Stool Container",
+    "tubeColor": "#d97706",
+    "methodology": "EIA / Rapid Membrane Assay",
+    "tat": "3 Hours",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "CD_GDH", "name": "C. difficile GDH Antigen", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Negative" },
+      { "code": "CD_TOX", "name": "Toxin A / B", "resultType": "POSITIVE_NEGATIVE", "normalVal": "Negative" }
+    ]
+  },
+  {
+    "code": "TROPICAL_TYPHUS_WEIL",
+    "name": "Weil-Felix Test (Rickettsial Screen)",
+    "categoryCode": "SEROLOGY",
+    "subcategory": "Rickettsial Serology",
+    "investigationType": "PANEL",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "Tube / Slide Agglutination",
+    "tat": "3 Hours",
+    "templateType": "QUALITATIVE",
+    "parameters": [
+      { "code": "WF_OX2", "name": "OX-2 Titre", "resultType": "TEXT", "defaultVal": "Negative (<1:40)" },
+      { "code": "WF_OX19", "name": "OX-19 Titre", "resultType": "TEXT", "defaultVal": "Negative (<1:40)" },
+      { "code": "WF_OXK", "name": "OX-K Titre", "resultType": "TEXT", "defaultVal": "Negative (<1:40)" }
+    ]
+  },
+  {
+    "code": "MEASLES_IGM",
+    "name": "Serum Total Testosterone & SHBG (Free Androgen Index)",
+    "categoryCode": "IMMUNOLOGY",
+    "subcategory": "Endocrinology",
+    "investigationType": "PANEL",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "CLIA",
+    "tat": "12 Hours",
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "FAI_TT", "name": "Total Testosterone", "resultType": "DECIMAL", "unit": "nmol/L", "precision": 2, "ranges": [ { "gender": "MALE", "ageGroup": "ADULT", "low": "8.6", "high": "29.0" } ] },
+      { "code": "FAI_SHBG", "name": "SHBG", "resultType": "DECIMAL", "unit": "nmol/L", "precision": 1, "ranges": [ { "ageGroup": "ADULT", "low": "18.0", "high": "77.0" } ] },
+      { "code": "FAI_IDX", "name": "Free Androgen Index", "resultType": "DECIMAL", "unit": "%", "precision": 1, "formula": "(FAI_TT * 100) / FAI_SHBG", "ranges": [ { "gender": "FEMALE", "ageGroup": "ADULT", "low": "0.5", "high": "5.0" } ] }
+    ]
+  },
+  {
+    "code": "INSULIN_HOMA_IR",
+    "name": "HOMA-IR Insulin Resistance Index",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Diabetes & Metabolic",
+    "investigationType": "PANEL",
+    "sampleType": "Fluoride Plasma + Serum (Fasting)",
+    "tubeName": "Grey Fluoride + Gold SST",
+    "tubeColor": "#6b7280",
+    "methodology": "Hexokinase + CLIA",
+    "tat": "4 Hours",
+    "fasting": true,
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "HOMA_FBS", "name": "Fasting Glucose", "resultType": "DECIMAL", "unit": "mg/dL", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "70", "high": "99" } ] },
+      { "code": "HOMA_INS", "name": "Fasting Insulin", "resultType": "DECIMAL", "unit": "uIU/mL", "precision": 1, "ranges": [ { "ageGroup": "ADULT", "low": "2.6", "high": "24.9" } ] },
+      { "code": "HOMA_IDX", "name": "HOMA-IR Index", "resultType": "DECIMAL", "unit": "", "precision": 2, "formula": "(HOMA_FBS * HOMA_INS) / 405", "ranges": [ { "ageGroup": "ALL", "low": "0.5", "high": "2.0" } ] }
+    ]
+  },
+  {
+    "code": "BONE_TURNOVER_CTX",
+    "name": "Beta-CrossLaps (CTX Bone Resorption Marker)",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Bone Metabolism",
+    "investigationType": "SINGLE",
+    "sampleType": "EDTA Plasma / Serum (Fasting 8 AM)",
+    "tubeName": "Lavender EDTA / Gold SST",
+    "tubeColor": "#eab308",
+    "methodology": "ECLIA",
+    "tat": "24 Hours",
+    "fasting": true,
+    "templateType": "SINGLE_VALUE",
+    "parameters": [
+      { "code": "BCTX", "name": "Beta-CTX", "resultType": "DECIMAL", "unit": "ng/mL", "precision": 3, "ranges": [ { "ageGroup": "ADULT", "low": "0.100", "high": "0.700" } ] }
+    ]
+  },
+  {
+    "code": "CALC_IONIZED_CORRECTED",
+    "name": "Albumin-Corrected Serum Calcium",
+    "categoryCode": "BIOCHEMISTRY",
+    "subcategory": "Minerals & Bone",
+    "investigationType": "PANEL",
+    "sampleType": "Serum",
+    "tubeName": "Gold/Yellow SST (3.5 mL)",
+    "tubeColor": "#eab308",
+    "methodology": "Arsenazo III + BCG Photometry",
+    "tat": "3 Hours",
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "CA_TOT", "name": "Total Calcium", "resultType": "DECIMAL", "unit": "mg/dL", "precision": 2, "ranges": [ { "ageGroup": "ALL", "low": "8.6", "high": "10.2" } ] },
+      { "code": "ALB", "name": "Serum Albumin", "resultType": "DECIMAL", "unit": "g/dL", "precision": 1, "ranges": [ { "ageGroup": "ALL", "low": "3.5", "high": "5.2" } ] },
+      { "code": "CA_CORR", "name": "Corrected Calcium", "resultType": "DECIMAL", "unit": "mg/dL", "precision": 2, "formula": "CA_TOT + 0.8 * (4.0 - ALB)", "ranges": [ { "ageGroup": "ALL", "low": "8.6", "high": "10.2" } ] }
+    ]
+  },
+  {
+    "code": "URINE_OXALATE_24H",
+    "name": "24-Hour Urine Creatinine Clearance",
+    "categoryCode": "CLINICAL_PATHOLOGY",
+    "subcategory": "Renal Function",
+    "investigationType": "PANEL",
+    "sampleType": "24h Urine + Serum",
+    "tubeName": "24h Urine Jug + Gold SST",
+    "tubeColor": "#f59e0b",
+    "methodology": "Enzymatic Creatinine",
+    "tat": "6 Hours",
+    "templateType": "MULTI_PARAMETER",
+    "parameters": [
+      { "code": "UCR_VOL", "name": "24h Urine Volume", "resultType": "WHOLE_NUMBER", "unit": "mL", "precision": 0, "ranges": [ { "ageGroup": "ALL", "low": "800", "high": "2500" } ] },
+      { "code": "UCR_CLR", "name": "Creatinine Clearance", "resultType": "DECIMAL", "unit": "mL/min", "precision": 1,
+        "ranges": [
+          { "gender": "MALE", "ageGroup": "ADULT", "low": "97", "high": "137" },
+          { "gender": "FEMALE", "ageGroup": "ADULT", "low": "88", "high": "128" }
+        ]
+      }
+    ]
+  },
+  {
+    "code": "SPUTUM_CYTOLOGY",
+    "name": "Sputum / BAL Cytology",
+    "categoryCode": "CYTOLOGY",
+    "subcategory": "Respiratory Cytology",
+    "investigationType": "SINGLE",
+    "sampleType": "Sputum / Bronchoalveolar Lavage",
+    "tubeName": "Sterile Container with Saccomanno Fixative",
+    "tubeColor": "#ec4899",
+    "methodology": "Cytospin + Pap Stain",
+    "tat": "48 Hours",
+    "templateType": "NARRATIVE",
+    "parameters": [
+      { "code": "SPC_DESC", "name": "Cytomorphology Findings", "resultType": "NARRATIVE" },
+      { "code": "SPC_IMP", "name": "Cytological Interpretation", "resultType": "NARRATIVE" }
+    ]
+  },
+  {
+    "code": "HISTO_ENDOSCOPIC_GI",
+    "name": "Endoscopic GI Mucosal Biopsy + H. pylori",
+    "categoryCode": "HISTOPATHOLOGY",
+    "subcategory": "GI Pathology",
+    "investigationType": "SINGLE",
+    "sampleType": "Formalin Fixed GI Biopsy",
+    "tubeName": "Labeled Formalin Biopsy Vials",
+    "tubeColor": "#475569",
+    "methodology": "H&E + Giemsa Stain",
+    "tat": "3 Days",
+    "templateType": "NARRATIVE",
+    "parameters": [
+      { "code": "GI_SITE", "name": "Biopsy Site", "resultType": "TEXT" },
+      { "code": "GI_MICRO", "name": "Histologic Findings", "resultType": "NARRATIVE" },
+      { "code": "GI_HP", "name": "H. pylori Organisms", "resultType": "PRESENT_ABSENT", "normalVal": "Absent" },
+      { "code": "GI_IMP", "name": "Final Diagnosis", "resultType": "NARRATIVE" }
+    ]
+  }
+]

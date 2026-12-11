@@ -9,14 +9,18 @@ import com.curamatrix.hsm.repository.InvestigationTemplateRepository;
 import com.curamatrix.hsm.repository.LabCategoryRepository;
 import com.curamatrix.hsm.service.InvestigationPanelService;
 import com.curamatrix.hsm.service.InvestigationTemplateService;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.core.annotation.Order;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.InputStream;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -38,6 +42,7 @@ public class LabMasterSeeder {
     private final InvestigationTemplateRepository templateRepository;
     private final InvestigationTemplateService templateService;
     private final InvestigationPanelService panelService;
+    private final ObjectMapper objectMapper;
 
     @EventListener(ApplicationReadyEvent.class)
     @Transactional
@@ -410,6 +415,115 @@ public class LabMasterSeeder {
                 ),
                 "Final culture verified after 5 days incubation if initially negative."
         );
+
+        seedFromExternalCatalogue(cats, csSchema);
+    }
+
+    private void seedFromExternalCatalogue(Map<String, LabCategory> cats, String csSchema) {
+        ClassPathResource res = new ClassPathResource("seed/lab_master_catalogue.json");
+        if (!res.exists()) {
+            log.debug("No external seed/lab_master_catalogue.json found; skipping extended seed.");
+            return;
+        }
+        try (InputStream is = res.getInputStream()) {
+            JsonNode root = objectMapper.readTree(is);
+            if (!root.isArray()) return;
+            int count = 0;
+            for (JsonNode item : root) {
+                String code = item.path("code").asText("").trim();
+                String name = item.path("name").asText("").trim();
+                if (code.isEmpty() || name.isEmpty()) continue;
+
+                LabCategory cat = cats.getOrDefault(item.path("categoryCode").asText("BIOCHEMISTRY"), cats.get("BIOCHEMISTRY"));
+                InvestigationType invType = parseEnum(InvestigationType.class, item.path("investigationType").asText("SINGLE"), InvestigationType.SINGLE);
+                TemplateType tplType = parseEnum(TemplateType.class, item.path("templateType").asText("SINGLE_VALUE"), TemplateType.SINGLE_VALUE);
+
+                List<TemplateParameterDto> params = new ArrayList<>();
+                JsonNode paramsNode = item.path("parameters");
+                if (paramsNode.isArray()) {
+                    int order = 0;
+                    for (JsonNode pn : paramsNode) {
+                        order++;
+                        ParameterResultType rt = parseEnum(ParameterResultType.class, pn.path("resultType").asText("NUMERIC"), ParameterResultType.NUMERIC);
+                        String pCode = pn.path("code").asText("P_" + order);
+                        String pName = pn.path("name").asText(name);
+                        String unit = pn.path("unit").asText("");
+                        if (rt == ParameterResultType.DROPDOWN || rt == ParameterResultType.SINGLE_SELECT || rt == ParameterResultType.MULTI_SELECT) {
+                            List<ParameterOptionDto> opts = new ArrayList<>();
+                            int oi = 0;
+                            for (JsonNode on : pn.path("options")) {
+                                oi++;
+                                opts.add(opt(on.path("value").asText(), on.path("label").asText(on.path("value").asText()),
+                                        on.path("abnormal").asBoolean(false), on.path("def").asBoolean(false), oi));
+                            }
+                            TemplateParameterDto dto = dropdown(pCode, pName, order, opts);
+                            dto.setResultType(rt);
+                            params.add(dto);
+                        } else if (rt == ParameterResultType.POSITIVE_NEGATIVE || rt == ParameterResultType.REACTIVE_NON_REACTIVE
+                                || rt == ParameterResultType.PRESENT_ABSENT || rt == ParameterResultType.NORMAL_ABNORMAL
+                                || rt == ParameterResultType.BOOLEAN) {
+                            params.add(qual(pCode, pName, rt, pn.path("normalVal").asText("Negative"), order));
+                        } else if (rt == ParameterResultType.TEXT) {
+                            params.add(textParam(pCode, pName, unit, pn.path("defaultVal").asText(""), order));
+                        } else if (rt == ParameterResultType.NARRATIVE || rt == ParameterResultType.STRUCTURED_OBSERVATION) {
+                            TemplateParameterDto dto = narrative(pCode, pName, order);
+                            dto.setResultType(rt);
+                            params.add(dto);
+                        } else if (rt == ParameterResultType.REPEATING_GROUP) {
+                            String schema = pn.hasNonNull("schemaJson") ? pn.path("schemaJson").asText() : csSchema;
+                            params.add(repeating(pCode, pName, schema, order));
+                        } else {
+                            int prec = pn.path("precision").asInt(1);
+                            String critLow = pn.hasNonNull("critLow") ? pn.path("critLow").asText() : null;
+                            String critHigh = pn.hasNonNull("critHigh") ? pn.path("critHigh").asText() : null;
+                            List<ReferenceRangeDto> ranges = new ArrayList<>();
+                            for (JsonNode rn : pn.path("ranges")) {
+                                Gender g = rn.hasNonNull("gender") && !rn.path("gender").asText().isBlank()
+                                        ? parseEnum(Gender.class, rn.path("gender").asText(), null) : null;
+                                RangeAgeGroup ag = parseEnum(RangeAgeGroup.class, rn.path("ageGroup").asText("ALL"), RangeAgeGroup.ALL);
+                                String rUnit = rn.hasNonNull("unit") ? rn.path("unit").asText() : unit;
+                                String low = rn.hasNonNull("low") ? rn.path("low").asText() : null;
+                                String high = rn.hasNonNull("high") ? rn.path("high").asText() : null;
+                                String rCritLow = rn.hasNonNull("critLow") ? rn.path("critLow").asText() : critLow;
+                                String rCritHigh = rn.hasNonNull("critHigh") ? rn.path("critHigh").asText() : critHigh;
+                                ranges.add(range(g, ag, rUnit, low, high, rCritLow, rCritHigh));
+                            }
+                            TemplateParameterDto dto = num(pCode, pName, unit, prec, null, null, critLow, critHigh, order, ranges);
+                            dto.setResultType(rt);
+                            if (pn.hasNonNull("formula")) dto.setCalculationFormula(pn.path("formula").asText());
+                            if (pn.hasNonNull("sectionGroup")) dto.setSectionGroup(pn.path("sectionGroup").asText());
+                            params.add(dto);
+                        }
+                    }
+                }
+
+                seedInvestigation(
+                        code, name, cat, item.path("subcategory").asText("General"),
+                        invType, item.path("sampleType").asText("Serum"),
+                        item.path("tubeName").asText("Gold/Yellow SST (3.5 mL)"),
+                        item.path("tubeColor").asText("#eab308"),
+                        item.path("collectionInstructions").asText("Standard clinical specimen collection."),
+                        item.path("methodology").asText("Automated Clinical Analyzer"),
+                        item.path("tat").asText("4 Hours"),
+                        item.path("fasting").asBoolean(false),
+                        tplType, params,
+                        item.hasNonNull("footerNotes") ? item.path("footerNotes").asText() : null
+                );
+                count++;
+            }
+            log.info("Loaded {} central investigation definitions from seed/lab_master_catalogue.json", count);
+        } catch (Exception e) {
+            log.warn("Could not seed from lab_master_catalogue.json: {}", e.getMessage());
+        }
+    }
+
+    private <E extends Enum<E>> E parseEnum(Class<E> enumCls, String raw, E fallback) {
+        if (raw == null || raw.isBlank()) return fallback;
+        try {
+            return Enum.valueOf(enumCls, raw.trim().toUpperCase(Locale.ROOT));
+        } catch (Exception e) {
+            return fallback;
+        }
     }
 
     private InvestigationMaster seedInvestigation(String code, String name, LabCategory category, String subcategory,
