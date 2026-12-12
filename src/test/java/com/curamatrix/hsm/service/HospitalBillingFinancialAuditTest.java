@@ -55,7 +55,7 @@ public class HospitalBillingFinancialAuditTest {
     private PatientRegistrationRepository patientRegistrationRepository;
 
     @Mock
-    private AccountService accountService;
+    private PatientFinancialAccountService accountService;
 
     @Mock
     private BillInsuranceSplitRepository insuranceSplitRepository;
@@ -100,7 +100,7 @@ public class HospitalBillingFinancialAuditTest {
                 .id(1L)
                 .firstName("John")
                 .lastName("Doe")
-                .phoneNumber("9876543210")
+                .phone("9876543210")
                 .build();
     }
 
@@ -414,7 +414,7 @@ public class HospitalBillingFinancialAuditTest {
                 .thenReturn(new ArrayList<>(List.of(ipdBill, opdBill)));
 
         when(billingRepository.findByIpdAdmissionId(activeAdm.getId())).thenReturn(Optional.of(ipdBill));
-        when(preAuthRepository.findByAdmissionIdAndTenantId(activeAdm.getId(), tenantId)).thenReturn(Optional.empty());
+        when(preAuthRepository.findByAdmissionIdAndTenantId(activeAdm.getId(), tenantId)).thenReturn(Collections.emptyList());
 
         Bed bed = Bed.builder().id(501L).bedNumber("101").status(BedStatus.OCCUPIED).build();
         BedAllocation alloc = BedAllocation.builder()
