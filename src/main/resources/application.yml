@@ -71,6 +71,7 @@ server:
       max: 200
       min-spare: 20
     accept-count: 100
+    max-http-form-post-size: 10MB   # Allow large JSON bodies with base64-encoded logo/signature images (default is 2MB)
 
 logging:
   file:
