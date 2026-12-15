@@ -98,12 +98,24 @@ public class ReceptionDeskService {
                 .findAllByItemTypeAndTenantIdAndActiveTrue(BillingItemType.CONSULTATION, tenantId);
         List<HospitalService> regServices = hospitalServiceRepository
                 .findAllByItemTypeAndTenantIdAndActiveTrue(BillingItemType.REGISTRATION, tenantId);
+        // Global fallbacks: legacy well-known code first, then any Hospital-wide
+        // (department-less) service of the matching type added via the admin catalog.
         BigDecimal fallbackConsultFee = hospitalServiceRepository
                 .findByServiceCodeAndTenantIdAndActiveTrue("CONSULT", tenantId)
-                .map(HospitalService::getPrice).orElse(null);
+                .map(HospitalService::getPrice)
+                .orElseGet(() -> consultServices.stream()
+                        .filter(s -> s.getDepartment() == null)
+                        .findFirst()
+                        .map(HospitalService::getPrice)
+                        .orElse(null));
         BigDecimal fallbackRegFee = hospitalServiceRepository
                 .findByServiceCodeAndTenantIdAndActiveTrue("REG_FEE", tenantId)
-                .map(HospitalService::getPrice).orElse(null);
+                .map(HospitalService::getPrice)
+                .orElseGet(() -> regServices.stream()
+                        .filter(s -> s.getDepartment() == null)
+                        .findFirst()
+                        .map(HospitalService::getPrice)
+                        .orElse(null));
 
         Map<Long, BigDecimal> consultByServiceDept = new HashMap<>();
         for (HospitalService s : consultServices) {
@@ -139,12 +151,13 @@ public class ReceptionDeskService {
                                 int queueLength = queueLengthByDoctorId
                                         .getOrDefault(doctor.getId(), 0L).intValue();
 
-                                // Consultation fee priority: Doctor's own fee > Department catalog rate
+                                // Consultation fee priority: Service Catalog rate (department-specific,
+                                // then Hospital-wide fallback) > Doctor's own fee (legacy default)
                                 BigDecimal docFee = doctor.getConsultationFee();
                                 BigDecimal catalogFee = consultFeeByDeptId.get(dept.getId());
-                                BigDecimal effectiveFee = (docFee != null && docFee.compareTo(BigDecimal.ZERO) > 0) 
-                                        ? docFee 
-                                        : (catalogFee != null ? catalogFee : BigDecimal.ZERO);
+                                BigDecimal effectiveFee = (catalogFee != null && catalogFee.compareTo(BigDecimal.ZERO) > 0)
+                                        ? catalogFee
+                                        : ((docFee != null && docFee.compareTo(BigDecimal.ZERO) > 0) ? docFee : BigDecimal.ZERO);
 
                                 return BookingContextResponse.DoctorInfo.builder()
                                         .doctorId(doctor.getId())
@@ -171,8 +184,10 @@ public class ReceptionDeskService {
         // Build case paper status
         BookingContextResponse.CasePaperStatus casePaperStatus = buildCasePaperStatus(registration);
 
-        // Fetch registration fee amount from Service Catalog (₹0 if not configured)
-        HospitalService regService = catalogResolver.resolveRequired("REG_FEE", tenantId);
+        // Fetch registration fee amount from Service Catalog (₹0 if not configured).
+        // Honors department-linked REGISTRATION services, the legacy REG_FEE code,
+        // and any Hospital-wide REGISTRATION service added via the admin catalog.
+        HospitalService regService = catalogResolver.resolveRegistrationFee(null, tenantId);
         BigDecimal regFee = regService != null ? regService.getPrice() : BigDecimal.ZERO;
 
         // Query 6: Previous visit analysis for automatic follow-up detection

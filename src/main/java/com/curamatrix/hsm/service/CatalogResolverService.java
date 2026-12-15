@@ -22,8 +22,9 @@ public class CatalogResolverService {
 
     /**
      * Resolves REGISTRATION fee for a specific department.
-     * Priority: department-specific REGISTRATION service → global REG_FEE service.
-     * Returns null if neither is configured.
+     * Priority: department-specific REGISTRATION service → global "REG_FEE" code →
+     * any active REGISTRATION service without a department (Hospital-wide catalog entry).
+     * Returns null if nothing is configured.
      */
     public HospitalService resolveRegistrationFee(Long departmentId, Long tenantId) {
         // 1st: Look for a REGISTRATION service linked to this department
@@ -38,12 +39,32 @@ public class CatalogResolverService {
                 return deptReg.get();
             }
         }
-        // 2nd: Fall back to global REG_FEE
-        HospitalService global = resolveRequired("REG_FEE", tenantId);
+        // 2nd: Global resolution — legacy code first, then any Hospital-wide REGISTRATION service
+        HospitalService global = resolveGlobalByType(BillingItemType.REGISTRATION, "REG_FEE", tenantId);
         if (global != null) {
-            log.debug("Resolved global REG_FEE for tenant {}", tenantId);
+            log.debug("Resolved global registration fee ({} ) for tenant {}", global.getServiceCode(), tenantId);
         }
         return global;
+    }
+
+    /**
+     * Resolves a global (Hospital-wide) service of the given billing type.
+     * Priority: legacy well-known service code → any active service of that type with no department.
+     * This is what makes services added under the catalog's "Hospital-wide" section usable
+     * in patient registration regardless of the service code the admin chose.
+     */
+    private HospitalService resolveGlobalByType(BillingItemType type, String legacyServiceCode, Long tenantId) {
+        Optional<HospitalService> byCode = hospitalServiceRepository
+                .findByServiceCodeAndTenantIdAndActiveTrue(legacyServiceCode, tenantId);
+        if (byCode.isPresent()) {
+            return byCode.get();
+        }
+        return hospitalServiceRepository
+                .findAllByItemTypeAndTenantIdAndActiveTrue(type, tenantId)
+                .stream()
+                .filter(s -> s.getDepartment() == null)
+                .findFirst()
+                .orElse(null);
     }
 
     /**
@@ -71,8 +92,9 @@ public class CatalogResolverService {
     }
 
     /**
-     * Resolves CONSULTATION fee: first by department, then fallback to generic "CONSULT" code.
-     * Non-throwing: returns Optional.empty() if not configured to avoid poisoning outer transactions.
+     * Resolves CONSULTATION fee: department-specific catalog rate first, then the
+     * legacy "CONSULT" code, then any active Hospital-wide (department-less)
+     * CONSULTATION service. Non-throwing: returns Optional.empty() if not configured.
      */
     public Optional<HospitalService> resolveConsultation(Long departmentId, Long tenantId) {
         // 1st: Look for CONSULTATION service linked to the department
@@ -88,15 +110,14 @@ public class CatalogResolverService {
             }
         }
 
-        // 2nd: Fallback to generic "CONSULT" code
-        Optional<HospitalService> generic = hospitalServiceRepository
-                .findByServiceCodeAndTenantIdAndActiveTrue("CONSULT", tenantId);
-        if (generic.isPresent()) {
-            log.debug("Resolved generic CONSULT fee for tenant {}", tenantId);
-            return generic;
+        // 2nd: Global resolution — legacy code first, then any Hospital-wide CONSULTATION service
+        HospitalService global = resolveGlobalByType(BillingItemType.CONSULTATION, "CONSULT", tenantId);
+        if (global != null) {
+            log.debug("Resolved global consultation fee ({}) for tenant {}", global.getServiceCode(), tenantId);
+            return Optional.of(global);
         }
 
-        log.debug("No consultation fee configured for department {} or generic CONSULT for tenant {} - defaulting to empty", departmentId, tenantId);
+        log.debug("No consultation fee configured for department {} or globally for tenant {} - defaulting to empty", departmentId, tenantId);
         return Optional.empty();
     }
 

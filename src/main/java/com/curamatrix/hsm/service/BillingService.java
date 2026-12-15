@@ -77,15 +77,18 @@ public class BillingService {
         List<BillingItem> items = new ArrayList<>();
         BigDecimal totalAmount = BigDecimal.ZERO;
 
+        // Department context (used for catalog resolution of both fee types)
+        Long departmentId = appointment.getDoctor().getDepartment() != null ? appointment.getDoctor().getDepartment().getId() : null;
+
         // 1. Check for Case Paper (Registration)
         if (!isRegistrationValid(patient.getId(), tenantId)) {
-            HospitalService regService = catalogResolver.resolveRequired("REG_FEE", tenantId);
+            HospitalService regService = catalogResolver.resolveRegistrationFee(departmentId, tenantId);
             BigDecimal regAmount = regService != null ? regService.getPrice() : BigDecimal.ZERO;
 
             if (regAmount.compareTo(BigDecimal.ZERO) > 0) {
                 // Registration fee is ALWAYS patient-pay regardless of insurance
                 BillingItem regItem = BillingItem.builder()
-                        .description(regService.getServiceName())
+                        .description(regService.getServiceName() != null ? regService.getServiceName() : "Registration Fee")
                         .amount(regAmount)
                         .itemType(BillingItemType.REGISTRATION)
                         .quantity(1)
@@ -97,27 +100,25 @@ public class BillingService {
         }
 
         // 2. Add Consultation Fee
-        // Priority: Doctor's own fee (if set) > Department catalog rate > Generic CONSULT rate
-        Long departmentId = appointment.getDoctor().getDepartment() != null ? appointment.getDoctor().getDepartment().getId() : null;
+        // Priority: Service Catalog rate (department-specific, then Hospital-wide) >
+        // Doctor's own fee (legacy default) > ₹0
+        Optional<HospitalService> consultOpt = catalogResolver.resolveConsultation(departmentId, tenantId);
         BigDecimal doctorOwnFee = appointment.getDoctor().getConsultationFee();
-        
+
         BigDecimal fee;
         String desc;
-        if (doctorOwnFee != null && doctorOwnFee.compareTo(BigDecimal.ZERO) > 0) {
-            // Doctor has a specific fee set — use it
+        if (consultOpt.isPresent()) {
+            // Catalog rate configured — it is the hospital's authoritative rate list
+            fee = consultOpt.get().getPrice();
+            desc = consultOpt.get().getServiceName();
+        } else if (doctorOwnFee != null && doctorOwnFee.compareTo(BigDecimal.ZERO) > 0) {
+            // Fall back to the doctor's own fee when no catalog entry exists
             fee = doctorOwnFee;
             desc = "Consultation - " + appointment.getDoctor().getUser().getFullName();
         } else {
-            // Fall back to catalog (department rate or generic CONSULT)
-            Optional<HospitalService> consultOpt = catalogResolver.resolveConsultation(departmentId, tenantId);
-            if (consultOpt.isPresent()) {
-                fee = consultOpt.get().getPrice();
-                desc = consultOpt.get().getServiceName();
-            } else {
-                // No catalog entry and no doctor fee — charge ₹0
-                fee = BigDecimal.ZERO;
-                desc = "Consultation - " + appointment.getDoctor().getUser().getFullName();
-            }
+            // No catalog entry and no doctor fee — charge ₹0
+            fee = BigDecimal.ZERO;
+            desc = "Consultation - " + appointment.getDoctor().getUser().getFullName();
         }
 
         BillingItem consultItem = BillingItem.builder()
@@ -183,8 +184,10 @@ public class BillingService {
     public Billing createRegistrationBilling(Patient patient, Long tenantId, String paymentMethodStr) {
         // Validation removed as per request to allow re-registration even if valid paper exists
         
-        // Resolve registration fee from Service Catalog (₹0 if not configured)
-        HospitalService regServiceResolved = catalogResolver.resolveRequired("REG_FEE", tenantId);
+        // Resolve registration fee from Service Catalog (₹0 if not configured).
+        // Honors: department-linked REGISTRATION service → legacy REG_FEE code →
+        // any Hospital-wide REGISTRATION service added via the admin catalog.
+        HospitalService regServiceResolved = catalogResolver.resolveRegistrationFee(null, tenantId);
         BigDecimal amount = regServiceResolved != null ? regServiceResolved.getPrice() : BigDecimal.ZERO;
         String description = regServiceResolved != null ? regServiceResolved.getServiceName() : "Registration Fee";
         BigDecimal insuranceAdjustment = BigDecimal.ZERO;
@@ -236,9 +239,9 @@ public class BillingService {
 
     private void issueNewCasePaper(Patient patient, Billing billing, Long tenantId) {
         int validityDays = 30;
-        Optional<HospitalService> regService = catalogResolver.resolveOptional("REG_FEE", tenantId);
-        if (regService.isPresent() && regService.get().getValidityPeriodDays() != null) {
-            validityDays = regService.get().getValidityPeriodDays();
+        HospitalService regService = catalogResolver.resolveRegistrationFee(null, tenantId);
+        if (regService != null && regService.getValidityPeriodDays() != null) {
+            validityDays = regService.getValidityPeriodDays();
         }
 
         // Deactivate any existing active case papers for this patient
