@@ -31,7 +31,9 @@ public class SchemaConstraintMigration implements CommandLineRunner {
         // then guarantee the per-doctor composite unique constraints exist so ON CONFLICT never fails.
         dropAllUniqueConstraints("walk_in_token_sequence");
         dropAllUniqueConstraints("blocked_tokens");
+        dropAllUniqueConstraints("departments");
         ensurePerDoctorUniqueConstraints();
+        ensureDepartmentUniqueConstraint();
 
         // Clean up legacy PENDING_ACCEPTANCE appointments to CHECKED_IN
         cleanupPendingAcceptanceAppointments();
@@ -229,6 +231,14 @@ public class SchemaConstraintMigration implements CommandLineRunner {
         } catch (Exception e) {
             log.debug("SchemaConstraintMigration: could not ensure column '{}.{}': {}", table, column, e.getMessage());
         }
+    }
+
+    private void ensureDepartmentUniqueConstraint() {
+        ensureUniqueConstraint(
+                "departments",
+                "uk_department_name_tenant",
+                "name, tenant_id"
+        );
     }
 
     private void ensurePostgresTrigramIndexes() {

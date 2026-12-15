@@ -39,72 +39,133 @@ public class DepartmentService {
     // ─── Department CRUD ─────────────────────────────────────────────────────
 
     @Cacheable(cacheNames = CacheConfig.CACHE_DEPARTMENTS,
-               key = "T(com.curamatrix.hsm.context.TenantContext).getTenantId() != null ? T(com.curamatrix.hsm.context.TenantContext).getTenantId() : 'none'")
+               key = "(#tenantId != null ? #tenantId : 'none') + ':' + #includeInactive")
+    public List<Department> getAllDepartments(Long tenantId, boolean includeInactive) {
+        Long effectiveTenantId = tenantId != null ? tenantId : requireTenantId();
+        return includeInactive
+                ? departmentRepository.findByTenantIdOrderByNameAsc(effectiveTenantId)
+                : departmentRepository.findByTenantIdAndIsActiveTrueOrderByNameAsc(effectiveTenantId);
+    }
+
+    public List<Department> getAllDepartments(boolean includeInactive) {
+        return getAllDepartments(requireTenantId(), includeInactive);
+    }
+
     public List<Department> getAllDepartments() {
-        Long tenantId = TenantContext.getTenantId();
-        return departmentRepository.findByTenantIdAndIsActiveTrue(tenantId);
+        return getAllDepartments(requireTenantId(), false);
+    }
+
+    public Department getDepartmentById(Long tenantId, Long id) {
+        Long effectiveTenantId = tenantId != null ? tenantId : requireTenantId();
+        return departmentRepository.findByIdAndTenantId(id, effectiveTenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Department", "id", id));
     }
 
     public Department getDepartmentById(Long id) {
-        Long tenantId = TenantContext.getTenantId();
-        return departmentRepository.findByIdAndTenantId(id, tenantId)
-                .orElseThrow(() -> new ResourceNotFoundException("Department", "id", id));
+        return getDepartmentById(requireTenantId(), id);
     }
 
     @Transactional
     @CacheEvict(cacheNames = CacheConfig.CACHE_DEPARTMENTS, allEntries = true)
     public Department createDepartment(DepartmentRequest request) {
-        Long tenantId = TenantContext.getTenantId();
+        return createDepartment(requireTenantId(), request);
+    }
 
-        departmentRepository.findByNameAndTenantId(request.getName(), tenantId)
-                .ifPresent(d -> {
-                    throw new DuplicateResourceException("Department", "name", request.getName());
-                });
+    @Transactional
+    @CacheEvict(cacheNames = CacheConfig.CACHE_DEPARTMENTS, allEntries = true)
+    public Department createDepartment(Long tenantId, DepartmentRequest request) {
+        Long effectiveTenantId = tenantId != null ? tenantId : requireTenantId();
+        String trimmedName = request.getName().trim();
+        String trimmedDesc = request.getDescription() != null ? request.getDescription().trim() : null;
+
+        java.util.Optional<Department> existingOpt = departmentRepository.findByNameIgnoreCaseAndTenantId(trimmedName, effectiveTenantId);
+        if (existingOpt.isPresent()) {
+            Department existing = existingOpt.get();
+            if (Boolean.TRUE.equals(existing.getIsActive())) {
+                throw new DuplicateResourceException("Department", "name", trimmedName);
+            }
+            // Reactivate soft-deleted department instead of failing on uk_department_name_tenant
+            existing.setName(trimmedName);
+            existing.setDescription(trimmedDesc);
+            existing.setIsActive(request.getIsActive() != null ? request.getIsActive() : true);
+            Department reactivated = departmentRepository.save(existing);
+            log.info("Reactivated previously deleted department: {} for tenant: {}", reactivated.getName(), effectiveTenantId);
+            return reactivated;
+        }
 
         Department department = Department.builder()
-                .name(request.getName())
-                .description(request.getDescription())
+                .name(trimmedName)
+                .description(trimmedDesc)
                 .isActive(request.getIsActive() != null ? request.getIsActive() : true)
                 .build();
-        department.setTenantId(tenantId);
+        department.setTenantId(effectiveTenantId);
 
         department = departmentRepository.save(department);
-        log.info("Created department: {} for tenant: {}", department.getName(), tenantId);
+        log.info("Created department: {} for tenant: {}", department.getName(), effectiveTenantId);
         return department;
     }
 
     @Transactional
     @CacheEvict(cacheNames = CacheConfig.CACHE_DEPARTMENTS, allEntries = true)
     public Department updateDepartment(Long id, DepartmentRequest request) {
-        Long tenantId = TenantContext.getTenantId();
+        return updateDepartment(requireTenantId(), id, request);
+    }
 
-        Department department = departmentRepository.findByIdAndTenantId(id, tenantId)
+    @Transactional
+    @CacheEvict(cacheNames = CacheConfig.CACHE_DEPARTMENTS, allEntries = true)
+    public Department updateDepartment(Long tenantId, Long id, DepartmentRequest request) {
+        Long effectiveTenantId = tenantId != null ? tenantId : requireTenantId();
+        String trimmedName = request.getName().trim();
+        String trimmedDesc = request.getDescription() != null ? request.getDescription().trim() : null;
+
+        Department department = departmentRepository.findByIdAndTenantId(id, effectiveTenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Department", "id", id));
 
-        // Check for duplicate name if changed
-        if (!department.getName().equals(request.getName())) {
-            departmentRepository.findByNameAndTenantId(request.getName(), tenantId)
-                    .ifPresent(d -> {
-                        throw new DuplicateResourceException("Department", "name", request.getName());
+        // Check for duplicate name if changed (case-insensitive)
+        if (!department.getName().equalsIgnoreCase(trimmedName)) {
+            departmentRepository.findByNameIgnoreCaseAndTenantId(trimmedName, effectiveTenantId)
+                    .ifPresent(conflict -> {
+                        if (!conflict.getId().equals(id)) {
+                            if (Boolean.TRUE.equals(conflict.getIsActive())) {
+                                throw new DuplicateResourceException("Department", "name", trimmedName);
+                            }
+                            // Free up name held by an inactive soft-deleted row while preserving FK history
+                            conflict.setName(conflict.getName() + "_ARCHIVED_" + conflict.getId());
+                            departmentRepository.saveAndFlush(conflict);
+                        }
                     });
         }
 
-        department.setName(request.getName());
-        department.setDescription(request.getDescription());
+        department.setName(trimmedName);
+        department.setDescription(trimmedDesc);
         if (request.getIsActive() != null) {
             department.setIsActive(request.getIsActive());
         }
 
         department = departmentRepository.save(department);
-        log.info("Updated department: {} for tenant: {}", department.getName(), tenantId);
+        log.info("Updated department: {} for tenant: {}", department.getName(), effectiveTenantId);
         return department;
+    }
+
+    private Long requireTenantId() {
+        Long tenantId = TenantContext.getTenantId();
+        if (tenantId == null) {
+            throw new IllegalStateException("Hospital tenant context is required to manage departments.");
+        }
+        return tenantId;
     }
 
     @Transactional
     @CacheEvict(cacheNames = {CacheConfig.CACHE_DEPARTMENTS, CacheConfig.CACHE_HOSPITAL_SERVICES}, allEntries = true)
     public void deleteDepartment(Long id) {
-        Long tenantId = TenantContext.getTenantId();
-        Department department = departmentRepository.findByIdAndTenantId(id, tenantId)
+        deleteDepartment(requireTenantId(), id);
+    }
+
+    @Transactional
+    @CacheEvict(cacheNames = {CacheConfig.CACHE_DEPARTMENTS, CacheConfig.CACHE_HOSPITAL_SERVICES}, allEntries = true)
+    public void deleteDepartment(Long tenantId, Long id) {
+        Long effectiveTenantId = tenantId != null ? tenantId : requireTenantId();
+        Department department = departmentRepository.findByIdAndTenantId(id, effectiveTenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Department", "id", id));
         
         // Soft delete the department
@@ -112,13 +173,13 @@ public class DepartmentService {
         departmentRepository.save(department);
 
         // Deactivate all services belonging to this department
-        List<HospitalService> services = hospitalServiceRepository.findAllByTenantIdAndDepartmentId(tenantId, id);
+        List<HospitalService> services = hospitalServiceRepository.findAllByTenantIdAndDepartmentId(effectiveTenantId, id);
         for (HospitalService service : services) {
             service.setActive(false);
         }
         hospitalServiceRepository.saveAll(services);
 
-        log.info("Soft deleted department: {} and deactivated its {} services for tenant: {}", id, services.size(), tenantId);
+        log.info("Soft deleted department: {} and deactivated its {} services for tenant: {}", id, services.size(), effectiveTenantId);
     }
 
     // ─── Doctor Availability ─────────────────────────────────────────────────
