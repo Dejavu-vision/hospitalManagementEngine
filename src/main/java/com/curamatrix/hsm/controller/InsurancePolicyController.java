@@ -5,8 +5,10 @@ import com.curamatrix.hsm.dto.response.InsurancePolicyResponse;
 import com.curamatrix.hsm.service.InsurancePolicyService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -14,6 +16,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/insurance-policies")
 @RequiredArgsConstructor
+@PreAuthorize("hasAnyRole('RECEPTIONIST', 'ADMIN', 'SUPER_ADMIN')")
 @Tag(name = "Insurance Policies", description = "Manage patient insurance policies (TPA Desk)")
 public class InsurancePolicyController {
 
@@ -29,7 +32,7 @@ public class InsurancePolicyController {
     @PostMapping("/patient/{patientId}")
     public ResponseEntity<InsurancePolicyResponse> createPolicy(
             @PathVariable Long patientId,
-            @RequestBody InsurancePolicyRequest request) {
+            @Valid @RequestBody InsurancePolicyRequest request) {
         return ResponseEntity.ok(policyService.createPolicy(patientId, request));
     }
 
@@ -37,7 +40,7 @@ public class InsurancePolicyController {
     @PutMapping("/{id}")
     public ResponseEntity<InsurancePolicyResponse> updatePolicy(
             @PathVariable Long id,
-            @RequestBody InsurancePolicyRequest request) {
+            @Valid @RequestBody InsurancePolicyRequest request) {
         return ResponseEntity.ok(policyService.updatePolicy(id, request));
     }
 }

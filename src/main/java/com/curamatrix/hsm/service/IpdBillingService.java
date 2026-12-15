@@ -232,8 +232,9 @@ public class IpdBillingService {
         BillingItem item = billingItemRepository.findById(itemId)
                 .orElseThrow(() -> new ResourceNotFoundException("BillingItem", "id", itemId));
         Billing bill = item.getBilling();
-        if (bill == null) {
-            throw new ResourceNotFoundException("Billing", "itemId", itemId);
+        if (bill == null || !tenantId.equals(bill.getTenantId())
+                || bill.getPatient() == null || !patientId.equals(bill.getPatient().getId())) {
+            throw new ResourceNotFoundException("BillingItem", "id", itemId);
         }
 
         if (discount != null) {
@@ -335,7 +336,8 @@ public class IpdBillingService {
             BillingItem item = billingItemRepository.findById(itemId).orElse(null);
             if (item != null && item.getPaymentStatus() != PaymentStatus.PAID) {
                 Billing itemBill = item.getBilling();
-                if (itemBill != null) {
+                if (itemBill != null && tenantId.equals(itemBill.getTenantId())
+                        && itemBill.getPatient() != null && patientId.equals(itemBill.getPatient().getId())) {
                     if (discountsMap != null && discountsMap.containsKey(itemId.toString())) {
                         BigDecimal d = new BigDecimal(discountsMap.get(itemId.toString()).toString());
                         item.setDiscount(d);

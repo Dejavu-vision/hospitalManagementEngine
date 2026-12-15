@@ -4,6 +4,7 @@ import com.curamatrix.hsm.entity.Patient;
 import com.curamatrix.hsm.entity.Tenant;
 import com.curamatrix.hsm.repository.PatientRepository;
 import com.curamatrix.hsm.repository.TenantRepository;
+import com.curamatrix.hsm.security.SecurityAccessHelper;
 import com.curamatrix.hsm.service.PatientPurgeService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -26,12 +27,13 @@ public class AdminPatientController {
     private final PatientPurgeService patientPurgeService;
     private final TenantRepository tenantRepository;
     private final PatientRepository patientRepository;
+    private final SecurityAccessHelper accessGuard;
 
     /**
      * Lists all hospitals (tenants) for super admin.
      */
     @GetMapping("/hospitals")
-    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ResponseEntity<List<Tenant>> listHospitals() {
         return ResponseEntity.ok(tenantRepository.findAll());
     }
@@ -47,6 +49,7 @@ public class AdminPatientController {
             @RequestParam(defaultValue = "") String search,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
+        accessGuard.verifySameTenant(tenantId, "hospital");
         tenantRepository.findById(tenantId)
                 .orElseThrow(() -> new RuntimeException("Hospital not found"));
         String q = search.trim().isEmpty() ? null : search.trim();
@@ -78,9 +81,16 @@ public class AdminPatientController {
     public ResponseEntity<?> purgePatient(
             @PathVariable Long patientId,
             @RequestParam(required = false) Long tenantId) {
-        log.warn("Admin purge request for patient {} in tenant {}", patientId, tenantId);
-        if (tenantId != null) {
-            patientPurgeService.purgePatientForTenant(patientId, tenantId);
+        Long effectiveTenantId = tenantId;
+        if (!accessGuard.isSuperAdmin()) {
+            effectiveTenantId = accessGuard.requireTenantId();
+            if (tenantId != null && !tenantId.equals(effectiveTenantId)) {
+                accessGuard.verifySameTenant(tenantId, "hospital");
+            }
+        }
+        log.warn("Admin purge request for patient {} in tenant {}", patientId, effectiveTenantId);
+        if (effectiveTenantId != null) {
+            patientPurgeService.purgePatientForTenant(patientId, effectiveTenantId);
         } else {
             patientPurgeService.purgePatient(patientId);
         }

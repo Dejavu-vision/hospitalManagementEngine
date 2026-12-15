@@ -8,6 +8,7 @@ import com.curamatrix.hsm.entity.Prescription;
 import com.curamatrix.hsm.repository.DiagnosisRepository;
 import com.curamatrix.hsm.repository.MedicineRepository;
 import com.curamatrix.hsm.repository.PrescriptionRepository;
+import com.curamatrix.hsm.security.SecurityAccessHelper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -25,11 +26,13 @@ public class PrescriptionService {
     private final PrescriptionRepository prescriptionRepository;
     private final DiagnosisRepository diagnosisRepository;
     private final MedicineRepository medicineRepository;
+    private final SecurityAccessHelper accessGuard;
 
     @Transactional
     public List<PrescriptionResponse> addPrescriptions(PrescriptionBatchRequest request) {
         Diagnosis diagnosis = diagnosisRepository.findById(request.getDiagnosisId())
                 .orElseThrow(() -> new ResourceNotFoundException("Diagnosis", "id", request.getDiagnosisId()));
+        accessGuard.verifySameTenant(diagnosis.getAppointment().getTenantId(), "diagnosis");
 
         List<Prescription> prescriptions = request.getPrescriptions().stream()
                 .map(item -> {
@@ -56,6 +59,9 @@ public class PrescriptionService {
     }
 
     public List<PrescriptionResponse> getPrescriptionsByDiagnosisId(Long diagnosisId) {
+        Diagnosis diagnosis = diagnosisRepository.findById(diagnosisId)
+                .orElseThrow(() -> new ResourceNotFoundException("Diagnosis", "id", diagnosisId));
+        accessGuard.verifySameTenant(diagnosis.getAppointment().getTenantId(), "diagnosis");
         return prescriptionRepository.findByDiagnosisId(diagnosisId).stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());

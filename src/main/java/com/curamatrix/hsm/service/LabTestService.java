@@ -257,10 +257,15 @@ public class LabTestService {
                     "File size exceeds the maximum allowed size of 10MB");
         }
 
-        // Store file in tenant-isolated directory
-        String originalFilename = file.getOriginalFilename() != null ? file.getOriginalFilename() : "unnamed";
-        String filePath = String.format("uploads/%d/lab-documents/%d/%s", tenantId, testId, originalFilename);
-        Path targetPath = Paths.get(filePath);
+        // Store file in tenant-isolated directory with sanitized filename
+        String safeFilename = com.curamatrix.hsm.security.SecurityAccessHelper.sanitizeFilename(file.getOriginalFilename());
+        Path baseDir = Paths.get("uploads", String.valueOf(tenantId), "lab-documents", String.valueOf(testId)).normalize();
+        Path targetPath = baseDir.resolve(safeFilename).normalize();
+        if (!targetPath.startsWith(baseDir)) {
+            throw new IllegalArgumentException("Invalid file name.");
+        }
+        String originalFilename = safeFilename;
+        String filePath = targetPath.toString().replace('\\', '/');
 
         try {
             Files.createDirectories(targetPath.getParent());

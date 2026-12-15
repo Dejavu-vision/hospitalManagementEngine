@@ -10,6 +10,7 @@ import com.curamatrix.hsm.exception.DuplicateResourceException;
 import com.curamatrix.hsm.exception.InvalidStateTransitionException;
 import com.curamatrix.hsm.exception.ResourceNotFoundException;
 import com.curamatrix.hsm.repository.*;
+import com.curamatrix.hsm.security.SecurityAccessHelper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -31,9 +32,11 @@ public class DiagnosisService {
     private final DoctorRepository doctorRepository;
     private final UserRepository userRepository;
     private final PatientRepository patientRepository;
+    private final SecurityAccessHelper accessGuard;
 
     @Transactional
     public DiagnosisResponse createDiagnosis(DiagnosisRequest request) {
+        Long tenantId = accessGuard.requireTenantId();
         // 1. If diagnosis already exists for this appointmentId, just update it! (prevents unique constraint error)
         Optional<Diagnosis> existingDiagnosis = diagnosisRepository.findByAppointmentId(request.getAppointmentId());
         if (existingDiagnosis.isPresent()) {
@@ -42,17 +45,18 @@ public class DiagnosisService {
         }
 
         // 2. Find the appointment or handle direct patientId
-        Appointment appointment = appointmentRepository.findById(request.getAppointmentId())
+        Appointment appointment = appointmentRepository.findByIdAndTenantId(request.getAppointmentId(), tenantId)
                 .orElse(null);
 
         if (appointment == null) {
-            // Check if the ID provided is actually a Patient ID
-            Patient patient = patientRepository.findById(request.getAppointmentId()).orElse(null);
+            // Check if the ID provided is actually a Patient ID in the same tenant
+            Patient patient = patientRepository.findByIdAndTenantId(request.getAppointmentId(), tenantId).orElse(null);
             
             if (patient != null) {
                 log.info("No appointment found for ID {}, but patient found. Creating a quick appointment.", request.getAppointmentId());
                 // Create a "Quick Consultation" appointment for today
-                String email = SecurityContextHolder.getContext().getAuthentication().getName();
+                accessGuard.verifySameTenant(appointment.getTenantId(), "appointment");
+        String email = SecurityContextHolder.getContext().getAuthentication().getName();
                 User currentUser = userRepository.findByEmail(email).orElse(null);
                 Doctor doctor = doctorRepository.findByUserId(currentUser != null ? currentUser.getId() : null).orElse(null);
 
@@ -84,6 +88,7 @@ public class DiagnosisService {
         // Business rule: Exactly one diagnosis per appointment
         // Business rule: Exactly one diagnosis per appointment - Removed to allow multiple/easy saves
 
+        accessGuard.verifySameTenant(appointment.getTenantId(), "appointment");
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
         Doctor doctor = doctorRepository.findByUserId(
                 userRepository.findByEmail(email)
@@ -114,6 +119,7 @@ public class DiagnosisService {
     public DiagnosisResponse getDiagnosisById(Long id) {
         Diagnosis diagnosis = diagnosisRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Diagnosis", "id", id));
+        accessGuard.verifySameTenant(diagnosis.getAppointment().getTenantId(), "diagnosis");
         return mapToResponse(diagnosis);
     }
 
@@ -121,6 +127,7 @@ public class DiagnosisService {
         Diagnosis diagnosis = diagnosisRepository.findByAppointmentId(appointmentId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Diagnosis not found for appointment with id: " + appointmentId));
+        accessGuard.verifySameTenant(diagnosis.getAppointment().getTenantId(), "diagnosis");
         return mapToResponse(diagnosis);
     }
 
@@ -205,6 +212,7 @@ public class DiagnosisService {
     public DiagnosisResponse updateDiagnosis(Long id, DiagnosisRequest request) {
         Diagnosis diagnosis = diagnosisRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Diagnosis", "id", id));
+        accessGuard.verifySameTenant(diagnosis.getAppointment().getTenantId(), "diagnosis");
 
         // Business rule: Cannot edit diagnosis after appointment is COMPLETED or CANCELLED - Removed to bypass restrictions
 

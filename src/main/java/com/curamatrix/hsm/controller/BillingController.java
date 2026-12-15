@@ -63,6 +63,7 @@ public class BillingController {
     }
 
     @PostMapping("/invoices/{id}/cancel")
+    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'ADMIN', 'SUPER_ADMIN')")
     public ResponseEntity<BillingResponse> cancelInvoice(
             @PathVariable Long id,
             @RequestBody(required = false) Map<String, String> body,
@@ -73,6 +74,7 @@ public class BillingController {
     }
 
     @PostMapping("/invoices/{id}/revert-cancel")
+    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'ADMIN', 'SUPER_ADMIN')")
     public ResponseEntity<BillingResponse> revertCancelInvoice(@PathVariable Long id) {
         return ResponseEntity.ok(billingService.revertCancelInvoice(id, TenantContext.getTenantId()));
     }
@@ -80,6 +82,7 @@ public class BillingController {
     // ─── Payment Collection ──────────────────────────────────────────────────
 
     @PostMapping("/invoices/{id}/collect-payment")
+    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'ADMIN', 'SUPER_ADMIN')")
     public ResponseEntity<BillingResponse> collectPayment(
             @PathVariable Long id,
             @Valid @RequestBody CollectPaymentRequest request) {
@@ -89,6 +92,7 @@ public class BillingController {
     // ─── Legacy Pay (backward compatibility) ─────────────────────────────────
 
     @PutMapping("/invoices/{id}/pay")
+    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'ADMIN', 'SUPER_ADMIN')")
     public ResponseEntity<Void> markAsPaid(@PathVariable Long id) {
         billingService.markAsPaid(id, TenantContext.getTenantId());
         return ResponseEntity.noContent().build();
@@ -112,6 +116,7 @@ public class BillingController {
     }
 
     @DeleteMapping("/invoices/{id}/items/{itemId}")
+    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'ADMIN', 'SUPER_ADMIN')")
     public ResponseEntity<BillingResponse> deleteBillingItem(
             @PathVariable Long id,
             @PathVariable Long itemId) {
@@ -121,6 +126,7 @@ public class BillingController {
     // ─── Discount ────────────────────────────────────────────────────────────
 
     @PatchMapping("/invoices/{id}/discount")
+    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'ADMIN', 'SUPER_ADMIN')")
     public ResponseEntity<BillingResponse> applyDiscount(
             @PathVariable Long id,
             @RequestBody Map<String, Object> body,

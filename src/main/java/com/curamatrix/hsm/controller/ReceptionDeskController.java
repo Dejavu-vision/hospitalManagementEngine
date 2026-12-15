@@ -6,6 +6,7 @@ import com.curamatrix.hsm.dto.response.BookingContextResponse;
 import com.curamatrix.hsm.dto.response.CasePaperResponse;
 import com.curamatrix.hsm.dto.response.UnifiedRegistrationResponse;
 import com.curamatrix.hsm.service.ReceptionDeskService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -56,7 +57,7 @@ public class ReceptionDeskController {
     @PostMapping("/unified-registration")
     @PreAuthorize("hasAnyRole('RECEPTIONIST', 'ADMIN')")
     public ResponseEntity<UnifiedRegistrationResponse> unifiedRegistration(
-            @RequestBody UnifiedRegistrationRequest request) {
+            @Valid @RequestBody UnifiedRegistrationRequest request) {
         log.info("Executing unified registration/billing flow");
         UnifiedRegistrationResponse response = receptionDeskService.unifiedRegistration(request);
         return ResponseEntity.ok(response);

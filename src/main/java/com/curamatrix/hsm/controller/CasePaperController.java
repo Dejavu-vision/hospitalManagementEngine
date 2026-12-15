@@ -10,6 +10,7 @@ import com.curamatrix.hsm.entity.Tenant;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
@@ -29,6 +30,7 @@ public class CasePaperController {
     private final com.curamatrix.hsm.service.ReceptionDeskService receptionDeskService;
 
     @GetMapping("/patient/{patientId}")
+    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'DOCTOR', 'ADMIN', 'SUPER_ADMIN')")
     public ResponseEntity<?> getCasePaperData(
             @PathVariable Long patientId,
             @RequestParam(required = false) Long registrationId) {
@@ -94,6 +96,7 @@ public class CasePaperController {
     }
 
     @GetMapping("/patient/{patientId}/history")
+    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'DOCTOR', 'ADMIN', 'SUPER_ADMIN')")
     public ResponseEntity<?> getCasePaperHistory(@PathVariable Long patientId) {
         Long tenantId = TenantContext.getTenantId();
         patientRepository.findByIdAndTenantId(patientId, tenantId)
@@ -114,6 +117,7 @@ public class CasePaperController {
     }
 
     @DeleteMapping("/patient/{patientId}")
+    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'ADMIN', 'SUPER_ADMIN')")
     public ResponseEntity<?> deleteCasePaper(@PathVariable Long patientId) {
         log.info("Request to cancel case paper for patient: {}", patientId);
         receptionDeskService.cancelCasePaper(patientId);

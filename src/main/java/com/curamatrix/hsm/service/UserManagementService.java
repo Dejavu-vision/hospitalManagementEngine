@@ -12,6 +12,7 @@ import com.curamatrix.hsm.exception.QuotaExceededException;
 import com.curamatrix.hsm.exception.ResourceNotFoundException;
 import com.curamatrix.hsm.repository.*;
 import com.curamatrix.hsm.context.TenantContext;
+import com.curamatrix.hsm.security.SecurityAccessHelper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.AccessDeniedException;
@@ -39,11 +40,13 @@ public class UserManagementService {
     private final PasswordEncoder passwordEncoder;
     private final AccessControlService accessControlService;
     private final EmployeeIdGeneratorService employeeIdGeneratorService;
+    private final SecurityAccessHelper accessGuard;
 
     // ─── Create ──────────────────────────────────────────────────
 
     @Transactional
     public UserResponse createUser(CreateUserRequest request, Long targetTenantId) {
+        accessGuard.assertCanManageRole(request.getRole());
         Role role = roleRepository.findByName(request.getRole())
                 .orElseThrow(() -> new ResourceNotFoundException("Role", "name", request.getRole()));
 
@@ -245,8 +248,8 @@ public class UserManagementService {
 
     @Transactional
     public UserResponse addRole(Long userId, RoleName roleName) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new ResourceNotFoundException("User", "id", userId));
+        accessGuard.assertCanManageRole(roleName);
+        User user = findUserScoped(userId);
         Role role = roleRepository.findByName(roleName)
                 .orElseThrow(() -> new ResourceNotFoundException("Role", "name", roleName));
 
@@ -258,8 +261,8 @@ public class UserManagementService {
 
     @Transactional
     public UserResponse removeRole(Long userId, RoleName roleName) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new ResourceNotFoundException("User", "id", userId));
+        accessGuard.assertCanManageRole(roleName);
+        User user = findUserScoped(userId);
 
         boolean removed = user.getRoles().removeIf(r -> r.getName() == roleName);
         if (!removed) {
@@ -276,12 +279,11 @@ public class UserManagementService {
 
     @Transactional
     public UserResponse setRoles(Long userId, Set<RoleName> roleNames) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new ResourceNotFoundException("User", "id", userId));
-
         if (roleNames == null || roleNames.isEmpty()) {
             throw new IllegalArgumentException("At least one role is required.");
         }
+        accessGuard.assertCanManageRoles(roleNames);
+        User user = findUserScoped(userId);
 
         Set<Role> newRoles = new HashSet<>();
         for (RoleName rn : roleNames) {

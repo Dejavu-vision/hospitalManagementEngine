@@ -12,8 +12,10 @@ import com.curamatrix.hsm.repository.BillingRepository;
 import com.curamatrix.hsm.repository.PatientRepository;
 import com.curamatrix.hsm.service.PaymentCalculationService;
 import com.curamatrix.hsm.exception.ResourceNotFoundException;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -25,6 +27,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/payments")
 @RequiredArgsConstructor
+@PreAuthorize("hasAnyRole('RECEPTIONIST', 'ADMIN', 'SUPER_ADMIN')")
 public class PaymentController {
 
     private final PatientRepository patientRepository;
@@ -39,7 +42,7 @@ public class PaymentController {
             
         Long tenantId = TenantContext.getTenantId();
         
-        Patient patient = patientRepository.findById(patientId)
+        Patient patient = patientRepository.findByIdAndTenantId(patientId, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Patient", "id", patientId));
                 
         // 1. Resolve Insurance Profile
@@ -107,10 +110,10 @@ public class PaymentController {
 
     @PostMapping
     @Transactional
-    public ResponseEntity<Void> processConsolidatedPayment(@RequestBody ConsolidatedPaymentRequest request) {
+    public ResponseEntity<Void> processConsolidatedPayment(@Valid @RequestBody ConsolidatedPaymentRequest request) {
         Long tenantId = TenantContext.getTenantId();
         
-        Patient patient = patientRepository.findById(request.getPatientId())
+        Patient patient = patientRepository.findByIdAndTenantId(request.getPatientId(), tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Patient", "id", request.getPatientId()));
                 
         // Fetch pending bills in oldest-first order (by billing_date)

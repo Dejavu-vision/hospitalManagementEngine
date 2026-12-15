@@ -7,6 +7,9 @@ import com.curamatrix.hsm.dto.response.QueueEntryResponse;
 import com.curamatrix.hsm.service.QueueEventService;
 import com.curamatrix.hsm.service.QueueService;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -70,14 +73,17 @@ public class QueueController {
         return ResponseEntity.ok(queueService.getQueueDashboard(doctorId, fromDate, toDate));
     }
 
-    public record NotifyDoctorRequest(Long appointmentId, Long doctorId, String patientName) {}
+    public record NotifyDoctorRequest(
+            @NotNull(message = "appointmentId is required") Long appointmentId,
+            @NotNull(message = "doctorId is required") Long doctorId,
+            @NotBlank(message = "patientName is required") String patientName) {}
 
     /**
      * Notify a doctor that the receptionist is calling a patient for them.
      */
     @PostMapping("/notify-doctor")
     @PreAuthorize("hasAnyRole('RECEPTIONIST', 'ADMIN')")
-    public ResponseEntity<Void> notifyDoctor(@RequestBody NotifyDoctorRequest request) {
+    public ResponseEntity<Void> notifyDoctor(@Valid @RequestBody NotifyDoctorRequest request) {
         Long tenantId = TenantContext.getTenantId();
         queueEventService.broadcastDoctorCallRequest(
                 tenantId, request.doctorId(), request.appointmentId(), request.patientName());

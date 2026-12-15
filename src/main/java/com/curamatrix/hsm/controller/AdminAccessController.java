@@ -5,6 +5,7 @@ import com.curamatrix.hsm.dto.access.*;
 import com.curamatrix.hsm.entity.User;
 import com.curamatrix.hsm.enums.RoleName;
 import com.curamatrix.hsm.repository.UserRepository;
+import com.curamatrix.hsm.security.SecurityAccessHelper;
 import com.curamatrix.hsm.service.AccessAdminService;
 import com.curamatrix.hsm.service.AccessControlService;
 import jakarta.validation.Valid;
@@ -30,13 +31,23 @@ public class AdminAccessController {
     private final AccessControlService accessControlService;
     private final AccessAdminService accessAdminService;
     private final UserRepository userRepository;
+    private final SecurityAccessHelper accessGuard;
+
+    private User requireScopedUser(Long userId) {
+        User target = userRepository.findById(userId)
+                .orElseThrow(() -> new com.curamatrix.hsm.exception.ResourceNotFoundException("User", "id", userId));
+        accessGuard.verifySameTenant(target.getTenantId(), "user");
+        return target;
+    }
 
     // ─── User access lookup ─────────────────────────────────────
 
     @GetMapping("/users/{userId}")
     public ResponseEntity<UserAccessResponse> getUserAccess(@PathVariable Long userId,
                                                             @RequestParam(required = false) Long tenantId) {
-        return ResponseEntity.ok(accessControlService.getUserAccess(userId, tenantId));
+        User target = requireScopedUser(userId);
+        Long effectiveTenantId = accessGuard.isSuperAdmin() && tenantId != null ? tenantId : target.getTenantId();
+        return ResponseEntity.ok(accessControlService.getUserAccess(userId, effectiveTenantId));
     }
 
     // ─── User page overrides ────────────────────────────────────
@@ -45,18 +56,20 @@ public class AdminAccessController {
     public ResponseEntity<Void> setUserPages(@PathVariable Long userId,
                                              @RequestBody Set<String> pageKeys,
                                              Authentication authentication) {
+        User target = requireScopedUser(userId);
         User actor = userRepository.findByEmail(authentication.getName())
                 .orElseThrow(() -> new RuntimeException("Authenticated user not found"));
-        accessControlService.setUserPages(userId, TenantContext.getTenantId(), pageKeys, actor.getId());
+        accessControlService.setUserPages(userId, target.getTenantId(), pageKeys, actor.getId());
         return ResponseEntity.noContent().build();
     }
 
     @DeleteMapping("/users/{userId}/pages")
     public ResponseEntity<Void> resetUserPages(@PathVariable Long userId,
                                                Authentication authentication) {
+        User target = requireScopedUser(userId);
         User actor = userRepository.findByEmail(authentication.getName())
                 .orElseThrow(() -> new RuntimeException("Authenticated user not found"));
-        accessControlService.resetUserPages(userId, TenantContext.getTenantId(), actor.getId());
+        accessControlService.resetUserPages(userId, target.getTenantId(), actor.getId());
         return ResponseEntity.noContent().build();
     }
 
@@ -66,6 +79,7 @@ public class AdminAccessController {
     public ResponseEntity<Void> addSingleUserPage(@PathVariable Long userId,
                                                   @PathVariable String pageKey,
                                                   Authentication authentication) {
+        requireScopedUser(userId);
         User actor = userRepository.findByEmail(authentication.getName())
                 .orElseThrow(() -> new RuntimeException("Authenticated user not found"));
         accessControlService.addUserPage(userId, pageKey, actor.getId());
@@ -76,6 +90,7 @@ public class AdminAccessController {
     public ResponseEntity<Void> removeSingleUserPage(@PathVariable Long userId,
                                                      @PathVariable String pageKey,
                                                      Authentication authentication) {
+        requireScopedUser(userId);
         User actor = userRepository.findByEmail(authentication.getName())
                 .orElseThrow(() -> new RuntimeException("Authenticated user not found"));
         accessControlService.removeUserPage(userId, pageKey, actor.getId());
@@ -85,18 +100,21 @@ public class AdminAccessController {
     /** Page keys explicitly GRANTED (extra pages beyond role defaults). */
     @GetMapping("/users/{userId}/pages/extra")
     public ResponseEntity<Set<String>> getUserExtraPages(@PathVariable Long userId) {
+        requireScopedUser(userId);
         return ResponseEntity.ok(accessControlService.getUserExtraPageKeys(userId));
     }
 
     /** Alias for /extra — same data, clearer name. */
     @GetMapping("/users/{userId}/pages/granted")
     public ResponseEntity<Set<String>> getUserGrantedPages(@PathVariable Long userId) {
+        requireScopedUser(userId);
         return ResponseEntity.ok(accessControlService.getUserExtraPageKeys(userId));
     }
 
     /** Page keys explicitly DENIED (blocked from role defaults) for this user. */
     @GetMapping("/users/{userId}/pages/denied")
     public ResponseEntity<Set<String>> getUserDeniedPages(@PathVariable Long userId) {
+        requireScopedUser(userId);
         return ResponseEntity.ok(accessControlService.getUserDeniedPageKeys(userId));
     }
 
@@ -111,6 +129,7 @@ public class AdminAccessController {
     public ResponseEntity<Void> denyUserPage(@PathVariable Long userId,
                                              @PathVariable String pageKey,
                                              Authentication authentication) {
+        requireScopedUser(userId);
         User actor = userRepository.findByEmail(authentication.getName())
                 .orElseThrow(() -> new RuntimeException("Authenticated user not found"));
         accessControlService.removeUserPage(userId, pageKey, actor.getId());
@@ -124,6 +143,7 @@ public class AdminAccessController {
     public ResponseEntity<Void> restoreDeniedPage(@PathVariable Long userId,
                                                   @PathVariable String pageKey,
                                                   Authentication authentication) {
+        requireScopedUser(userId);
         User actor = userRepository.findByEmail(authentication.getName())
                 .orElseThrow(() -> new RuntimeException("Authenticated user not found"));
         accessControlService.restoreDeniedPage(userId, pageKey, actor.getId());
@@ -138,6 +158,7 @@ public class AdminAccessController {
     }
 
     @PutMapping("/roles/{roleName}/pages")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ResponseEntity<Void> setRolePages(@PathVariable RoleName roleName,
                                              @RequestBody Set<String> pageKeys) {
         accessAdminService.setRolePages(roleName, pageKeys);
@@ -152,12 +173,14 @@ public class AdminAccessController {
     }
 
     @PostMapping("/pages")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ResponseEntity<Void> upsertPage(@Valid @RequestBody PageUpsertRequest request) {
         accessAdminService.upsertPage(request);
         return ResponseEntity.noContent().build();
     }
 
     @DeleteMapping("/pages/{pageKey}")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ResponseEntity<Void> softDeletePage(@PathVariable String pageKey) {
         accessAdminService.softDeletePage(pageKey);
         return ResponseEntity.noContent().build();

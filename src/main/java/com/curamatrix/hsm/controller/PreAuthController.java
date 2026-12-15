@@ -5,10 +5,12 @@ import com.curamatrix.hsm.dto.response.PreAuthResponseDto;
 import com.curamatrix.hsm.service.PreAuthService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
@@ -18,6 +20,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/pre-auths")
 @RequiredArgsConstructor
+@PreAuthorize("hasAnyRole('RECEPTIONIST', 'ADMIN', 'SUPER_ADMIN')")
 @Tag(name = "14. TPA Pre-Authorisation", description = "Full TPA/Insurance pre-auth lifecycle: create, approve, enhance, query-response, final claim, settlement")
 public class PreAuthController {
 
@@ -27,7 +30,7 @@ public class PreAuthController {
 
     @Operation(summary = "Create a new pre-auth request (DRAFT or SUBMITTED)")
     @PostMapping
-    public ResponseEntity<PreAuthResponseDto> createPreAuth(@RequestBody PreAuthRequestDto request) {
+    public ResponseEntity<PreAuthResponseDto> createPreAuth(@Valid @RequestBody PreAuthRequestDto request) {
         return ResponseEntity.ok(preAuthService.createPreAuth(request));
     }
 
@@ -35,7 +38,7 @@ public class PreAuthController {
     @PutMapping("/{id}")
     public ResponseEntity<PreAuthResponseDto> updatePreAuth(
             @PathVariable Long id,
-            @RequestBody PreAuthRequestDto request) {
+            @Valid @RequestBody PreAuthRequestDto request) {
         return ResponseEntity.ok(preAuthService.updatePreAuth(id, request));
     }
 
@@ -68,7 +71,7 @@ public class PreAuthController {
     @PostMapping("/{id}/enhancement")
     public ResponseEntity<PreAuthResponseDto> createEnhancement(
             @PathVariable Long id,
-            @RequestBody PreAuthRequestDto request) {
+            @Valid @RequestBody PreAuthRequestDto request) {
         return ResponseEntity.ok(preAuthService.createEnhancement(id, request));
     }
 

@@ -1,6 +1,7 @@
 package com.curamatrix.hsm.config;
 
 import com.curamatrix.hsm.service.CustomUserDetailsService;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -32,6 +33,7 @@ public class SecurityConfig {
     private final CustomUserDetailsService userDetailsService;
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final RateLimitingFilter rateLimitingFilter;
+    private final ObjectMapper objectMapper;
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
@@ -39,11 +41,30 @@ public class SecurityConfig {
             .csrf(csrf -> csrf.disable())
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            .exceptionHandling(ex -> ex.authenticationEntryPoint((request, response, authException) -> {
-                response.setStatus(401);
-                response.setContentType("application/json");
-                response.getWriter().write("{\"error\": \"Unauthorized\", \"message\": \"" + authException.getMessage() + "\"}");
-            }))
+            .exceptionHandling(ex -> ex
+                .authenticationEntryPoint((request, response, authException) -> {
+                    response.setStatus(401);
+                    response.setContentType("application/json");
+                    java.util.Map<String, Object> body = new java.util.LinkedHashMap<>();
+                    body.put("timestamp", java.time.Instant.now().toString());
+                    body.put("status", 401);
+                    body.put("error", "Unauthorized");
+                    body.put("message", "Authentication required. Please log in.");
+                    body.put("path", request.getRequestURI());
+                    objectMapper.writeValue(response.getWriter(), body);
+                })
+                .accessDeniedHandler((request, response, accessDeniedException) -> {
+                    response.setStatus(403);
+                    response.setContentType("application/json");
+                    java.util.Map<String, Object> body = new java.util.LinkedHashMap<>();
+                    body.put("timestamp", java.time.Instant.now().toString());
+                    body.put("status", 403);
+                    body.put("error", "Forbidden");
+                    body.put("message", "Access denied. You do not have permission to perform this action.");
+                    body.put("path", request.getRequestURI());
+                    objectMapper.writeValue(response.getWriter(), body);
+                })
+            )
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(PathRequest.toStaticResources().atCommonLocations()).permitAll()
                 .requestMatchers("/", "/index.html", "/super-admin.html", "/super-admin", "/superadmin", "/favicon.ico").permitAll()
