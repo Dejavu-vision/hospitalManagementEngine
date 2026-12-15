@@ -81,7 +81,13 @@ public class AccessControlService {
                                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", userId));
 
                 if (tenantId != null && !user.getTenantId().equals(tenantId)) {
-                        throw new IllegalArgumentException("User does not belong to the selected hospital branch.");
+                        String belongsTo = tenantRepository.findById(user.getTenantId())
+                                        .map(t -> t.getHospitalName() + " [" + t.getTenantKey() + "]")
+                                        .orElse("tenant #" + user.getTenantId());
+                        throw new IllegalArgumentException(
+                                        "User #" + userId + " (" + user.getEmail() + ") belongs to " + belongsTo
+                                                        + ", not to the selected hospital branch. Select that branch"
+                                                        + " (or pick the user from the selected branch's staff list) and retry.");
                 }
 
                 Set<String> roleNames = user.getRoles().stream()
