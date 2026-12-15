@@ -17,6 +17,7 @@ import com.curamatrix.hsm.exception.ResourceNotFoundException;
 import com.curamatrix.hsm.repository.BedRepository;
 import com.curamatrix.hsm.repository.RoomRepository;
 import com.curamatrix.hsm.repository.WardRepository;
+import com.curamatrix.hsm.security.SecurityAccessHelper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -136,6 +137,9 @@ public class BedManagementService {
         Long tenantId = TenantContext.getTenantId();
         Ward ward = wardRepository.findById(request.getWardId())
                 .orElseThrow(() -> new ResourceNotFoundException("Ward", "id", request.getWardId()));
+        if (!tenantId.equals(ward.getTenantId())) {
+            throw new org.springframework.security.access.AccessDeniedException("Ward does not belong to your hospital.");
+        }
 
         Room room = Room.builder()
                 .roomNumber(request.getRoomNumber())
@@ -162,6 +166,9 @@ public class BedManagementService {
         Long tenantId = TenantContext.getTenantId();
         Room room = roomRepository.findById(request.getRoomId())
                 .orElseThrow(() -> new ResourceNotFoundException("Room", "id", request.getRoomId()));
+        if (!tenantId.equals(room.getTenantId())) {
+            throw new org.springframework.security.access.AccessDeniedException("Room does not belong to your hospital.");
+        }
 
         Bed bed = Bed.builder()
                 .bedNumber(request.getBedNumber())
@@ -175,8 +182,12 @@ public class BedManagementService {
 
     @Transactional
     public BedResponse updateBedStatus(Long id, com.curamatrix.hsm.enums.BedStatus status) {
+        Long tenantId = TenantContext.getTenantId();
         Bed bed = bedRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Bed", "id", id));
+        if (!tenantId.equals(bed.getTenantId())) {
+            throw new org.springframework.security.access.AccessDeniedException("Bed does not belong to your hospital.");
+        }
         bed.setStatus(status);
         return mapToResponse(bedRepository.save(bed));
     }

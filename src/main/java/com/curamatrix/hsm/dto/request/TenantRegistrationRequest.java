@@ -4,6 +4,7 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 import java.time.LocalDate;
@@ -31,6 +32,7 @@ public class TenantRegistrationRequest {
     @Email(message = "Invalid email format")
     private String contactEmail;
 
+    @Pattern(regexp = "^$|^[0-9]{10,15}$", message = "Contact phone must be 10 to 15 digits")
     private String contactPhone;
     private String address;
     private String logo;
@@ -45,8 +47,10 @@ public class TenantRegistrationRequest {
     private String adminEmail;
 
     @NotBlank(message = "Admin password is required")
+    @Size(min = 6, max = 128, message = "Admin password must be at least 6 characters")
     private String adminPassword;
 
+    @Pattern(regexp = "^$|^[0-9]{10,15}$", message = "Admin phone must be 10 to 15 digits")
     private String adminPhone;
 
     private java.util.Set<String> allowedPageKeys;

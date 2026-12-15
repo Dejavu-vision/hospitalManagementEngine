@@ -65,6 +65,9 @@ public class DoctorAvailabilityService {
         Doctor doctor = doctorRepository.findById(doctorId)
                 .or(() -> doctorRepository.findByUserId(doctorId))
                 .orElseThrow(() -> new ResourceNotFoundException("Doctor", "id", doctorId));
+        if (doctor.getUser() == null || !tenantId.equals(doctor.getUser().getTenantId())) {
+            throw new org.springframework.security.access.AccessDeniedException("Doctor does not belong to your hospital.");
+        }
         Optional<DoctorAvailability> record = availabilityRepository
                 .findByDoctorIdAndAvailabilityDateAndTenantId(doctor.getId(), date, tenantId);
         // Default: present and AVAILABLE when no record exists
@@ -110,6 +113,9 @@ public class DoctorAvailabilityService {
         Doctor doctor = doctorRepository.findById(doctorId)
                 .or(() -> doctorRepository.findByUserId(doctorId))
                 .orElseThrow(() -> new ResourceNotFoundException("Doctor", "id", doctorId));
+        if (doctor.getUser() == null || !tenantId.equals(doctor.getUser().getTenantId())) {
+            throw new org.springframework.security.access.AccessDeniedException("Doctor does not belong to your hospital.");
+        }
         DoctorAvailability record = availabilityRepository
                 .findByDoctorIdAndAvailabilityDateAndTenantId(doctor.getId(), request.getDate(), tenantId)
                 .orElseGet(() -> DoctorAvailability.builder()
@@ -132,6 +138,9 @@ public class DoctorAvailabilityService {
         Doctor doctor = doctorRepository.findById(doctorId)
                 .or(() -> doctorRepository.findByUserId(doctorId))
                 .orElseThrow(() -> new ResourceNotFoundException("Doctor", "id", doctorId));
+        if (doctor.getUser() == null || !tenantId.equals(doctor.getUser().getTenantId())) {
+            throw new org.springframework.security.access.AccessDeniedException("Doctor does not belong to your hospital.");
+        }
         DoctorAvailability record = availabilityRepository
                 .findByDoctorIdAndAvailabilityDateAndTenantId(doctor.getId(), today, tenantId)
                 .orElseGet(() -> {

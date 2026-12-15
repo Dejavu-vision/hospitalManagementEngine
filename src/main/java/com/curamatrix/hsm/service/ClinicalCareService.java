@@ -41,6 +41,9 @@ public class ClinicalCareService {
         Long tenantId = TenantContext.getTenantId();
         IpdAdmission admission = admissionRepository.findById(admissionId)
                 .orElseThrow(() -> new ResourceNotFoundException("Admission", "id", admissionId));
+        if (!tenantId.equals(admission.getTenantId())) {
+            throw new org.springframework.security.access.AccessDeniedException("Admission does not belong to your hospital.");
+        }
 
         if (!admission.getTenantId().equals(tenantId)) {
             throw new RuntimeException("Tenant mismatch");
@@ -96,6 +99,9 @@ public class ClinicalCareService {
         Long tenantId = TenantContext.getTenantId();
         IpdAdmission admission = admissionRepository.findById(admissionId)
                 .orElseThrow(() -> new ResourceNotFoundException("Admission", "id", admissionId));
+        if (!tenantId.equals(admission.getTenantId())) {
+            throw new org.springframework.security.access.AccessDeniedException("Admission does not belong to your hospital.");
+        }
 
         User user = getCurrentUser();
         

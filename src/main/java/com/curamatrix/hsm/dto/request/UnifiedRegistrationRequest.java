@@ -1,5 +1,8 @@
 package com.curamatrix.hsm.dto.request;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -14,6 +17,7 @@ import java.math.BigDecimal;
 @AllArgsConstructor
 public class UnifiedRegistrationRequest {
     // Patient Data (Required for new, optional for existing)
+    @Valid
     private PatientRequest patient;
     
     // If set, we use this patient and update if needed
@@ -27,8 +31,9 @@ public class UnifiedRegistrationRequest {
     private String notes;
     
     // Payment Data
-    @NotNull(message = "Payment method is required")
+    @NotBlank(message = "Payment method is required")
     private String paymentMethod;
+    @DecimalMin(value = "0.00", message = "Paid amount cannot be negative")
     private BigDecimal paidAmount;
     private String paymentRemarks;
     

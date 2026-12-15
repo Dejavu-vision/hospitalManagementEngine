@@ -1,5 +1,8 @@
 package com.curamatrix.hsm.dto.request;
 
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -24,6 +27,8 @@ public class TenantRenewalRequest {
      * Duration in months to extend (e.g. 1, 3, 6, 12, 24).
      * Defaults to 12 if subscriptionEnd is not explicitly provided.
      */
+    @Min(value = 1, message = "Extension months must be at least 1")
+    @Max(value = 120, message = "Extension months must not exceed 120")
     private Integer extensionMonths;
 
     /**
@@ -40,6 +45,7 @@ public class TenantRenewalRequest {
     /**
      * Optional recorded payment amount.
      */
+    @DecimalMin(value = "0.00", message = "Amount paid cannot be negative")
     private BigDecimal amountPaid;
 
     /**

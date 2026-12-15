@@ -82,7 +82,7 @@ public class IpdAdmissionController {
     public ResponseEntity<Void> transferBed(
             @PathVariable Long id, 
             @PathVariable(required = false) Long newBedId,
-            @RequestBody(required = false) BedTransferRequest request) {
+            @jakarta.validation.Valid @RequestBody(required = false) BedTransferRequest request) {
         Long targetBedId = newBedId != null ? newBedId : (request != null ? request.getNewBedId() : null);
         if (targetBedId == null) {
             throw new IllegalArgumentException("New bed id must be provided");
