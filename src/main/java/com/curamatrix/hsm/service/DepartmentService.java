@@ -39,7 +39,7 @@ public class DepartmentService {
     // ─── Department CRUD ─────────────────────────────────────────────────────
 
     @Cacheable(cacheNames = CacheConfig.CACHE_DEPARTMENTS,
-               key = "(#tenantId != null ? #tenantId : 'none') + ':' + #includeInactive")
+               key = "(#p0 != null ? #p0 : 'none') + ':' + #p1")
     public List<Department> getAllDepartments(Long tenantId, boolean includeInactive) {
         Long effectiveTenantId = tenantId != null ? tenantId : requireTenantId();
         return includeInactive

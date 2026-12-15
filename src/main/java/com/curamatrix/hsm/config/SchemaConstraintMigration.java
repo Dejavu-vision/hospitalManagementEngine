@@ -234,6 +234,11 @@ public class SchemaConstraintMigration implements CommandLineRunner {
     }
 
     private void ensureDepartmentUniqueConstraint() {
+        try {
+            jdbc.update("UPDATE departments SET is_active = TRUE WHERE is_active IS NULL");
+        } catch (Exception e) {
+            log.debug("SchemaConstraintMigration: departments is_active backfill skipped: {}", e.getMessage());
+        }
         ensureUniqueConstraint(
                 "departments",
                 "uk_department_name_tenant",
