@@ -2,6 +2,7 @@ package com.curamatrix.hsm.controller;
 
 import com.curamatrix.hsm.dto.request.HospitalServiceRequest;
 import com.curamatrix.hsm.dto.response.HospitalServiceResponse;
+import com.curamatrix.hsm.entity.HospitalServicePriceHistory;
 import com.curamatrix.hsm.enums.BillingItemType;
 import com.curamatrix.hsm.service.HospitalServiceCatalogService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -33,6 +34,14 @@ public class HospitalServiceController {
             @RequestParam(required = false) BillingItemType type,
             @RequestParam(required = false) Boolean active) {
         return ResponseEntity.ok(catalogService.getAllServices(departmentId, type, active));
+    }
+
+    @GetMapping("/price-history")
+    @PreAuthorize("hasAnyRole('ADMIN', 'RECEPTIONIST')")
+    @Operation(summary = "Get service price change history")
+    public ResponseEntity<List<HospitalServicePriceHistory>> getPriceHistory(
+            @RequestParam(required = false) Long serviceId) {
+        return ResponseEntity.ok(catalogService.getPriceHistory(serviceId));
     }
 
     @GetMapping("/{id}")

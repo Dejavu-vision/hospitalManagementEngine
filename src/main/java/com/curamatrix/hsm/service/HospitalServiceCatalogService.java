@@ -6,17 +6,23 @@ import com.curamatrix.hsm.dto.request.HospitalServiceRequest;
 import com.curamatrix.hsm.dto.response.HospitalServiceResponse;
 import com.curamatrix.hsm.entity.Department;
 import com.curamatrix.hsm.entity.HospitalService;
+import com.curamatrix.hsm.entity.HospitalServicePriceHistory;
 import com.curamatrix.hsm.enums.BillingItemType;
 import com.curamatrix.hsm.exception.DuplicateResourceException;
 import com.curamatrix.hsm.exception.ResourceNotFoundException;
 import com.curamatrix.hsm.repository.DepartmentRepository;
+import com.curamatrix.hsm.repository.HospitalServicePriceHistoryRepository;
 import com.curamatrix.hsm.repository.HospitalServiceRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -27,6 +33,36 @@ public class HospitalServiceCatalogService {
 
     private final HospitalServiceRepository hospitalServiceRepository;
     private final DepartmentRepository departmentRepository;
+    private final HospitalServicePriceHistoryRepository priceHistoryRepository;
+
+    private void recordPriceChange(HospitalService service, BigDecimal previousPrice, BigDecimal newPrice, Long tenantId) {
+        if (newPrice == null) return;
+        if (previousPrice != null && previousPrice.compareTo(newPrice) == 0) return;
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        String actor = (auth != null && auth.getName() != null) ? auth.getName() : "System";
+        HospitalServicePriceHistory entry = HospitalServicePriceHistory.builder()
+                .hospitalServiceId(service.getId())
+                .serviceCode(service.getServiceCode())
+                .serviceName(service.getServiceName())
+                .previousPrice(previousPrice)
+                .newPrice(newPrice)
+                .changedBy(actor)
+                .changedAt(LocalDateTime.now())
+                .build();
+        entry.setTenantId(tenantId);
+        priceHistoryRepository.save(entry);
+    }
+
+    @Transactional(readOnly = true)
+    public List<HospitalServicePriceHistory> getPriceHistory(Long serviceId) {
+        Long tenantId = TenantContext.getTenantId();
+        if (serviceId != null) {
+            hospitalServiceRepository.findByIdAndTenantId(serviceId, tenantId)
+                    .orElseThrow(() -> new ResourceNotFoundException("HospitalService", "id", serviceId));
+            return priceHistoryRepository.findByHospitalServiceIdAndTenantIdOrderByChangedAtDesc(serviceId, tenantId);
+        }
+        return priceHistoryRepository.findTop50ByTenantIdOrderByChangedAtDesc(tenantId);
+    }
 
     @Transactional(readOnly = true)
     public List<HospitalServiceResponse> getAllServices(Long departmentId, BillingItemType type, Boolean active) {
@@ -88,6 +124,7 @@ public class HospitalServiceCatalogService {
         }
 
         service = hospitalServiceRepository.save(service);
+        recordPriceChange(service, null, service.getPrice(), tenantId);
         log.info("Created hospital service: {} for tenant: {}", service.getServiceCode(), tenantId);
         return mapToResponse(service);
     }
@@ -108,6 +145,7 @@ public class HospitalServiceCatalogService {
                     });
         }
 
+        BigDecimal previousPrice = service.getPrice();
         service.setServiceName(request.getServiceName());
         service.setServiceCode(request.getServiceCode());
         service.setPrice(request.getPrice());
@@ -129,6 +167,7 @@ public class HospitalServiceCatalogService {
         }
 
         service = hospitalServiceRepository.save(service);
+        recordPriceChange(service, previousPrice, service.getPrice(), tenantId);
         log.info("Updated hospital service: {} for tenant: {}", service.getServiceCode(), tenantId);
         return mapToResponse(service);
     }
@@ -159,8 +198,10 @@ public class HospitalServiceCatalogService {
             java.util.Optional<HospitalService> existingOpt = hospitalServiceRepository.findByServiceCodeAndTenantId(request.getServiceCode(), tenantId);
 
             HospitalService service;
+            BigDecimal previousPrice = null;
             if (existingOpt.isPresent()) {
                 service = existingOpt.get();
+                previousPrice = service.getPrice();
                 service.setServiceName(request.getServiceName());
                 service.setPrice(request.getPrice());
                 service.setItemType(request.getItemType());
@@ -209,6 +250,7 @@ public class HospitalServiceCatalogService {
             }
 
             service = hospitalServiceRepository.save(service);
+            recordPriceChange(service, previousPrice, service.getPrice(), tenantId);
             responses.add(mapToResponse(service));
         }
 
