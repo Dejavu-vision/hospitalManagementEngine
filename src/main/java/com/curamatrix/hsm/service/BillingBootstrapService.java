@@ -7,6 +7,7 @@ import com.curamatrix.hsm.repository.HospitalServiceRepository;
 import com.curamatrix.hsm.repository.TenantRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
@@ -18,6 +19,7 @@ import java.util.List;
 @Slf4j
 @Service
 @RequiredArgsConstructor
+@ConditionalOnProperty(name = "app.billing.seed-defaults", havingValue = "true", matchIfMissing = false)
 public class BillingBootstrapService {
 
     private final HospitalServiceRepository hospitalServiceRepository;

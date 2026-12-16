@@ -82,7 +82,7 @@ public class HospitalServiceCatalogService {
         service.setTenantId(tenantId); // Inherited from TenantAwareEntity
 
         if (request.getDepartmentId() != null) {
-            Department dept = departmentRepository.findById(request.getDepartmentId())
+            Department dept = departmentRepository.findByIdAndTenantId(request.getDepartmentId(), tenantId)
                     .orElseThrow(() -> new ResourceNotFoundException("Department", "id", request.getDepartmentId()));
             service.setDepartment(dept);
         }
@@ -121,7 +121,7 @@ public class HospitalServiceCatalogService {
         service.setEffectiveFrom(request.getEffectiveFrom());
 
         if (request.getDepartmentId() != null) {
-            Department dept = departmentRepository.findById(request.getDepartmentId())
+            Department dept = departmentRepository.findByIdAndTenantId(request.getDepartmentId(), tenantId)
                     .orElseThrow(() -> new ResourceNotFoundException("Department", "id", request.getDepartmentId()));
             service.setDepartment(dept);
         } else {
@@ -139,8 +139,14 @@ public class HospitalServiceCatalogService {
         Long tenantId = TenantContext.getTenantId();
         HospitalService service = hospitalServiceRepository.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("HospitalService", "id", id));
-        hospitalServiceRepository.delete(service);
-        log.info("Permanently deleted hospital service: {} for tenant: {}", id, tenantId);
+        try {
+            hospitalServiceRepository.delete(service);
+            hospitalServiceRepository.flush();
+            log.info("Permanently deleted hospital service: {} for tenant: {}", id, tenantId);
+        } catch (org.springframework.dao.DataIntegrityViolationException ex) {
+            throw new IllegalStateException(
+                    "Cannot delete service '" + service.getServiceName() + "' because it is referenced in existing billing records. Please disable (deactivate) it instead.");
+        }
     }
 
     @Transactional
@@ -195,7 +201,7 @@ public class HospitalServiceCatalogService {
             }
 
             if (request.getDepartmentId() != null) {
-                Department dept = departmentRepository.findById(request.getDepartmentId())
+                Department dept = departmentRepository.findByIdAndTenantId(request.getDepartmentId(), tenantId)
                         .orElseThrow(() -> new ResourceNotFoundException("Department", "id", request.getDepartmentId()));
                 service.setDepartment(dept);
             } else {

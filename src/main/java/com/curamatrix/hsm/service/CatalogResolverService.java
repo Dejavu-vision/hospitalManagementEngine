@@ -79,7 +79,7 @@ public class CatalogResolverService {
      * Resolves BED_CHARGE for a specific room type.
      * Convention: service code = "BED_CHARGE_{ROOM_TYPE}" (e.g., BED_CHARGE_ICU)
      */
-    @Cacheable(cacheNames = CacheConfig.CACHE_HOSPITAL_SERVICES, key = "'bed_' + #tenantId + '_' + #roomType.name()")
+    @Cacheable(cacheNames = CacheConfig.CACHE_HOSPITAL_SERVICES, key = "'bed_' + #p1 + '_' + #p0.name()")
     public HospitalService resolveBedCharge(BedType roomType, Long tenantId) {
         String serviceCode = "BED_CHARGE_" + roomType.name();
         return hospitalServiceRepository.findByServiceCodeAndTenantIdAndActiveTrue(serviceCode, tenantId)
