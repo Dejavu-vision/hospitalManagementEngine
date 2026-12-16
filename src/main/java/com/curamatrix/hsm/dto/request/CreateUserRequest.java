@@ -32,6 +32,9 @@ public class CreateUserRequest {
     @NotNull(message = "Role is required")
     private RoleName role;
 
+    // Optional hospital custom role ID (inherits baseRole + custom role pageKeys)
+    private Long customRoleId;
+
     // Doctor-specific fields (required if role is ROLE_DOCTOR)
     private Long departmentId;
     private String licenseNumber;

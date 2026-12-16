@@ -41,22 +41,32 @@ public class UserManagementService {
     private final AccessControlService accessControlService;
     private final EmployeeIdGeneratorService employeeIdGeneratorService;
     private final SecurityAccessHelper accessGuard;
+    private final CustomRoleRepository customRoleRepository;
 
     // ─── Create ──────────────────────────────────────────────────
 
     @Transactional
     public UserResponse createUser(CreateUserRequest request, Long targetTenantId) {
-        accessGuard.assertCanManageRole(request.getRole());
-        Role role = roleRepository.findByName(request.getRole())
-                .orElseThrow(() -> new ResourceNotFoundException("Role", "name", request.getRole()));
-
-        Set<Role> roles = new HashSet<>();
-        roles.add(role);
-
         Long tenantId = targetTenantId != null ? targetTenantId : TenantContext.getTenantId();
         if (tenantId == null) {
             throw new IllegalStateException("Tenant context is missing. Please login again.");
         }
+
+        CustomRole customRole = null;
+        RoleName effectiveRoleName = request.getRole();
+        if (request.getCustomRoleId() != null) {
+            customRole = customRoleRepository.findByIdAndTenantId(request.getCustomRoleId(), tenantId)
+                    .orElseThrow(() -> new ResourceNotFoundException("CustomRole", "id", request.getCustomRoleId()));
+            effectiveRoleName = customRole.getBaseRole();
+        }
+
+        final RoleName finalRoleName = effectiveRoleName;
+        accessGuard.assertCanManageRole(finalRoleName);
+        Role role = roleRepository.findByName(finalRoleName)
+                .orElseThrow(() -> new ResourceNotFoundException("Role", "name", finalRoleName));
+
+        Set<Role> roles = new HashSet<>();
+        roles.add(role);
 
         // ─── Quota enforcement: check user limit ────────────────
         Tenant tenant = tenantRepository.findById(tenantId)
@@ -78,7 +88,7 @@ public class UserManagementService {
             return reactivateOrRejectExistingUser(existingOpt.get(), request, role, tenantId);
         }
 
-        String generatedEmployeeId = employeeIdGeneratorService.generateEmployeeId(tenantId, request.getRole());
+        String generatedEmployeeId = employeeIdGeneratorService.generateEmployeeId(tenantId, effectiveRoleName);
 
         User user = User.builder()
                 .email(request.getEmail())
@@ -94,8 +104,11 @@ public class UserManagementService {
         user = userRepository.save(user);
         log.info("User created: {} with role: {}", user.getEmail(), request.getRole());
 
-        // Apply extra page access (if provided during creation)
+        // Apply custom role pages or explicit extra page access
         Set<String> extraPages = request.getAllowedPageKeys();
+        if ((extraPages == null || extraPages.isEmpty()) && customRole != null && customRole.getPageKeys() != null && !customRole.getPageKeys().isEmpty()) {
+            extraPages = customRole.getPageKeys();
+        }
         if (extraPages != null && !extraPages.isEmpty()) {
             accessControlService.setUserPages(user.getId(), user.getTenantId(), extraPages, user.getId());
         }

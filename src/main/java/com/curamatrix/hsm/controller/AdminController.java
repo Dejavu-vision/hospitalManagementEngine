@@ -3,10 +3,13 @@ package com.curamatrix.hsm.controller;
 import com.curamatrix.hsm.dto.request.CreateUserRequest;
 import com.curamatrix.hsm.dto.request.UpdateUserRequest;
 import com.curamatrix.hsm.dto.response.UserResponse;
+import com.curamatrix.hsm.context.TenantContext;
+import com.curamatrix.hsm.entity.CustomRole;
 import com.curamatrix.hsm.entity.Role;
 import com.curamatrix.hsm.entity.User;
 import com.curamatrix.hsm.entity.UserAccessAudit;
 import com.curamatrix.hsm.enums.RoleName;
+import com.curamatrix.hsm.repository.CustomRoleRepository;
 import com.curamatrix.hsm.repository.RoleRepository;
 import com.curamatrix.hsm.repository.UserRepository;
 import com.curamatrix.hsm.service.UserManagementService;
@@ -34,20 +37,41 @@ public class AdminController {
     private final UserManagementService userManagementService;
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
+    private final CustomRoleRepository customRoleRepository;
 
     @GetMapping("/roles")
-    public ResponseEntity<List<java.util.Map<String, String>>> getAvailableRoles(Authentication authentication) {
+    public ResponseEntity<List<java.util.Map<String, Object>>> getAvailableRoles(
+            @RequestParam(required = false) Long tenantId,
+            Authentication authentication) {
         boolean isSuperAdmin = authentication != null && authentication.getAuthorities().stream()
                 .anyMatch(a -> "ROLE_SUPER_ADMIN".equals(a.getAuthority()));
-        List<java.util.Map<String, String>> roles = roleRepository.findAll().stream()
-                .map(Role::getName)
-                .filter(r -> isSuperAdmin || r != RoleName.ROLE_SUPER_ADMIN)
-                .sorted(java.util.Comparator.comparing(RoleName::name))
-                .map(r -> java.util.Map.of(
-                        "value", r.name(),
-                        "label", formatRoleLabel(r)
-                ))
-                .toList();
+        List<java.util.Map<String, Object>> roles = new java.util.ArrayList<>(
+                roleRepository.findAll().stream()
+                        .map(Role::getName)
+                        .filter(r -> isSuperAdmin || r != RoleName.ROLE_SUPER_ADMIN)
+                        .sorted(java.util.Comparator.comparing(RoleName::name))
+                        .map(r -> {
+                            java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+                            m.put("value", r.name());
+                            m.put("label", formatRoleLabel(r));
+                            m.put("type", "SYSTEM");
+                            return m;
+                        })
+                        .toList()
+        );
+        Long effectiveTenantId = isSuperAdmin && tenantId != null ? tenantId : TenantContext.getTenantId();
+        if (effectiveTenantId != null) {
+            for (CustomRole cr : customRoleRepository.findByTenantIdAndActiveTrueOrderByNameAsc(effectiveTenantId)) {
+                java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+                m.put("value", "CUSTOM:" + cr.getId());
+                m.put("label", cr.getName() + " (Custom)");
+                m.put("type", "CUSTOM");
+                m.put("customRoleId", cr.getId());
+                m.put("baseRole", cr.getBaseRole().name());
+                m.put("pageKeys", cr.getPageKeys());
+                roles.add(m);
+            }
+        }
         return ResponseEntity.ok(roles);
     }
 
