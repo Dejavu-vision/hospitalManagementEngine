@@ -23,6 +23,8 @@ public class EmployeeIdGeneratorService {
             RoleName.ROLE_ADMIN, "ADM",
             RoleName.ROLE_DOCTOR, "DOC",
             RoleName.ROLE_RECEPTIONIST, "REC",
+            RoleName.ROLE_NURSE, "NUR",
+            RoleName.ROLE_PHARMACIST, "PHA",
             RoleName.ROLE_LAB_STAFF, "LAB"
     );
 

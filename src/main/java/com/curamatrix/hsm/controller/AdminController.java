@@ -3,9 +3,11 @@ package com.curamatrix.hsm.controller;
 import com.curamatrix.hsm.dto.request.CreateUserRequest;
 import com.curamatrix.hsm.dto.request.UpdateUserRequest;
 import com.curamatrix.hsm.dto.response.UserResponse;
+import com.curamatrix.hsm.entity.Role;
 import com.curamatrix.hsm.entity.User;
 import com.curamatrix.hsm.entity.UserAccessAudit;
 import com.curamatrix.hsm.enums.RoleName;
+import com.curamatrix.hsm.repository.RoleRepository;
 import com.curamatrix.hsm.repository.UserRepository;
 import com.curamatrix.hsm.service.UserManagementService;
 import jakarta.validation.Valid;
@@ -31,6 +33,35 @@ public class AdminController {
 
     private final UserManagementService userManagementService;
     private final UserRepository userRepository;
+    private final RoleRepository roleRepository;
+
+    @GetMapping("/roles")
+    public ResponseEntity<List<java.util.Map<String, String>>> getAvailableRoles(Authentication authentication) {
+        boolean isSuperAdmin = authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_SUPER_ADMIN".equals(a.getAuthority()));
+        List<java.util.Map<String, String>> roles = roleRepository.findAll().stream()
+                .map(Role::getName)
+                .filter(r -> isSuperAdmin || r != RoleName.ROLE_SUPER_ADMIN)
+                .sorted(java.util.Comparator.comparing(RoleName::name))
+                .map(r -> java.util.Map.of(
+                        "value", r.name(),
+                        "label", formatRoleLabel(r)
+                ))
+                .toList();
+        return ResponseEntity.ok(roles);
+    }
+
+    private static String formatRoleLabel(RoleName role) {
+        return switch (role) {
+            case ROLE_SUPER_ADMIN -> "Super Admin";
+            case ROLE_ADMIN -> "Admin";
+            case ROLE_DOCTOR -> "Doctor";
+            case ROLE_RECEPTIONIST -> "Receptionist";
+            case ROLE_NURSE -> "Nurse";
+            case ROLE_PHARMACIST -> "Pharmacist";
+            case ROLE_LAB_STAFF -> "Lab Technician";
+        };
+    }
 
     // ─── CRUD ────────────────────────────────────────────────────
 

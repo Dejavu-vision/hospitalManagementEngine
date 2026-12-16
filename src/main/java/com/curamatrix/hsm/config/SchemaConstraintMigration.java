@@ -53,6 +53,9 @@ public class SchemaConstraintMigration implements CommandLineRunner {
         // Ensure lab_services.category accepts all extended ServiceCategory enum values
         ensureLabServiceCategoryColumn();
 
+        // Ensure roles.name accepts newly added RoleName enum values (e.g. ROLE_NURSE, ROLE_PHARMACIST)
+        ensureRolesEnumConstraint();
+
         // Ensure PostgreSQL trigram GIN indexes exist for fast search/autocomplete
         ensurePostgresTrigramIndexes();
     }
@@ -244,6 +247,21 @@ public class SchemaConstraintMigration implements CommandLineRunner {
                 "uk_department_name_tenant",
                 "name, tenant_id"
         );
+    }
+
+    private void ensureRolesEnumConstraint() {
+        try {
+            java.util.List<String> checkConstraints = jdbc.queryForList(
+                    "SELECT conname FROM pg_constraint WHERE conrelid = 'roles'::regclass AND contype = 'c'",
+                    String.class
+            );
+            for (String c : checkConstraints) {
+                jdbc.execute("ALTER TABLE roles DROP CONSTRAINT IF EXISTS \"" + c + "\"");
+                log.info("SchemaConstraintMigration: dropped check constraint {} on roles", c);
+            }
+        } catch (Exception e) {
+            log.debug("SchemaConstraintMigration: roles check constraint cleanup skipped: {}", e.getMessage());
+        }
     }
 
     private void ensurePostgresTrigramIndexes() {

@@ -31,9 +31,18 @@ public class AccessBootstrapService {
     @EventListener(ApplicationReadyEvent.class)
     @Transactional
     public void bootstrapAccess() {
+        seedRoles();
         seedPages();
         seedRolePages();
         log.info("Access-control bootstrap completed (simplified page-based)");
+    }
+
+    private void seedRoles() {
+        for (RoleName rn : RoleName.values()) {
+            if (roleRepository.findByName(rn).isEmpty()) {
+                roleRepository.save(Role.builder().name(rn).build());
+            }
+        }
     }
 
     private void seedPages() {
@@ -90,6 +99,10 @@ public class AccessBootstrapService {
         assignRolePages(RoleName.ROLE_LAB_STAFF, Set.of(
                 "LAB_DASHBOARD", "LAB_CATALOG", "LAB_CATEGORIES", "LAB_TEMPLATE_BUILDER"
         ), pageMap);
+
+        // Nurse & Pharmacist default pages
+        assignRolePages(RoleName.ROLE_NURSE, Set.of("RECEPTIONIST_PATIENTS"), pageMap);
+        assignRolePages(RoleName.ROLE_PHARMACIST, Set.of("RECEPTIONIST_PATIENTS"), pageMap);
 
         // Super Admin gets everything
         assignRolePages(RoleName.ROLE_SUPER_ADMIN, pageMap.keySet(), pageMap);
