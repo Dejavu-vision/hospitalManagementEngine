@@ -68,7 +68,7 @@ public class HospitalInvestigationController {
             @RequestParam(defaultValue = "false") boolean enabledOnly,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "25") int size) {
-        Pageable pageable = PageRequest.of(page, Math.min(size, 100), Sort.by(Sort.Direction.ASC, "name"));
+        Pageable pageable = PageRequest.of(page, Math.min(size, 1000), Sort.by(Sort.Direction.ASC, "name"));
         return ResponseEntity.ok(hospitalInvService.listHospitalInvestigations(q, categoryId, type, enabledOnly, pageable));
     }
 
