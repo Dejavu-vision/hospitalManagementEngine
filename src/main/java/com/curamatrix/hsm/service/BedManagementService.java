@@ -55,6 +55,47 @@ public class BedManagementService {
         return mapToResponse(ward, false);
     }
 
+    @Transactional
+    public WardResponse updateWard(Long id, WardRequest request) {
+        Long tenantId = TenantContext.getTenantId();
+        Ward ward = wardRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Ward", "id", id));
+        if (!tenantId.equals(ward.getTenantId())) {
+            throw new org.springframework.security.access.AccessDeniedException("Ward does not belong to your hospital.");
+        }
+        ward.setName(request.getName().trim());
+        ward.setFloor(request.getFloor() != null ? request.getFloor().trim() : null);
+        ward.setDescription(request.getDescription() != null ? request.getDescription().trim() : null);
+        return mapToResponse(wardRepository.save(ward), false);
+    }
+
+    @Transactional
+    public void deleteWard(Long id) {
+        Long tenantId = TenantContext.getTenantId();
+        Ward ward = wardRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Ward", "id", id));
+        if (!tenantId.equals(ward.getTenantId())) {
+            throw new org.springframework.security.access.AccessDeniedException("Ward does not belong to your hospital.");
+        }
+        List<Room> rooms = roomRepository.findByWardIdAndTenantId(id, tenantId);
+        List<Bed> allTenantBeds = bedRepository.findByTenantId(tenantId);
+        Set<Long> roomIds = rooms.stream().map(Room::getId).collect(Collectors.toSet());
+        List<Bed> wardBeds = allTenantBeds.stream()
+                .filter(b -> b.getRoom() != null && roomIds.contains(b.getRoom().getId()))
+                .collect(Collectors.toList());
+        boolean hasOccupied = wardBeds.stream().anyMatch(b -> b.getStatus() == BedStatus.OCCUPIED);
+        if (hasOccupied) {
+            throw new IllegalStateException("Cannot delete ward while one or more beds are occupied. Transfer or discharge patients first.");
+        }
+        if (!wardBeds.isEmpty()) {
+            bedRepository.deleteAll(wardBeds);
+        }
+        if (!rooms.isEmpty()) {
+            roomRepository.deleteAll(rooms);
+        }
+        wardRepository.delete(ward);
+    }
+
     @Transactional(readOnly = true)
     public List<WardResponse> getAllWards(boolean includeHierarchy) {
         Long tenantId = TenantContext.getTenantId();
@@ -152,6 +193,49 @@ public class BedManagementService {
         return mapToResponse(room, false);
     }
 
+    @Transactional
+    public RoomResponse updateRoom(Long id, RoomRequest request) {
+        Long tenantId = TenantContext.getTenantId();
+        Room room = roomRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Room", "id", id));
+        if (!tenantId.equals(room.getTenantId())) {
+            throw new org.springframework.security.access.AccessDeniedException("Room does not belong to your hospital.");
+        }
+        if (request.getWardId() != null && !request.getWardId().equals(room.getWard().getId())) {
+            Ward newWard = wardRepository.findById(request.getWardId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Ward", "id", request.getWardId()));
+            if (!tenantId.equals(newWard.getTenantId())) {
+                throw new org.springframework.security.access.AccessDeniedException("Ward does not belong to your hospital.");
+            }
+            room.setWard(newWard);
+        }
+        room.setRoomNumber(request.getRoomNumber().trim());
+        room.setRoomType(request.getRoomType());
+        room.setAmenities(request.getAmenities() != null ? request.getAmenities().trim() : null);
+        return mapToResponse(roomRepository.save(room), false);
+    }
+
+    @Transactional
+    public void deleteRoom(Long id) {
+        Long tenantId = TenantContext.getTenantId();
+        Room room = roomRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Room", "id", id));
+        if (!tenantId.equals(room.getTenantId())) {
+            throw new org.springframework.security.access.AccessDeniedException("Room does not belong to your hospital.");
+        }
+        List<Bed> roomBeds = bedRepository.findByTenantId(tenantId).stream()
+                .filter(b -> b.getRoom() != null && id.equals(b.getRoom().getId()))
+                .collect(Collectors.toList());
+        boolean hasOccupied = roomBeds.stream().anyMatch(b -> b.getStatus() == BedStatus.OCCUPIED);
+        if (hasOccupied) {
+            throw new IllegalStateException("Cannot delete room while one or more beds are occupied. Transfer or discharge patients first.");
+        }
+        if (!roomBeds.isEmpty()) {
+            bedRepository.deleteAll(roomBeds);
+        }
+        roomRepository.delete(room);
+    }
+
     public List<RoomResponse> getRoomsByWard(Long wardId) {
         Long tenantId = TenantContext.getTenantId();
         return roomRepository.findByWardIdAndTenantId(wardId, tenantId).stream()
@@ -178,6 +262,43 @@ public class BedManagementService {
         bed.setTenantId(tenantId);
         bed = bedRepository.save(bed);
         return mapToResponse(bed);
+    }
+
+    @Transactional
+    public BedResponse updateBed(Long id, BedRequest request) {
+        Long tenantId = TenantContext.getTenantId();
+        Bed bed = bedRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Bed", "id", id));
+        if (!tenantId.equals(bed.getTenantId())) {
+            throw new org.springframework.security.access.AccessDeniedException("Bed does not belong to your hospital.");
+        }
+        if (request.getRoomId() != null && !request.getRoomId().equals(bed.getRoom().getId())) {
+            Room newRoom = roomRepository.findById(request.getRoomId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Room", "id", request.getRoomId()));
+            if (!tenantId.equals(newRoom.getTenantId())) {
+                throw new org.springframework.security.access.AccessDeniedException("Room does not belong to your hospital.");
+            }
+            bed.setRoom(newRoom);
+        }
+        bed.setBedNumber(request.getBedNumber().trim());
+        if (request.getStatus() != null && bed.getStatus() != BedStatus.OCCUPIED) {
+            bed.setStatus(request.getStatus());
+        }
+        return mapToResponse(bedRepository.save(bed));
+    }
+
+    @Transactional
+    public void deleteBed(Long id) {
+        Long tenantId = TenantContext.getTenantId();
+        Bed bed = bedRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Bed", "id", id));
+        if (!tenantId.equals(bed.getTenantId())) {
+            throw new org.springframework.security.access.AccessDeniedException("Bed does not belong to your hospital.");
+        }
+        if (bed.getStatus() == BedStatus.OCCUPIED) {
+            throw new IllegalStateException("Cannot delete an occupied bed. Transfer or discharge the patient first.");
+        }
+        bedRepository.delete(bed);
     }
 
     @Transactional

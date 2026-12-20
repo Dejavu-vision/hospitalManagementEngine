@@ -48,6 +48,23 @@ public class BedManagementController {
         return ResponseEntity.ok(bedManagementService.getAllWards(includeHierarchy));
     }
 
+    @PutMapping("/wards/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN')")
+    @Operation(summary = "Update an existing Ward")
+    public ResponseEntity<WardResponse> updateWard(@PathVariable Long id, @Valid @RequestBody WardRequest request) {
+        log.info("Updating ward {}: {}", id, request.getName());
+        return ResponseEntity.ok(bedManagementService.updateWard(id, request));
+    }
+
+    @DeleteMapping("/wards/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN')")
+    @Operation(summary = "Delete a Ward (if no beds are occupied)")
+    public ResponseEntity<Void> deleteWard(@PathVariable Long id) {
+        log.info("Deleting ward {}", id);
+        bedManagementService.deleteWard(id);
+        return ResponseEntity.noContent().build();
+    }
+
     // --- Rooms ---
 
     @PostMapping("/rooms")
@@ -61,6 +78,23 @@ public class BedManagementController {
     @PreAuthorize("hasAnyRole('RECEPTIONIST', 'DOCTOR', 'ADMIN')")
     public ResponseEntity<List<RoomResponse>> getRoomsByWard(@PathVariable Long wardId) {
         return ResponseEntity.ok(bedManagementService.getRoomsByWard(wardId));
+    }
+
+    @PutMapping("/rooms/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN')")
+    @Operation(summary = "Update an existing Room")
+    public ResponseEntity<RoomResponse> updateRoom(@PathVariable Long id, @Valid @RequestBody RoomRequest request) {
+        log.info("Updating room {}: {}", id, request.getRoomNumber());
+        return ResponseEntity.ok(bedManagementService.updateRoom(id, request));
+    }
+
+    @DeleteMapping("/rooms/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN')")
+    @Operation(summary = "Delete a Room (if no beds are occupied)")
+    public ResponseEntity<Void> deleteRoom(@PathVariable Long id) {
+        log.info("Deleting room {}", id);
+        bedManagementService.deleteRoom(id);
+        return ResponseEntity.noContent().build();
     }
 
     // --- Beds ---
@@ -86,6 +120,23 @@ public class BedManagementController {
     @Operation(summary = "Manually update bed status (e.g. mark for cleaning)")
     public ResponseEntity<BedResponse> updateBedStatus(@PathVariable Long id, @RequestParam BedStatus status) {
         return ResponseEntity.ok(bedManagementService.updateBedStatus(id, status));
+    }
+
+    @PutMapping("/beds/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN')")
+    @Operation(summary = "Update bed number, room, or status")
+    public ResponseEntity<BedResponse> updateBed(@PathVariable Long id, @Valid @RequestBody BedRequest request) {
+        log.info("Updating bed {}: {}", id, request.getBedNumber());
+        return ResponseEntity.ok(bedManagementService.updateBed(id, request));
+    }
+
+    @DeleteMapping("/beds/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN')")
+    @Operation(summary = "Delete a Bed (if not occupied)")
+    public ResponseEntity<Void> deleteBed(@PathVariable Long id) {
+        log.info("Deleting bed {}", id);
+        bedManagementService.deleteBed(id);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/stats")
