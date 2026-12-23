@@ -78,8 +78,9 @@ public class UserManagementService {
             if (currentUsers >= tenant.getMaxUsers()) {
                 throw new QuotaExceededException(
                         "User creation limit reached. Your plan allows a maximum of " +
-                        tenant.getMaxUsers() + " users. " +
-                        "Please upgrade your subscription to add more users.");
+
+                                tenant.getMaxUsers() + " users. " +
+                                "Please upgrade your subscription to add more users.");
             }
         }
 
@@ -106,7 +107,8 @@ public class UserManagementService {
 
         // Apply custom role pages or explicit extra page access
         Set<String> extraPages = request.getAllowedPageKeys();
-        if ((extraPages == null || extraPages.isEmpty()) && customRole != null && customRole.getPageKeys() != null && !customRole.getPageKeys().isEmpty()) {
+        if ((extraPages == null || extraPages.isEmpty()) && customRole != null && customRole.getPageKeys() != null
+                && !customRole.getPageKeys().isEmpty()) {
             extraPages = customRole.getPageKeys();
         }
         if (extraPages != null && !extraPages.isEmpty()) {
@@ -204,23 +206,35 @@ public class UserManagementService {
 
         user = userRepository.save(user);
 
-        // Update or create doctor profile if this user is a doctor and doctor fields are provided
+        // Update or create doctor profile if this user is a doctor and doctor fields
+        // are provided
         String primaryRole = user.getRoles().stream().findFirst().map(r -> r.getName().name()).orElse("");
         final User savedUser = user;
         if ("ROLE_DOCTOR".equals(primaryRole)) {
             Doctor doctor = doctorRepository.findByUserId(savedUser.getId())
                     .orElseGet(() -> Doctor.builder().user(savedUser).build());
             boolean changed = false;
-            if (request.getQualification() != null) { doctor.setQualification(request.getQualification()); changed = true; }
-            if (request.getLicenseNumber() != null) { doctor.setLicenseNumber(request.getLicenseNumber()); changed = true; }
-            if (request.getExperience() != null) { doctor.setExperienceYears(request.getExperience()); changed = true; }
+            if (request.getQualification() != null) {
+                doctor.setQualification(request.getQualification());
+                changed = true;
+            }
+            if (request.getLicenseNumber() != null) {
+                doctor.setLicenseNumber(request.getLicenseNumber());
+                changed = true;
+            }
+            if (request.getExperience() != null) {
+                doctor.setExperienceYears(request.getExperience());
+                changed = true;
+            }
             if (request.isConsultationFeeProvided()) {
-                doctor.setConsultationFee(request.getConsultationFee() != null ? BigDecimal.valueOf(request.getConsultationFee()) : null);
+                doctor.setConsultationFee(
+                        request.getConsultationFee() != null ? BigDecimal.valueOf(request.getConsultationFee()) : null);
                 changed = true;
             }
             if (request.getDepartmentId() != null) {
                 Department dept = departmentRepository.findById(request.getDepartmentId())
-                        .orElseThrow(() -> new ResourceNotFoundException("Department", "id", request.getDepartmentId()));
+                        .orElseThrow(
+                                () -> new ResourceNotFoundException("Department", "id", request.getDepartmentId()));
                 doctor.setDepartment(dept);
                 changed = true;
             }
@@ -233,7 +247,8 @@ public class UserManagementService {
         // Update shift for shift-based roles
         if (request.getShift() != null && !request.getShift().isBlank()) {
             try {
-                com.curamatrix.hsm.enums.Shift shift = com.curamatrix.hsm.enums.Shift.valueOf(request.getShift().toUpperCase());
+                com.curamatrix.hsm.enums.Shift shift = com.curamatrix.hsm.enums.Shift
+                        .valueOf(request.getShift().toUpperCase());
                 receptionistRepository.findByUserId(savedUser.getId()).ifPresentOrElse(
                         rec -> {
                             rec.setShift(shift);
@@ -246,8 +261,7 @@ public class UserManagementService {
                                     .shift(shift)
                                     .build();
                             receptionistRepository.save(rec);
-                        }
-                );
+                        });
             } catch (IllegalArgumentException e) {
                 log.warn("Invalid shift provided during user update: {}", request.getShift());
             }
@@ -397,7 +411,8 @@ public class UserManagementService {
         doctor.setLicenseNumber(request.getLicenseNumber());
         doctor.setQualification(request.getQualification());
         doctor.setExperienceYears(request.getExperienceYears());
-        // consultationFee is optional — null means use department rate from Service Catalog
+        // consultationFee is optional — null means use department rate from Service
+        // Catalog
         doctor.setConsultationFee(request.getConsultationFee() != null
                 ? BigDecimal.valueOf(request.getConsultationFee())
                 : null);
@@ -450,17 +465,18 @@ public class UserManagementService {
         if ("ROLE_DOCTOR".equals(primaryRole)) {
             doctorRepository.findByUserId(user.getId()).ifPresent(doctor -> {
                 builder.qualification(doctor.getQualification())
-                       .licenseNumber(doctor.getLicenseNumber())
-                       .experienceYears(doctor.getExperienceYears())
-                       .consultationFee(doctor.getConsultationFee())
-                       .departmentId(doctor.getDepartment() != null ? doctor.getDepartment().getId() : null)
-                       .departmentName(doctor.getDepartment() != null ? doctor.getDepartment().getName() : null);
+                        .licenseNumber(doctor.getLicenseNumber())
+                        .experienceYears(doctor.getExperienceYears())
+                        .consultationFee(doctor.getConsultationFee())
+                        .departmentId(doctor.getDepartment() != null ? doctor.getDepartment().getId() : null)
+                        .departmentName(doctor.getDepartment() != null ? doctor.getDepartment().getName() : null);
             });
         }
 
         // Populate shift for shift-based roles
         if (List.of("ROLE_RECEPTIONIST", "ROLE_NURSE", "ROLE_LAB_STAFF", "ROLE_LAB_TECH").contains(primaryRole)) {
-            receptionistRepository.findByUserId(user.getId()).ifPresent(r -> builder.shift(r.getShift() != null ? r.getShift().name() : null));
+            receptionistRepository.findByUserId(user.getId())
+                    .ifPresent(r -> builder.shift(r.getShift() != null ? r.getShift().name() : null));
         }
 
         return builder.build();
