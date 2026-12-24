@@ -3,17 +3,21 @@ package com.curamatrix.hsm.controller;
 import com.curamatrix.hsm.dto.MedicineSearchDto;
 import com.curamatrix.hsm.dto.request.MedicineRequest;
 import com.curamatrix.hsm.dto.response.MedicineResponse;
+import com.curamatrix.hsm.dto.response.VoiceRxResponse;
 import com.curamatrix.hsm.entity.MedicineAuditLog;
 import com.curamatrix.hsm.service.MedicineService;
+import com.curamatrix.hsm.service.VoiceRxService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.Map;
@@ -31,6 +35,36 @@ import java.util.Map;
 public class MedicineController {
 
     private final MedicineService medicineService;
+    private final VoiceRxService voiceRxService;
+
+    @PostMapping(value = "/voice-rx", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasAnyRole('DOCTOR', 'ADMIN', 'SUPER_ADMIN')")
+    @Operation(summary = "Parse Multilingual Voice Prescription",
+               description = "Transcribes and extracts structured prescriptions from English, Hindi, Kannada, or mixed-language audio and matches against the hospital medicine catalogue.")
+    public ResponseEntity<?> parseVoiceRx(
+            @RequestParam("audio") MultipartFile audio,
+            @RequestParam(value = "languageHint", required = false, defaultValue = "en-hi-kn") String languageHint) {
+        try {
+            VoiceRxResponse response = voiceRxService.parseVoiceRx(audio, languageHint);
+            return ResponseEntity.ok(response);
+        } catch (VoiceRxService.AiNotConfiguredException ex) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of(
+                    "error", "AI_NOT_CONFIGURED",
+                    "message", ex.getMessage()
+            ));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "error", "INVALID_AUDIO",
+                    "message", ex.getMessage()
+            ));
+        } catch (Exception ex) {
+            log.warn("Voice Rx processing failed: {}", ex.getMessage());
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(Map.of(
+                    "error", "VOICE_RX_FAILED",
+                    "message", ex.getMessage() != null ? ex.getMessage() : "Unable to process voice prescription."
+            ));
+        }
+    }
 
     @GetMapping("/search")
     @PreAuthorize("hasAnyRole('DOCTOR', 'PHARMACIST', 'ADMIN', 'SUPER_ADMIN')")
