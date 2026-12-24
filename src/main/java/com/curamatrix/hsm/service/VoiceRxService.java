@@ -168,7 +168,7 @@ public class VoiceRxService {
                 )),
                 "generationConfig", Map.of(
                         "temperature", 0.0,
-                        "maxOutputTokens", 1800,
+                        "maxOutputTokens", 4096,
                         "response_mime_type", "application/json"
                 )
         );
@@ -189,12 +189,17 @@ public class VoiceRxService {
 
             HttpResponse<String> resp = client.send(request, HttpResponse.BodyHandlers.ofString());
             if (resp.statusCode() == 404 || resp.statusCode() == 429 || resp.statusCode() == 503) {
-                lastErr = new IllegalStateException("Gemini model " + model + " returned HTTP " + resp.statusCode());
+                String detail = extractRemoteError(resp.body());
+                lastErr = new IllegalStateException("Gemini model " + model + " returned HTTP " + resp.statusCode()
+                        + (detail.isEmpty() ? "" : ": " + detail));
                 log.warn("VoiceRx Gemini fallback: {}", lastErr.getMessage());
                 continue;
             }
             if (resp.statusCode() >= 400) {
-                throw new IllegalStateException("Gemini API returned HTTP " + resp.statusCode());
+                String detail = extractRemoteError(resp.body());
+                String msg = "Gemini API returned HTTP " + resp.statusCode() + (detail.isEmpty() ? "" : ": " + detail);
+                log.warn("VoiceRx Gemini error: {}", msg);
+                throw new IllegalStateException(msg);
             }
 
             JsonNode root = objectMapper.readTree(resp.body());
@@ -242,7 +247,9 @@ public class VoiceRxService {
 
         HttpResponse<String> whisperResp = client.send(whisperReq, HttpResponse.BodyHandlers.ofString());
         if (whisperResp.statusCode() >= 400) {
-            throw new IllegalStateException("OpenAI Whisper returned HTTP " + whisperResp.statusCode());
+            String detail = extractRemoteError(whisperResp.body());
+            throw new IllegalStateException("OpenAI Whisper returned HTTP " + whisperResp.statusCode()
+                    + (detail.isEmpty() ? "" : ": " + detail));
         }
 
         String transcript = objectMapper.readTree(whisperResp.body()).path("text").asText("").trim();
@@ -273,7 +280,9 @@ public class VoiceRxService {
 
         HttpResponse<String> chatResp = client.send(chatReq, HttpResponse.BodyHandlers.ofString());
         if (chatResp.statusCode() >= 400) {
-            throw new IllegalStateException("OpenAI Chat returned HTTP " + chatResp.statusCode());
+            String detail = extractRemoteError(chatResp.body());
+            throw new IllegalStateException("OpenAI Chat returned HTTP " + chatResp.statusCode()
+                    + (detail.isEmpty() ? "" : ": " + detail));
         }
 
         String jsonText = objectMapper.readTree(chatResp.body())
@@ -537,6 +546,21 @@ public class VoiceRxService {
         out.write(header.getBytes(StandardCharsets.UTF_8));
         out.write(data);
         out.write("\r\n".getBytes(StandardCharsets.UTF_8));
+    }
+
+    private String extractRemoteError(String body) {
+        if (body == null || body.isBlank()) return "";
+        try {
+            JsonNode errNode = objectMapper.readTree(body).path("error");
+            String msg = errNode.path("message").asText("").trim();
+            if (!msg.isEmpty()) {
+                return msg.length() > 180 ? msg.substring(0, 180) + "..." : msg;
+            }
+        } catch (Exception ignored) {
+            // fallback below
+        }
+        String flat = body.replaceAll("\\s+", " ").trim();
+        return flat.length() > 180 ? flat.substring(0, 180) + "..." : flat;
     }
 
     private String safeTrim(String s) {
