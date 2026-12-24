@@ -86,34 +86,4 @@ public class IpdAdmission extends TenantAwareEntity {
     /** Set to true once Generate Invoice has been called and a final invoice exists. */
     @Column(name = "invoice_generated", nullable = false)
     private boolean invoiceGenerated = false;
-
-    /** CASH, INSURANCE, TPA, CORPORATE, PACKAGE */
-    @Column(name = "payer_type", length = 30)
-    @Builder.Default
-    private String payerType = "CASH";
-
-    @Column(name = "corporate_name", length = 150)
-    private String corporateName;
-
-    @Column(name = "referral_source", length = 200)
-    private String referralSource;
-
-    @Column(name = "primary_diagnosis", length = 500)
-    private String primaryDiagnosis;
-
-    @Column(name = "package_id")
-    private Long packageId;
-
-    /** NORMAL, LAMA, DAMA, DEATH, EXTERNAL_TRANSFER */
-    @Column(name = "discharge_type", length = 40)
-    private String dischargeType;
-
-    @Column(name = "discharge_initiated_at")
-    private LocalDateTime dischargeInitiatedAt;
-
-    @Column(name = "discharge_cancelled_reason", length = 500)
-    private String dischargeCancelledReason;
-
-    @Column(name = "departed_at")
-    private LocalDateTime departedAt;
 }

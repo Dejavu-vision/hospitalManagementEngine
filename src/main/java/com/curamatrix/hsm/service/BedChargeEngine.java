@@ -3,14 +3,11 @@ package com.curamatrix.hsm.service;
 import com.curamatrix.hsm.entity.BedAllocation;
 import com.curamatrix.hsm.entity.Billing;
 import com.curamatrix.hsm.entity.BillingItem;
-import com.curamatrix.hsm.entity.IpdBillingPolicy;
 import com.curamatrix.hsm.enums.BedStatus;
 import com.curamatrix.hsm.enums.BillingItemType;
 import com.curamatrix.hsm.enums.PaymentStatus;
 import com.curamatrix.hsm.repository.BedAllocationRepository;
-import com.curamatrix.hsm.repository.BillingItemRepository;
 import com.curamatrix.hsm.repository.BillingRepository;
-import com.curamatrix.hsm.repository.IpdBillingPolicyRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -30,8 +27,6 @@ public class BedChargeEngine {
 
     private final BedAllocationRepository bedAllocationRepository;
     private final BillingRepository billingRepository;
-    private final BillingItemRepository billingItemRepository;
-    private final IpdBillingPolicyRepository policyRepository;
     private final PlatformTransactionManager transactionManager;
 
     /**
@@ -94,16 +89,10 @@ public class BedChargeEngine {
         runningBill = billingRepository.findByIdAndTenantIdForUpdate(runningBill.getId(), allocation.getTenantId())
                 .orElse(runningBill);
 
-        // Idempotency guard: check both unique idempotencyKey and description date marker
+        // Idempotency guard: skip if today's bed charge was already posted for this date
         String dateMarker = today.toString();
-        String idempKey = "BED:" + allocation.getTenantId() + ":" + allocation.getAdmission().getId() + ":" + dateMarker;
-        if (billingItemRepository.findByIdempotencyKey(idempKey).isPresent()) {
-            log.debug("Bed charge already posted (idempotencyKey={})", idempKey);
-            return false;
-        }
         boolean alreadyBilledToday = runningBill.getItems().stream()
-                .filter(i -> !Boolean.TRUE.equals(i.getReversed()))
-                .anyMatch(item -> (item.getItemType() == BillingItemType.BED_CHARGE || item.getItemType() == BillingItemType.ICU_CHARGE)
+                .anyMatch(item -> item.getItemType() == BillingItemType.BED_CHARGE
                         && item.getDescription() != null
                         && item.getDescription().contains(dateMarker));
         if (alreadyBilledToday) {
@@ -124,65 +113,17 @@ public class BedChargeEngine {
             if (stayDays < 1) stayDays = 1;
         }
 
-        BillingItemType itemType = (allocation.getBed().getRoom().getRoomType() == com.curamatrix.hsm.enums.BedType.ICU
-                || allocation.getBed().getRoom().getRoomType() == com.curamatrix.hsm.enums.BedType.NICU)
-                ? BillingItemType.ICU_CHARGE : BillingItemType.BED_CHARGE;
-
         BillingItem chargeItem = BillingItem.builder()
                 .description("Bed Charge - " + allocation.getBed().getBedNumber() + " (Day " + stayDays + " - " + dateMarker + ")")
                 .amount(dailyPrice)
                 .quantity(1)
-                .itemType(itemType)
-                .idempotencyKey(idempKey)
-                .sourceModule("BED_ENGINE")
-                .sourceRefId(String.valueOf(allocation.getId()))
-                .createdByName("BedChargeEngine")
+                .itemType(BillingItemType.BED_CHARGE)
                 .billing(runningBill)
                 .build();
 
         runningBill.getItems().add(chargeItem);
-        BigDecimal addedTotal = dailyPrice;
 
-        // Optional auto-posted Nursing & Diet charges driven by hospital policy
-        IpdBillingPolicy policy = policyRepository.findByTenantId(allocation.getTenantId()).orElse(null);
-        if (policy != null && Boolean.TRUE.equals(policy.getAutoPostNursingCharge())
-                && allocation.getNursingChargeAtTime() != null
-                && allocation.getNursingChargeAtTime().compareTo(BigDecimal.ZERO) > 0) {
-            String nKey = "NURS:" + allocation.getTenantId() + ":" + allocation.getAdmission().getId() + ":" + dateMarker;
-            if (billingItemRepository.findByIdempotencyKey(nKey).isEmpty()) {
-                runningBill.getItems().add(BillingItem.builder()
-                        .description("Daily Nursing Charge (Day " + stayDays + " - " + dateMarker + ")")
-                        .amount(allocation.getNursingChargeAtTime())
-                        .quantity(1)
-                        .itemType(BillingItemType.NURSING_CHARGE)
-                        .idempotencyKey(nKey)
-                        .sourceModule("BED_ENGINE")
-                        .createdByName("BedChargeEngine")
-                        .billing(runningBill)
-                        .build());
-                addedTotal = addedTotal.add(allocation.getNursingChargeAtTime());
-            }
-        }
-        if (policy != null && Boolean.TRUE.equals(policy.getAutoPostDietCharge())
-                && allocation.getDietChargeAtTime() != null
-                && allocation.getDietChargeAtTime().compareTo(BigDecimal.ZERO) > 0) {
-            String dKey = "DIET:" + allocation.getTenantId() + ":" + allocation.getAdmission().getId() + ":" + dateMarker;
-            if (billingItemRepository.findByIdempotencyKey(dKey).isEmpty()) {
-                runningBill.getItems().add(BillingItem.builder()
-                        .description("Daily Diet Charge (Day " + stayDays + " - " + dateMarker + ")")
-                        .amount(allocation.getDietChargeAtTime())
-                        .quantity(1)
-                        .itemType(BillingItemType.DIET_CHARGE)
-                        .idempotencyKey(dKey)
-                        .sourceModule("BED_ENGINE")
-                        .createdByName("BedChargeEngine")
-                        .billing(runningBill)
-                        .build());
-                addedTotal = addedTotal.add(allocation.getDietChargeAtTime());
-            }
-        }
-
-        BigDecimal newTotal = runningBill.getTotalAmount().add(addedTotal);
+        BigDecimal newTotal = runningBill.getTotalAmount().add(dailyPrice);
         runningBill.setTotalAmount(newTotal);
 
         BigDecimal discount = runningBill.getDiscount() != null ? runningBill.getDiscount() : BigDecimal.ZERO;
