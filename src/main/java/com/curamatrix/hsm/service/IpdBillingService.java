@@ -53,10 +53,18 @@ public class IpdBillingService {
 
     // ── Unified Lookup Helpers ────────────────────────────────────────────────
 
-    private IpdAdmission getActiveAdmission(Long patientId, Long tenantId) {
-        IpdAdmission active = admissionRepository.findByStatusAndTenantId(AdmissionStatus.ADMITTED, tenantId).stream()
+    /**
+     * Returns ONLY a currently ADMITTED stay (never falls back to DISCHARGED).
+     * Used for posting new IPD charges so returning OPD patients never pollute old discharged bills.
+     */
+    private IpdAdmission getCurrentlyAdmittedAdmission(Long patientId, Long tenantId) {
+        return admissionRepository.findByStatusAndTenantId(AdmissionStatus.ADMITTED, tenantId).stream()
                 .filter(a -> a.getPatient().getId().equals(patientId))
                 .findFirst().orElse(null);
+    }
+
+    private IpdAdmission getActiveAdmission(Long patientId, Long tenantId) {
+        IpdAdmission active = getCurrentlyAdmittedAdmission(patientId, tenantId);
         if (active != null) {
             return active;
         }
@@ -66,31 +74,60 @@ public class IpdBillingService {
                 .orElse(null);
     }
 
+    private boolean isBillPending(Billing b) {
+        if (b == null || b.getPaymentStatus() == PaymentStatus.CANCELLED) {
+            return false;
+        }
+        return b.getPaymentStatus() == PaymentStatus.PENDING
+                || b.getPaymentStatus() == PaymentStatus.PARTIAL
+                || (b.getNetAmount() != null && b.getPaidAmount() != null && b.getNetAmount().compareTo(b.getPaidAmount()) > 0);
+    }
+
     private List<Billing> getAllPendingBills(Long patientId, Long tenantId) {
         return billingRepository.findAllByPatientIdAndTenantId(patientId, tenantId).stream()
-                .filter(b -> b.getPaymentStatus() != PaymentStatus.CANCELLED)
-                .filter(b -> b.getPaymentStatus() == PaymentStatus.PENDING 
-                          || b.getPaymentStatus() == PaymentStatus.PARTIAL 
-                          || (b.getNetAmount() != null && b.getPaidAmount() != null && b.getNetAmount().compareTo(b.getPaidAmount()) > 0))
+                .filter(this::isBillPending)
                 .collect(Collectors.toList());
     }
 
     private List<Billing> getRelevantBillsForSummary(Long patientId, Long tenantId, IpdAdmission admission) {
         if (admission != null) {
-            List<Billing> bills = new ArrayList<>(billingRepository.findByIpdAdmissionId(admission.getId()).stream()
+            List<Billing> bills = new ArrayList<>(billingRepository.findByIpdAdmissionIdAndTenantId(admission.getId(), tenantId).stream()
                     .filter(b -> b.getPaymentStatus() != PaymentStatus.CANCELLED)
                     .collect(Collectors.toList()));
+            LocalDateTime admStart = admission.getAdmissionTime();
+            LocalDateTime admEnd = admission.getStatus() == AdmissionStatus.DISCHARGED ? admission.getActualDischargeTime() : null;
             List<Billing> opdBills = billingRepository.findAllByPatientIdAndTenantId(patientId, tenantId).stream()
                     .filter(b -> b.getIpdAdmission() == null && b.getPaymentStatus() != PaymentStatus.CANCELLED)
+                    .filter(b -> {
+                        // Always show unpaid/partial OPD dues; for already-paid OPD bills, only include those from this admission window
+                        if (isBillPending(b)) {
+                            return true;
+                        }
+                        if (admStart == null || b.getCreatedAt() == null) {
+                            return false;
+                        }
+                        boolean afterStart = !b.getCreatedAt().isBefore(admStart);
+                        boolean beforeEnd = admEnd == null || !b.getCreatedAt().isAfter(admEnd);
+                        return afterStart && beforeEnd;
+                    })
                     .collect(Collectors.toList());
             bills.addAll(opdBills);
             return bills;
         }
-        List<Billing> allBills = billingRepository.findAllByPatientIdAndTenantId(patientId, tenantId);
-        return allBills.stream()
+        List<Billing> allBills = billingRepository.findAllByPatientIdAndTenantId(patientId, tenantId).stream()
                 .filter(b -> b.getPaymentStatus() != PaymentStatus.CANCELLED)
                 .sorted(Comparator.comparing(Billing::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder())))
                 .collect(Collectors.toList());
+        // For returning OPD-only patients, keep old paid visits out of the active running bill
+        List<Billing> pending = allBills.stream().filter(this::isBillPending).collect(Collectors.toList());
+        if (!pending.isEmpty()) {
+            return pending;
+        }
+        if (allBills.isEmpty()) {
+            return allBills;
+        }
+        // No open dues: return only the latest bill so receipts/summaries still work cleanly
+        return List.of(allBills.get(allBills.size() - 1));
     }
 
     private Billing getPrimaryBill(Long patientId, Long tenantId, IpdAdmission admission) {
@@ -98,8 +135,11 @@ public class IpdBillingService {
             return billingRepository.findByIpdAdmissionIdAndTenantId(admission.getId(), tenantId)
                     .orElseThrow(() -> new ResourceNotFoundException("Running Bill", "admissionId", admission.getId()));
         } else {
-            List<Billing> bills = getAllPendingBills(patientId, tenantId);
-            if (bills.isEmpty()) {
+            List<Billing> openOpdBills = getAllPendingBills(patientId, tenantId).stream()
+                    .filter(b -> b.getIpdAdmission() == null)
+                    .sorted(Comparator.comparing(Billing::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder())))
+                    .collect(Collectors.toList());
+            if (openOpdBills.isEmpty()) {
                 Patient patient = patientRepository.findByIdAndTenantId(patientId, tenantId)
                         .orElseThrow(() -> new ResourceNotFoundException("Patient", "id", patientId));
                 Billing b = Billing.builder()
@@ -114,7 +154,7 @@ public class IpdBillingService {
                 b.setTenantId(tenantId);
                 return billingRepository.save(b);
             }
-            return bills.get(0); // Use the most recent pending bill as primary
+            return openOpdBills.get(0); // Use the most recent pending OPD bill (never a discharged IPD bill)
         }
     }
 
@@ -140,7 +180,9 @@ public class IpdBillingService {
     public Map<String, Object> addCharge(Long patientId, IpdChargeRequest req) {
         Long tenantId = TenantContext.getTenantId();
 
-        IpdAdmission admission = getActiveAdmission(patientId, tenantId);
+        // Only attach new charges to an IPD bill if the patient is currently ADMITTED;
+        // returning OPD patients always get an open/new OPD bill (never an old discharged IPD bill).
+        IpdAdmission admission = getCurrentlyAdmittedAdmission(patientId, tenantId);
         Billing bill = getPrimaryBill(patientId, tenantId, admission);
 
         if (bill.getRemarks() != null && bill.getRemarks().startsWith("FROZEN")) {
