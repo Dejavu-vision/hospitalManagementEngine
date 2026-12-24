@@ -290,6 +290,10 @@ public class IpdBillingService {
         }
 
         if (discount != null) {
+            BigDecimal itemGross = item.getAmount().multiply(BigDecimal.valueOf(item.getQuantity()));
+            if (discount.compareTo(BigDecimal.ZERO) < 0 || discount.compareTo(itemGross) > 0) {
+                throw new IllegalArgumentException("Discount must be between ₹0 and ₹" + itemGross);
+            }
             item.setDiscount(discount);
             billingItemRepository.save(item);
         }
@@ -327,7 +331,6 @@ public class IpdBillingService {
         billingItemRepository.save(item);
 
         // Accumulate in the bill's paidAmount as well
-        bill.setPaidAmount((bill.getPaidAmount() != null ? bill.getPaidAmount() : BigDecimal.ZERO).add(actualPayment));
         PaymentMethod pm = PaymentMethod.CASH;
         if (paymentMethodStr != null) {
             try {
@@ -337,9 +340,7 @@ public class IpdBillingService {
                 bill.setPaymentMethod(PaymentMethod.CASH);
             }
         }
-        recalcNet(bill);
-        billingRepository.save(bill);
-
+        // Save Payment BEFORE recalcNet so the new payment is included in the ledger recalculation
         Long collectedById = getCurrentUserId();
         if (actualPayment.compareTo(BigDecimal.ZERO) > 0) {
             Payment payment = Payment.builder()
@@ -353,6 +354,8 @@ public class IpdBillingService {
             payment.setTenantId(tenantId);
             paymentRepository.save(payment);
         }
+        recalcNet(bill);
+        billingRepository.save(bill);
 
         // Recalculate patient financial account so outstanding balance stays fresh
         accountService.recalculateAccountStatus(bill.getPatient(), tenantId);
@@ -438,7 +441,7 @@ public class IpdBillingService {
         }
 
         // Recalculate patient financial account
-        Patient patient = patientRepository.findById(patientId).orElse(null);
+        Patient patient = patientRepository.findByIdAndTenantId(patientId, tenantId).orElse(null);
         if (patient != null) {
             accountService.recalculateAccountStatus(patient, tenantId);
         }
@@ -532,33 +535,29 @@ public class IpdBillingService {
                 .findFirst()
                 .orElseThrow(() -> new ResourceNotFoundException("BillingItem", "id", itemId));
 
-        if (toUpdate.getItemType() != BillingItemType.BED_CHARGE) {
-            throw new IllegalArgumentException("Only bed charge rows can have their bed edited.");
+        if (toUpdate.getItemType() != BillingItemType.BED_CHARGE && toUpdate.getItemType() != BillingItemType.ICU_CHARGE) {
+            throw new IllegalArgumentException("Only bed or ICU charge rows can have their bed edited.");
         }
 
-        Bed newBed = bedRepository.findById(newBedId)
+        Bed newBed = bedRepository.findByIdAndTenantId(newBedId, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Bed", "id", newBedId));
-
-        if (!newBed.getTenantId().equals(tenantId)) {
-            throw new IllegalArgumentException("Bed does not belong to this tenant.");
-        }
 
         // Resolve new price from Service Catalog
         BigDecimal oldItemTotal = toUpdate.getAmount().multiply(BigDecimal.valueOf(toUpdate.getQuantity()));
         BigDecimal newUnitPrice = catalogResolver.resolveBedCharge(newBed.getRoom().getRoomType(), tenantId).getPrice();
         BigDecimal newItemTotal = newUnitPrice.multiply(BigDecimal.valueOf(toUpdate.getQuantity()));
 
-        // Parse date from old description if present
-        String originalDesc = toUpdate.getDescription();
-        String dateStr = "";
-        int onIdx = originalDesc.lastIndexOf(" on ");
-        if (onIdx != -1) {
-            dateStr = originalDesc.substring(onIdx);
-        } else {
-            dateStr = " on " + LocalDate.now();
-        }
+        // Preserve original ISO date marker (supports both "(Day N - YYYY-MM-DD)" and " on YYYY-MM-DD")
+        String originalDesc = toUpdate.getDescription() != null ? toUpdate.getDescription() : "";
+        java.util.regex.Matcher dateMatcher = java.util.regex.Pattern.compile("(\\d{4}-\\d{2}-\\d{2})").matcher(originalDesc);
+        String preservedDate = dateMatcher.find() ? dateMatcher.group(1) : LocalDate.now().toString();
 
-        toUpdate.setDescription("Daily Bed Charge (" + newBed.getBedNumber() + ")" + dateStr);
+        com.curamatrix.hsm.enums.BedType newRoomType = newBed.getRoom() != null ? newBed.getRoom().getRoomType() : null;
+        BillingItemType newType = (newRoomType == com.curamatrix.hsm.enums.BedType.ICU
+                || newRoomType == com.curamatrix.hsm.enums.BedType.NICU)
+                ? BillingItemType.ICU_CHARGE : BillingItemType.BED_CHARGE;
+        toUpdate.setItemType(newType);
+        toUpdate.setDescription("Daily Bed Charge (" + newBed.getBedNumber() + ") on " + preservedDate);
         toUpdate.setAmount(newUnitPrice);
 
         bill.setTotalAmount(bill.getTotalAmount().subtract(oldItemTotal).add(newItemTotal));

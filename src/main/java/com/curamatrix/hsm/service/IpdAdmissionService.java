@@ -260,6 +260,12 @@ public class IpdAdmissionService {
                 .orElseThrow(() -> new ResourceNotFoundException("Admission", "id", admissionId));
 
         if (admission.getStatus() == AdmissionStatus.DISCHARGED) {
+            // Allow saving/updating the clinical Discharge Summary after billing already discharged the patient
+            if (dischargeSummary != null && !dischargeSummary.isBlank()) {
+                admission.setDischargeSummary(dischargeSummary);
+                admission = admissionRepository.save(admission);
+                return mapToResponse(admission, null);
+            }
             throw new InvalidStateTransitionException("Admission", admission.getStatus().name(), "DISCHARGED");
         }
 
@@ -856,6 +862,8 @@ public class IpdAdmissionService {
                 .status(admission.getStatus())
                 .admissionTime(admission.getAdmissionTime())
                 .expectedDischargeTime(admission.getExpectedDischargeTime())
+                .actualDischargeTime(admission.getActualDischargeTime())
+                .dischargeSummary(admission.getDischargeSummary())
                 .depositAmount(admission.getDepositAmount())
                 .preAuthId(admission.getPreAuthId());
 

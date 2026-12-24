@@ -23,6 +23,8 @@ public class AdmissionResponse {
     private AdmissionStatus status;
     private LocalDateTime admissionTime;
     private LocalDateTime expectedDischargeTime;
+    private LocalDateTime actualDischargeTime;
+    private String dischargeSummary;
 
     // Current bed details
     private Long currentBedId;
