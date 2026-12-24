@@ -89,12 +89,14 @@ public class BedChargeEngine {
         runningBill = billingRepository.findByIdAndTenantIdForUpdate(runningBill.getId(), allocation.getTenantId())
                 .orElse(runningBill);
 
-        // Idempotency guard: skip if today's bed charge was already posted for this date
+        // Idempotency guard: skip if today's bed/ICU charge was already posted
+        // (checks both description date marker and item creation date to protect legacy Day-1 items)
         String dateMarker = today.toString();
         boolean alreadyBilledToday = runningBill.getItems().stream()
-                .anyMatch(item -> item.getItemType() == BillingItemType.BED_CHARGE
-                        && item.getDescription() != null
-                        && item.getDescription().contains(dateMarker));
+                .filter(item -> item.getItemType() == BillingItemType.BED_CHARGE
+                        || item.getItemType() == BillingItemType.ICU_CHARGE)
+                .anyMatch(item -> (item.getDescription() != null && item.getDescription().contains(dateMarker))
+                        || (item.getCreatedAt() != null && item.getCreatedAt().toLocalDate().equals(today)));
         if (alreadyBilledToday) {
             log.debug("Bed charge already billed for Admission {} on {}", allocation.getAdmission().getId(), dateMarker);
             return false;
@@ -113,22 +115,64 @@ public class BedChargeEngine {
             if (stayDays < 1) stayDays = 1;
         }
 
+        com.curamatrix.hsm.enums.BedType roomType = allocation.getBed().getRoom() != null
+                ? allocation.getBed().getRoom().getRoomType() : null;
+        BillingItemType bedItemType = (roomType == com.curamatrix.hsm.enums.BedType.ICU
+                || roomType == com.curamatrix.hsm.enums.BedType.NICU)
+                ? BillingItemType.ICU_CHARGE : BillingItemType.BED_CHARGE;
+
         BillingItem chargeItem = BillingItem.builder()
                 .description("Bed Charge - " + allocation.getBed().getBedNumber() + " (Day " + stayDays + " - " + dateMarker + ")")
                 .amount(dailyPrice)
                 .quantity(1)
-                .itemType(BillingItemType.BED_CHARGE)
+                .itemType(bedItemType)
                 .billing(runningBill)
                 .build();
 
         runningBill.getItems().add(chargeItem);
+        BigDecimal addedTotal = dailyPrice;
 
-        BigDecimal newTotal = runningBill.getTotalAmount().add(dailyPrice);
+        // Auto-post daily Nursing & Diet charges when configured in Service Catalog snapshot
+        BigDecimal nursingRate = allocation.getNursingChargeAtTime();
+        if (nursingRate != null && nursingRate.compareTo(BigDecimal.ZERO) > 0) {
+            boolean nursingAlreadyBilled = runningBill.getItems().stream()
+                    .filter(i -> i.getItemType() == BillingItemType.NURSING_CHARGE)
+                    .anyMatch(i -> i.getDescription() != null && i.getDescription().contains(dateMarker));
+            if (!nursingAlreadyBilled) {
+                runningBill.getItems().add(BillingItem.builder()
+                        .description("Daily Nursing Charge (Day " + stayDays + " - " + dateMarker + ")")
+                        .amount(nursingRate)
+                        .quantity(1)
+                        .itemType(BillingItemType.NURSING_CHARGE)
+                        .billing(runningBill)
+                        .build());
+                addedTotal = addedTotal.add(nursingRate);
+            }
+        }
+        BigDecimal dietRate = allocation.getDietChargeAtTime();
+        if (dietRate != null && dietRate.compareTo(BigDecimal.ZERO) > 0) {
+            boolean dietAlreadyBilled = runningBill.getItems().stream()
+                    .filter(i -> i.getItemType() == BillingItemType.DIET_CHARGE)
+                    .anyMatch(i -> i.getDescription() != null && i.getDescription().contains(dateMarker));
+            if (!dietAlreadyBilled) {
+                runningBill.getItems().add(BillingItem.builder()
+                        .description("Daily Diet Charge (Day " + stayDays + " - " + dateMarker + ")")
+                        .amount(dietRate)
+                        .quantity(1)
+                        .itemType(BillingItemType.DIET_CHARGE)
+                        .billing(runningBill)
+                        .build());
+                addedTotal = addedTotal.add(dietRate);
+            }
+        }
+
+        BigDecimal newTotal = runningBill.getTotalAmount().add(addedTotal);
         runningBill.setTotalAmount(newTotal);
 
         BigDecimal discount = runningBill.getDiscount() != null ? runningBill.getDiscount() : BigDecimal.ZERO;
+        BigDecimal insuranceAdj = runningBill.getInsuranceAdjustment() != null ? runningBill.getInsuranceAdjustment() : BigDecimal.ZERO;
         BigDecimal tax = runningBill.getTax() != null ? runningBill.getTax() : BigDecimal.ZERO;
-        BigDecimal netAmount = newTotal.subtract(discount).add(tax);
+        BigDecimal netAmount = newTotal.subtract(discount).subtract(insuranceAdj).add(tax).max(BigDecimal.ZERO);
         runningBill.setNetAmount(netAmount);
 
         billingRepository.save(runningBill);

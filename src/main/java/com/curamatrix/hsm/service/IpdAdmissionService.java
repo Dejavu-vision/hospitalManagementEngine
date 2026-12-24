@@ -36,9 +36,24 @@ public class IpdAdmissionService {
     private final DoctorRepository doctorRepository;
     private final AppointmentRepository appointmentRepository;
     private final BillingRepository billingRepository;
+    private final PaymentRepository paymentRepository;
+    private final UserRepository userRepository;
     private final PreAuthRequestRepository preAuthRequestRepository;
     private final CatalogResolverService catalogResolver;
     private final TenantRepository tenantRepository;
+
+    private Long getCurrentUserId() {
+        try {
+            org.springframework.security.core.Authentication auth =
+                    org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+            if (auth != null && auth.getName() != null) {
+                return userRepository.findByEmail(auth.getName()).map(User::getId).orElse(null);
+            }
+        } catch (Exception e) {
+            log.warn("Failed to resolve current user id: {}", e.getMessage());
+        }
+        return null;
+    }
 
 
     @Transactional
@@ -124,15 +139,19 @@ public class IpdAdmissionService {
         ipdBilling.setTenantId(tenantId);
         ipdBilling = billingRepository.save(ipdBilling);
 
-        // Auto-post Day 1 bed charge from catalog snapshot
+        // Auto-post Day 1 bed charge from catalog snapshot (include ISO date for reliable idempotency)
         BigDecimal bedRate = allocation.getDailyPriceAtTime();
+        String todayStr = LocalDate.now().toString();
         if (bedRate != null && bedRate.compareTo(BigDecimal.ZERO) > 0) {
+            BedType roomType = bed.getRoom() != null ? bed.getRoom().getRoomType() : null;
+            BillingItemType day1Type = (roomType == BedType.ICU || roomType == BedType.NICU)
+                    ? BillingItemType.ICU_CHARGE : BillingItemType.BED_CHARGE;
             BillingItem bedCharge = BillingItem.builder()
                     .billing(ipdBilling)
-                    .description("Bed Charge - " + bed.getBedNumber() + " (Day 1)")
+                    .description("Bed Charge - " + bed.getBedNumber() + " (Day 1 - " + todayStr + ")")
                     .amount(bedRate)
                     .quantity(1)
-                    .itemType(BillingItemType.BED_CHARGE)
+                    .itemType(day1Type)
                     .build();
             ipdBilling.getItems().add(bedCharge);
             ipdBilling.setTotalAmount(bedRate);
@@ -141,20 +160,42 @@ public class IpdAdmissionService {
             log.info("Auto-posted Day 1 bed charge ₹{} for admission {}", bedRate, admNumber);
         }
 
-        // Add deposit billing item if deposit > 0
+        // Record admission deposit both as a DEPOSIT line item and as an immutable Payment ledger row
         if (request.getDepositAmount() != null && request.getDepositAmount().compareTo(BigDecimal.ZERO) > 0) {
+            BigDecimal depositAmt = request.getDepositAmount();
+            PaymentMethod depositMethod = request.getPaymentMethod() != null ? request.getPaymentMethod() : PaymentMethod.CASH;
             BillingItem depositItem = BillingItem.builder()
                     .billing(ipdBilling)
                     .description("Admission Deposit")
-                    .amount(request.getDepositAmount())
+                    .amount(depositAmt)
                     .quantity(1)
                     .itemType(BillingItemType.DEPOSIT)
+                    .paymentStatus(PaymentStatus.PAID)
+                    .paidAmount(depositAmt)
                     .build();
             ipdBilling.getItems().add(depositItem);
-            // Keep totalAmount as-is (bed charge already set it); only update paidAmount
-            ipdBilling.setPaidAmount(request.getDepositAmount());
-            ipdBilling.setPaymentStatus(PaymentStatus.PARTIAL); // deposit received, bill not settled
-            billingRepository.save(ipdBilling);
+            ipdBilling.setPaidAmount(depositAmt);
+            ipdBilling.setPaymentMethod(depositMethod);
+            if (ipdBilling.getNetAmount().compareTo(BigDecimal.ZERO) > 0
+                    && depositAmt.compareTo(ipdBilling.getNetAmount()) >= 0) {
+                ipdBilling.setPaymentStatus(PaymentStatus.PAID);
+                ipdBilling.setPaidAt(LocalDateTime.now());
+            } else {
+                ipdBilling.setPaymentStatus(PaymentStatus.PARTIAL);
+            }
+            ipdBilling = billingRepository.save(ipdBilling);
+
+            Payment depositPayment = Payment.builder()
+                    .patient(patient)
+                    .billing(ipdBilling)
+                    .amount(depositAmt)
+                    .method(depositMethod)
+                    .referenceNumber("ADM-DEPOSIT-" + admNumber)
+                    .receiptNumber("RCPT-ADM-" + admNumber)
+                    .collectedById(getCurrentUserId())
+                    .build();
+            depositPayment.setTenantId(tenantId);
+            paymentRepository.save(depositPayment);
         }
 
         // Link pre-auth to this admission if provided
@@ -220,6 +261,18 @@ public class IpdAdmissionService {
 
         if (admission.getStatus() == AdmissionStatus.DISCHARGED) {
             throw new InvalidStateTransitionException("Admission", admission.getStatus().name(), "DISCHARGED");
+        }
+
+        // Prevent discharging with an unpaid running bill balance
+        Billing runningBill = billingRepository.findByIpdAdmissionIdAndTenantId(admissionId, tenantId).orElse(null);
+        if (runningBill != null && runningBill.getPaymentStatus() != PaymentStatus.CANCELLED) {
+            BigDecimal net = runningBill.getNetAmount() != null ? runningBill.getNetAmount() : BigDecimal.ZERO;
+            BigDecimal paid = runningBill.getPaidAmount() != null ? runningBill.getPaidAmount() : BigDecimal.ZERO;
+            BigDecimal due = net.subtract(paid);
+            if (due.compareTo(BigDecimal.ZERO) > 0) {
+                throw new IllegalStateException("Cannot discharge patient with unpaid bill balance of ₹" + due
+                        + ". Please complete final settlement first.");
+            }
         }
 
         // Close the Bed Allocation
@@ -630,10 +683,11 @@ public class IpdAdmissionService {
 
     @Transactional(readOnly = true)
     public Map<String, Object> getAdmissionBilling(Long admissionId) {
-        IpdAdmission admission = admissionRepository.findById(admissionId)
+        Long tenantId = TenantContext.getTenantId();
+        IpdAdmission admission = admissionRepository.findByIdAndTenantId(admissionId, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Admission", "id", admissionId));
 
-        Billing billing = billingRepository.findByIpdAdmissionId(admissionId).orElse(null);
+        Billing billing = billingRepository.findByIpdAdmissionIdAndTenantId(admissionId, tenantId).orElse(null);
         if (billing == null) {
             Map<String, Object> empty = new LinkedHashMap<>();
             empty.put("admissionId", admissionId);
@@ -711,48 +765,65 @@ public class IpdAdmissionService {
         newBed.setStatus(BedStatus.OCCUPIED);
         bedRepository.save(newBed);
 
-        // 6. Create new allocation
+        // 6. Create new allocation (preserve nursing & diet charge snapshots)
         BigDecimal newDailyPrice = catalogResolver.resolveBedCharge(newBed.getRoom().getRoomType(), tenantId).getPrice();
+        BigDecimal nursingRate = catalogResolver.resolveOptional("NURSING_CHARGE", tenantId)
+                .map(HospitalService::getPrice).orElse(activeAlloc.getNursingChargeAtTime());
+        BigDecimal dietRate = catalogResolver.resolveOptional("DIET_CHARGE", tenantId)
+                .map(HospitalService::getPrice).orElse(activeAlloc.getDietChargeAtTime());
         BedAllocation newAlloc = BedAllocation.builder()
                 .admission(admission)
                 .bed(newBed)
                 .startTime(LocalDateTime.now())
                 .isCurrent(true)
                 .dailyPriceAtTime(newDailyPrice)
-                .nursingChargeAtTime(null)
-                .dietChargeAtTime(null)
+                .nursingChargeAtTime(nursingRate)
+                .dietChargeAtTime(dietRate)
                 .build();
         newAlloc.setTenantId(tenantId);
         allocationRepository.save(newAlloc);
 
         // 7. Post explicit Bed Transfer record & price adjustment on Running Bill
-        Billing runningBill = billingRepository.findByIpdAdmissionId(admissionId).orElse(null);
+        // Higher Category Rule: compare against the highest bed charge already billed TODAY
+        // so same-day downgrade -> upgrade never double-charges.
+        Billing runningBill = billingRepository.findByIpdAdmissionIdAndTenantId(admissionId, tenantId).orElse(null);
         if (runningBill != null && runningBill.getPaymentStatus() != PaymentStatus.PAID) {
+            LocalDate today = LocalDate.now();
+            String todayStr = today.toString();
+            BigDecimal billedToday = runningBill.getItems().stream()
+                    .filter(i -> i.getItemType() == BillingItemType.BED_CHARGE || i.getItemType() == BillingItemType.ICU_CHARGE)
+                    .filter(i -> (i.getDescription() != null && i.getDescription().contains(todayStr))
+                            || (i.getCreatedAt() != null && i.getCreatedAt().toLocalDate().equals(today)))
+                    .map(i -> (i.getAmount() != null ? i.getAmount() : BigDecimal.ZERO)
+                            .multiply(BigDecimal.valueOf(i.getQuantity() != null ? i.getQuantity() : 1)))
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+            BigDecimal oldDailyPrice = activeAlloc.getDailyPriceAtTime() != null ? activeAlloc.getDailyPriceAtTime() : BigDecimal.ZERO;
+            BigDecimal baselineToday = billedToday.compareTo(oldDailyPrice) > 0 ? billedToday : oldDailyPrice;
             BigDecimal differential = BigDecimal.ZERO;
             String itemDesc;
-            BigDecimal oldDailyPrice = activeAlloc.getDailyPriceAtTime() != null ? activeAlloc.getDailyPriceAtTime() : BigDecimal.ZERO;
 
-            if (newDailyPrice != null && newDailyPrice.compareTo(oldDailyPrice) > 0) {
-                // Upgraded to higher ward category (Higher Category Rule)
-                differential = newDailyPrice.subtract(oldDailyPrice);
-                itemDesc = "Bed Upgrade: " + oldBed.getBedNumber() + " → " + newBed.getBedNumber() 
-                        + " (" + newBed.getRoom().getRoomType() + ") [Rate diff: ₹" + differential + "]";
+            if (newDailyPrice != null && newDailyPrice.compareTo(baselineToday) > 0) {
+                differential = newDailyPrice.subtract(baselineToday);
+                itemDesc = "Bed Upgrade: " + oldBed.getBedNumber() + " → " + newBed.getBedNumber()
+                        + " (" + newBed.getRoom().getRoomType() + ") on " + todayStr + " [Rate diff: ₹" + differential + "]";
             } else if (newDailyPrice != null && newDailyPrice.compareTo(oldDailyPrice) < 0) {
-                // Stepped down to lower ward category
-                itemDesc = "Bed Step-Down: " + oldBed.getBedNumber() + " → " + newBed.getBedNumber() 
-                        + " (" + newBed.getRoom().getRoomType() + ") [Effective next cycle: ₹" + newDailyPrice + "/d]";
+                itemDesc = "Bed Step-Down: " + oldBed.getBedNumber() + " → " + newBed.getBedNumber()
+                        + " (" + newBed.getRoom().getRoomType() + ") on " + todayStr + " [Effective next cycle: ₹" + newDailyPrice + "/d]";
             } else {
-                // Lateral shift (same room rate)
-                itemDesc = "Bed Transfer: " + oldBed.getBedNumber() + " → " + newBed.getBedNumber() 
-                        + " (" + newBed.getRoom().getRoomType() + ") on " + LocalDate.now();
+                itemDesc = "Bed Transfer: " + oldBed.getBedNumber() + " → " + newBed.getBedNumber()
+                        + " (" + newBed.getRoom().getRoomType() + ") on " + todayStr;
             }
 
+            BedType newRoomType = newBed.getRoom() != null ? newBed.getRoom().getRoomType() : null;
+            BillingItemType transferItemType = (newRoomType == BedType.ICU || newRoomType == BedType.NICU)
+                    ? BillingItemType.ICU_CHARGE : BillingItemType.BED_CHARGE;
             BillingItem transferItem = BillingItem.builder()
                     .billing(runningBill)
                     .description(itemDesc)
                     .amount(differential)
                     .quantity(1)
-                    .itemType(BillingItemType.BED_CHARGE)
+                    .itemType(transferItemType)
                     .build();
             runningBill.getItems().add(transferItem);
 
@@ -760,8 +831,10 @@ public class IpdAdmissionService {
             runningBill.setTotalAmount(newTotal);
 
             BigDecimal discount = runningBill.getDiscount() != null ? runningBill.getDiscount() : BigDecimal.ZERO;
+            BigDecimal insuranceAdj = runningBill.getInsuranceAdjustment() != null ? runningBill.getInsuranceAdjustment() : BigDecimal.ZERO;
             BigDecimal tax = runningBill.getTax() != null ? runningBill.getTax() : BigDecimal.ZERO;
-            runningBill.setNetAmount(newTotal.subtract(discount).add(tax));
+            BigDecimal newNet = newTotal.subtract(discount).subtract(insuranceAdj).add(tax).max(BigDecimal.ZERO);
+            runningBill.setNetAmount(newNet);
             billingRepository.save(runningBill);
             log.info("Posted bed transfer line item '{}' (₹{}) for admission {}", itemDesc, differential, admission.getAdmissionNumber());
         }

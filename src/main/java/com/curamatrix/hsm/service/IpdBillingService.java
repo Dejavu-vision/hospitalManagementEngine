@@ -95,12 +95,12 @@ public class IpdBillingService {
 
     private Billing getPrimaryBill(Long patientId, Long tenantId, IpdAdmission admission) {
         if (admission != null) {
-            return billingRepository.findByIpdAdmissionId(admission.getId())
+            return billingRepository.findByIpdAdmissionIdAndTenantId(admission.getId(), tenantId)
                     .orElseThrow(() -> new ResourceNotFoundException("Running Bill", "admissionId", admission.getId()));
         } else {
             List<Billing> bills = getAllPendingBills(patientId, tenantId);
             if (bills.isEmpty()) {
-                Patient patient = patientRepository.findById(patientId)
+                Patient patient = patientRepository.findByIdAndTenantId(patientId, tenantId)
                         .orElseThrow(() -> new ResourceNotFoundException("Patient", "id", patientId));
                 Billing b = Billing.builder()
                         .patient(patient)
@@ -143,9 +143,18 @@ public class IpdBillingService {
         IpdAdmission admission = getActiveAdmission(patientId, tenantId);
         Billing bill = getPrimaryBill(patientId, tenantId, admission);
 
+        if (bill.getRemarks() != null && bill.getRemarks().startsWith("FROZEN")) {
+            throw new InvalidStateTransitionException("Billing", "FROZEN", "ADD_CHARGE");
+        }
+        if (req.getUnitPrice() == null || req.getUnitPrice().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Charge unit price must be greater than zero");
+        }
+        int qty = req.getQuantity() != null ? req.getQuantity() : 1;
+        if (qty <= 0) {
+            throw new IllegalArgumentException("Charge quantity must be greater than zero");
+        }
 
         BillingItemType itemType = mapChargeCategory(req.getChargeCategory());
-        int qty = req.getQuantity() != null ? req.getQuantity() : 1;
         BigDecimal total = req.getUnitPrice().multiply(BigDecimal.valueOf(qty));
 
         Department dept = req.getDepartmentId() != null ? 
@@ -188,12 +197,9 @@ public class IpdBillingService {
             item.setPaidAmount(BigDecimal.ZERO);
         }
         item = billingItemRepository.save(item);
-
         bill.getItems().add(item);
-        bill.setTotalAmount(bill.getTotalAmount().add(total));
-        recalcNet(bill);
-        billingRepository.save(bill);
 
+        // Save Payment BEFORE recalcNet so the new payment is included in the ledger recalculation
         if (payNow && actualPaid.compareTo(BigDecimal.ZERO) > 0) {
             Long collectedById = getCurrentUserId();
             PaymentMethod pm = PaymentMethod.CASH;
@@ -215,6 +221,10 @@ public class IpdBillingService {
             payment.setTenantId(tenantId);
             paymentRepository.save(payment);
         }
+
+        bill.setTotalAmount(bill.getTotalAmount().add(total));
+        recalcNet(bill);
+        billingRepository.save(bill);
 
         log.info("Charge added for patient {}: {} x{} = ₹{}", patientId, req.getDescription(), qty, total);
 
@@ -418,15 +428,11 @@ public class IpdBillingService {
                 .orElseThrow(() -> new ResourceNotFoundException("BillingItem", "id", itemId));
 
         if (bill.getPaymentStatus() == PaymentStatus.PAID) {
-            throw new RuntimeException("Cannot remove charge: this bill is already paid");
-        }
-
-        if (bill.getPaidAmount() != null && bill.getPaidAmount().compareTo(BigDecimal.ZERO) > 0) {
-            throw new RuntimeException("Cannot remove charge: this bill already has payments recorded");
+            throw new IllegalStateException("Cannot remove charge: this bill is already paid");
         }
 
         if (bill.getRemarks() != null && bill.getRemarks().startsWith("FROZEN")) {
-            throw new RuntimeException("Cannot remove charge: the bill is frozen. Unfreeze it first before modifying charges.");
+            throw new InvalidStateTransitionException("Billing", "FROZEN", "REMOVE_CHARGE");
         }
 
         BillingItem toRemove = bill.getItems().stream()
@@ -434,19 +440,25 @@ public class IpdBillingService {
                 .findFirst()
                 .orElseThrow(() -> new ResourceNotFoundException("BillingItem", "id", itemId));
 
-        if (toRemove.getPaidAmount() != null && toRemove.getPaidAmount().compareTo(BigDecimal.ZERO) > 0) {
-            throw new RuntimeException("Cannot remove charge: payments have already been collected for this item");
+        if (toRemove.getItemType() == BillingItemType.DEPOSIT) {
+            throw new IllegalStateException("Cannot remove an admission deposit line item");
         }
 
-
+        if (toRemove.getPaidAmount() != null && toRemove.getPaidAmount().compareTo(BigDecimal.ZERO) > 0) {
+            throw new IllegalStateException("Cannot remove charge: payments have already been collected for this item");
+        }
 
         BigDecimal itemTotal = toRemove.getAmount().multiply(BigDecimal.valueOf(toRemove.getQuantity()));
+        Long removedById = getCurrentUserId();
+        String removedDesc = toRemove.getDescription();
+        BillingItemType removedType = toRemove.getItemType();
         bill.getItems().remove(toRemove);
-        bill.setTotalAmount(bill.getTotalAmount().subtract(itemTotal));
+        bill.setTotalAmount(bill.getTotalAmount().subtract(itemTotal).max(BigDecimal.ZERO));
         recalcNet(bill);
         billingRepository.save(bill);
 
-        log.info("Charge {} removed for patient {}", itemId, patientId);
+        log.info("AUDIT REMOVE_CHARGE tenant={} patient={} bill={} itemId={} type={} desc='{}' amount={} removedByUserId={}",
+                tenantId, patientId, bill.getId(), itemId, removedType, removedDesc, itemTotal, removedById);
 
         PreAuthRequest preAuth = admission != null ? loadPreAuth(admission.getId(), tenantId) : null;
         BedAllocation currentAllocation = admission != null ? allocationRepository
@@ -725,7 +737,14 @@ public class IpdBillingService {
         IpdAdmission admission = getActiveAdmission(patientId, tenantId);
         List<Billing> pendingBills = getAllPendingBills(patientId, tenantId);
 
-        // Discount approval block removed to allow receptionist to settle the bill immediately.
+        // Enforce pending admin discount approval before final settlement
+        boolean hasUnapprovedDiscount = pendingBills.stream()
+                .anyMatch(b -> b.getDiscount() != null
+                        && b.getDiscount().compareTo(BigDecimal.ZERO) > 0
+                        && Boolean.FALSE.equals(b.getDiscountApproved()));
+        if (hasUnapprovedDiscount) {
+            throw new IllegalStateException("Cannot complete final settlement while a discount is pending admin approval.");
+        }
 
 
 
@@ -769,35 +788,26 @@ public class IpdBillingService {
             }
         }
 
-        BigDecimal remainingPayment = req.getAmount() != null && req.getAmount().compareTo(BigDecimal.ZERO) > 0 
-                ? req.getAmount() 
+        BigDecimal remainingPayment = req.getAmount() != null && req.getAmount().compareTo(BigDecimal.ZERO) > 0
+                ? req.getAmount()
                 : BigDecimal.ZERO;
-        boolean isFullSettlement = req.getAmount() != null && req.getAmount().compareTo(BigDecimal.ZERO) > 0;
 
         BigDecimal totalCharges = BigDecimal.ZERO;
         BigDecimal totalPaid = BigDecimal.ZERO;
+        BigDecimal totalOutstandingAfter = BigDecimal.ZERO;
+        boolean hasLegacyDepositOnly = false;
 
-        // Finalize and distribute payments across all pending bills
+        // Finalize and distribute payments accurately across all pending bills
         for (Billing bill : pendingBills) {
             BigDecimal billNet = bill.getNetAmount() != null ? bill.getNetAmount() : (bill.getTotalAmount() != null ? bill.getTotalAmount() : BigDecimal.ZERO);
             BigDecimal currentPaid = bill.getPaidAmount() != null ? bill.getPaidAmount() : BigDecimal.ZERO;
-            BigDecimal billDue = billNet.subtract(currentPaid);
-            if (billDue.compareTo(BigDecimal.ZERO) < 0) {
-                billDue = BigDecimal.ZERO;
-            }
+            BigDecimal billDue = billNet.subtract(currentPaid).max(BigDecimal.ZERO);
 
             BigDecimal paymentForBill = BigDecimal.ZERO;
-            if (remainingPayment.compareTo(BigDecimal.ZERO) > 0) {
+            if (remainingPayment.compareTo(BigDecimal.ZERO) > 0 && billDue.compareTo(BigDecimal.ZERO) > 0) {
                 paymentForBill = remainingPayment.min(billDue);
                 remainingPayment = remainingPayment.subtract(paymentForBill);
             }
-
-            BigDecimal finalBillPaid = currentPaid.add(paymentForBill);
-            if (isFullSettlement && finalBillPaid.compareTo(billNet) < 0) {
-                // In full settlement mode, ensure bill's paidAmount matches net
-                finalBillPaid = billNet;
-            }
-            bill.setPaidAmount(finalBillPaid);
 
             if (paymentForBill.compareTo(BigDecimal.ZERO) > 0) {
                 Payment payment = Payment.builder()
@@ -810,32 +820,29 @@ public class IpdBillingService {
                         .build();
                 payment.setTenantId(tenantId);
                 paymentRepository.save(payment);
+                bill.setPaymentMethod(pm);
             }
 
-            // Mark all items as PAID
-            if (bill.getItems() != null) {
-                for (BillingItem item : bill.getItems()) {
-                    if (item.getPaymentStatus() != PaymentStatus.PAID) {
-                        BigDecimal itemTotal = item.getAmount().multiply(BigDecimal.valueOf(item.getQuantity()));
-                        item.setPaymentStatus(PaymentStatus.PAID);
-                        item.setPaidAmount(itemTotal);
-                        billingItemRepository.save(item);
-                    }
-                }
+            // Recalculate totals, item allocations, and status strictly from actual payments
+            recalcNet(bill);
+            if (bill.getIpdAdmission() != null && bill.getIpdAdmission().getDepositAmount() != null
+                    && bill.getIpdAdmission().getDepositAmount().compareTo(BigDecimal.ZERO) > 0
+                    && !hasAdmissionDepositPayment(bill.getPatient().getId(), bill.getId(), tenantId)) {
+                hasLegacyDepositOnly = true;
             }
-
-            bill.setPaymentStatus(PaymentStatus.PAID);
-            bill.setPaidAt(LocalDateTime.now());
-            bill.setPaymentMethod(pm);
             billingRepository.save(bill);
 
+            BigDecimal postPaid = bill.getPaidAmount() != null ? bill.getPaidAmount() : BigDecimal.ZERO;
+            BigDecimal postNet = bill.getNetAmount() != null ? bill.getNetAmount() : BigDecimal.ZERO;
+            BigDecimal postDue = postNet.subtract(postPaid).max(BigDecimal.ZERO);
+
             totalCharges = totalCharges.add(bill.getTotalAmount() != null ? bill.getTotalAmount() : BigDecimal.ZERO);
-            totalPaid = totalPaid.add(bill.getPaidAmount() != null ? bill.getPaidAmount() : BigDecimal.ZERO);
+            totalPaid = totalPaid.add(postPaid);
+            totalOutstandingAfter = totalOutstandingAfter.add(postDue);
         }
 
         // If any remaining surplus remains, credit it to primary bill
         if (remainingPayment.compareTo(BigDecimal.ZERO) > 0 && primaryBill != null) {
-            primaryBill.setPaidAmount(primaryBill.getPaidAmount().add(remainingPayment));
             Payment surplusPayment = Payment.builder()
                     .patient(primaryBill.getPatient())
                     .billing(primaryBill)
@@ -846,11 +853,22 @@ public class IpdBillingService {
                     .build();
             surplusPayment.setTenantId(tenantId);
             paymentRepository.save(surplusPayment);
+            recalcNet(primaryBill);
             billingRepository.save(primaryBill);
+            totalPaid = totalPaid.add(remainingPayment);
         }
 
+        if (req.getRefundAmount() != null && req.getRefundAmount().compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("Refund amount cannot be negative");
+        }
         if (req.getRefundAmount() != null && req.getRefundAmount().compareTo(BigDecimal.ZERO) > 0 && primaryBill != null) {
-            primaryBill.setPaidAmount(primaryBill.getPaidAmount().subtract(req.getRefundAmount()));
+            BigDecimal pNet = primaryBill.getNetAmount() != null ? primaryBill.getNetAmount() : BigDecimal.ZERO;
+            BigDecimal pPaid = primaryBill.getPaidAmount() != null ? primaryBill.getPaidAmount() : BigDecimal.ZERO;
+            BigDecimal maxRefundable = pPaid.subtract(pNet).max(BigDecimal.ZERO);
+            if (req.getRefundAmount().compareTo(maxRefundable) > 0) {
+                throw new IllegalArgumentException("Refund amount (₹" + req.getRefundAmount()
+                        + ") exceeds refundable surplus (₹" + maxRefundable + ")");
+            }
             Payment refund = Payment.builder()
                     .patient(primaryBill.getPatient())
                     .billing(primaryBill)
@@ -861,11 +879,15 @@ public class IpdBillingService {
                     .build();
             refund.setTenantId(tenantId);
             paymentRepository.save(refund);
+            recalcNet(primaryBill);
             billingRepository.save(primaryBill);
+            totalPaid = totalPaid.subtract(req.getRefundAmount());
+            log.info("AUDIT REFUND tenant={} patient={} bill={} amount={} method={} byUserId={}",
+                    tenantId, patientId, primaryBill.getId(), req.getRefundAmount(), pm, collectedById);
         }
 
         String bedNumber = null;
-        if (admission != null) {
+        if (admission != null && totalOutstandingAfter.compareTo(BigDecimal.ZERO) <= 0) {
             BedAllocation alloc = allocationRepository
                     .findByAdmissionIdAndIsCurrentTrueAndTenantId(admission.getId(), tenantId).orElse(null);
             if (alloc != null) {
@@ -884,15 +906,20 @@ public class IpdBillingService {
                 admissionRepository.save(admission);
             }
             log.info("IPD final settlement complete for patient {}. Bed {} released.", patientId, bedNumber);
+        } else if (admission != null) {
+            log.info("IPD partial settlement recorded for patient {}. Remaining due ₹{}; patient remains ADMITTED.",
+                    patientId, totalOutstandingAfter);
         } else {
-            log.info("OPD final settlement complete for patient {}.", patientId);
+            log.info("OPD settlement recorded for patient {}. Remaining due ₹{}.", patientId, totalOutstandingAfter);
         }
 
         BigDecimal depositPaid = admission != null && admission.getDepositAmount() != null ? admission.getDepositAmount() : BigDecimal.ZERO;
         BigDecimal balanceCollected = req.getAmount() != null && req.getAmount().compareTo(BigDecimal.ZERO) > 0 ? req.getAmount() : BigDecimal.ZERO;
         BigDecimal refundAmount = req.getRefundAmount() != null ? req.getRefundAmount() : BigDecimal.ZERO;
+        BigDecimal effectiveTotalPaid = hasLegacyDepositOnly ? totalPaid.add(depositPaid) : totalPaid;
 
-        Patient patient = patientRepository.findById(patientId).orElseThrow();
+        Patient patient = patientRepository.findByIdAndTenantId(patientId, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Patient", "id", patientId));
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("patientId", patientId);
@@ -900,15 +927,18 @@ public class IpdBillingService {
         result.put("admissionNumber", admission != null ? admission.getAdmissionNumber() : "OPD");
         result.put("patientName", patient.getFirstName() + " " + patient.getLastName());
         result.put("invoiceNumber", primaryBill.getInvoiceNumber());
-        result.put("status", admission != null ? "DISCHARGED" : "SETTLED");
+        result.put("status", admission != null
+                ? (totalOutstandingAfter.compareTo(BigDecimal.ZERO) <= 0 ? "DISCHARGED" : "PARTIAL")
+                : (totalOutstandingAfter.compareTo(BigDecimal.ZERO) <= 0 ? "SETTLED" : "PARTIAL"));
         result.put("totalCharges", totalCharges);
         result.put("depositPaid", depositPaid);
         result.put("tpaApprovedAmount", tpaApprovedAmount);
         result.put("balanceCollected", balanceCollected);
         result.put("refundAmount", refundAmount);
-        result.put("totalPaid", totalPaid.add(depositPaid));
+        result.put("totalPaid", effectiveTotalPaid);
+        result.put("outstandingBalance", totalOutstandingAfter);
         result.put("bedReleased", bedNumber);
-        result.put("dischargeTime", admission != null && admission.getActualDischargeTime() != null ? admission.getActualDischargeTime().toString() : LocalDateTime.now().toString());
+        result.put("dischargeTime", admission != null && admission.getActualDischargeTime() != null ? admission.getActualDischargeTime().toString() : null);
         return result;
     }
 
@@ -1364,14 +1394,19 @@ public class IpdBillingService {
 
         org.springframework.security.core.Authentication auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
         boolean isAdmin = auth != null && auth.getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
-        bill.setDiscountApproved(true);
-        bill.setDiscountFeedback(null);
-        // Store who approved — either the admin applying directly, or the named approver passed from UI
-        if (req.getApprovedByName() != null && !req.getApprovedByName().isBlank()) {
-            bill.setDiscountApprovedBy(req.getApprovedByName());
-        } else if (auth != null && auth.getName() != null) {
-            bill.setDiscountApprovedBy(auth.getName());
+                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN") || a.getAuthority().equals("ROLE_SUPER_ADMIN"));
+        if (!requireApproval || isAdmin) {
+            bill.setDiscountApproved(true);
+            bill.setDiscountFeedback(null);
+            if (req.getApprovedByName() != null && !req.getApprovedByName().isBlank()) {
+                bill.setDiscountApprovedBy(req.getApprovedByName());
+            } else if (auth != null && auth.getName() != null) {
+                bill.setDiscountApprovedBy(auth.getName());
+            }
+        } else {
+            bill.setDiscountApproved(false);
+            bill.setDiscountApprovedBy(null);
+            bill.setDiscountFeedback("Pending admin approval");
         }
 
         billingRepository.save(bill);
@@ -1432,6 +1467,12 @@ public class IpdBillingService {
                 .collect(Collectors.toList());
     }
 
+    private boolean hasAdmissionDepositPayment(Long patientId, Long billId, Long tenantId) {
+        return paymentRepository.findAllByPatientIdAndTenantId(patientId, tenantId).stream()
+                .filter(p -> p.getBilling() != null && p.getBilling().getId().equals(billId))
+                .anyMatch(p -> p.getReferenceNumber() != null && p.getReferenceNumber().startsWith("ADM-DEPOSIT-"));
+    }
+
     private void recalcNet(Billing bill) {
         BigDecimal totalCharges = BigDecimal.ZERO;
         BigDecimal totalDiscount = BigDecimal.ZERO;
@@ -1447,6 +1488,18 @@ public class IpdBillingService {
                 }
             }
         }
+        // Include section-level discounts so recalcNet never wipes them
+        Map<String, BigDecimal> sectionDiscounts = bill.getSectionDiscountsMap();
+        if (sectionDiscounts != null && !sectionDiscounts.isEmpty()) {
+            for (BigDecimal sd : sectionDiscounts.values()) {
+                if (sd != null && sd.compareTo(BigDecimal.ZERO) > 0) {
+                    totalDiscount = totalDiscount.add(sd);
+                }
+            }
+        }
+        if (totalDiscount.compareTo(totalCharges) > 0) {
+            totalDiscount = totalCharges;
+        }
         bill.setTotalAmount(totalCharges);
         bill.setDiscount(totalDiscount);
 
@@ -1459,7 +1512,18 @@ public class IpdBillingService {
                 .map(Payment::getAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        bill.setPaidAmount(totalCashPaid);
+        // Avoid double-counting deposit if it is already recorded as a Payment row (ADM-DEPOSIT-*)
+        boolean hasDepositPaymentRow = payments.stream()
+                .filter(p -> p.getBilling() != null && p.getBilling().getId().equals(bill.getId()))
+                .anyMatch(p -> p.getReferenceNumber() != null && p.getReferenceNumber().startsWith("ADM-DEPOSIT-"));
+        BigDecimal legacyDeposit = (!hasDepositPaymentRow
+                && bill.getIpdAdmission() != null
+                && bill.getIpdAdmission().getDepositAmount() != null)
+                ? bill.getIpdAdmission().getDepositAmount()
+                : BigDecimal.ZERO;
+
+        BigDecimal effectivePaid = totalCashPaid.add(legacyDeposit);
+        bill.setPaidAmount(effectivePaid);
 
         // Redistribute payment to non-deposit billing items in order of their id
         if (bill.getItems() != null) {
@@ -1467,13 +1531,10 @@ public class IpdBillingService {
                     .sorted(Comparator.comparing(BillingItem::getId, Comparator.nullsLast(Comparator.naturalOrder())))
                     .collect(Collectors.toList());
 
-            BigDecimal depositPaid = (bill.getIpdAdmission() != null && bill.getIpdAdmission().getDepositAmount() != null)
-                    ? bill.getIpdAdmission().getDepositAmount()
-                    : BigDecimal.ZERO;
             BigDecimal insuranceAdjustment = bill.getInsuranceAdjustment() != null
                     ? bill.getInsuranceAdjustment()
                     : BigDecimal.ZERO;
-            BigDecimal remainingCash = totalCashPaid.add(depositPaid).add(insuranceAdjustment);
+            BigDecimal remainingCash = effectivePaid.add(insuranceAdjustment);
             for (BillingItem item : sortedItems) {
                 if (item.getItemType() == BillingItemType.DEPOSIT) {
                     continue;
@@ -1507,8 +1568,9 @@ public class IpdBillingService {
                 .add(bill.getTax() != null ? bill.getTax() : BigDecimal.ZERO);
         bill.setNetAmount(net.compareTo(BigDecimal.ZERO) < 0 ? BigDecimal.ZERO : net);
 
-        // Update paymentStatus dynamically based on netAmount vs paidAmount
-        if (bill.getNetAmount().compareTo(bill.getPaidAmount()) <= 0) {
+        // Update paymentStatus dynamically (never mark an empty ₹0 bill as PAID)
+        if (bill.getTotalAmount().compareTo(BigDecimal.ZERO) > 0
+                && bill.getNetAmount().compareTo(bill.getPaidAmount()) <= 0) {
             bill.setPaymentStatus(PaymentStatus.PAID);
             if (bill.getPaidAt() == null) {
                 bill.setPaidAt(LocalDateTime.now());
