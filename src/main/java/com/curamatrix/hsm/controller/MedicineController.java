@@ -81,6 +81,7 @@ public class MedicineController {
     @Operation(summary = "Bulk Import Medicines", description = "Imports up to 1,000 medicines with duplicate detection, validation, and audit logging.")
     public ResponseEntity<Map<String, Object>> bulkImportMedicines(
             @RequestBody List<MedicineRequest> requests) {
+        log.info("Bulk medicine import received {} row(s)", requests != null ? requests.size() : 0);
         return ResponseEntity.ok(medicineService.bulkImportMedicines(requests));
     }
 
