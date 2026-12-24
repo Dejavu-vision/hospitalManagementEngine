@@ -466,6 +466,103 @@ public class DiagnosticServiceManager {
     }
 
     @Transactional
+    public Map<String, Object> bulkUpdateServices(Map<String, Object> req) {
+        Long tenantId = requireTenantId();
+        @SuppressWarnings("unchecked")
+        List<Object> rawIds = req.get("ids") instanceof List<?> l ? (List<Object>) l : List.of();
+        if (rawIds.isEmpty()) {
+            throw new IllegalArgumentException("At least one service ID is required.");
+        }
+
+        String priceMode = clean(asStr(req.get("priceMode")));
+        if (priceMode == null) priceMode = "NONE";
+        else priceMode = priceMode.toUpperCase();
+
+        BigDecimal priceValue = null;
+        if (!"NONE".equals(priceMode)) {
+            String pvStr = clean(asStr(req.get("priceValue")));
+            if (pvStr == null) {
+                throw new IllegalArgumentException("Price adjustment value is required.");
+            }
+            priceValue = new BigDecimal(pvStr);
+            if (priceValue.compareTo(BigDecimal.ZERO) < 0) {
+                throw new IllegalArgumentException("Price adjustment value cannot be negative.");
+            }
+            if ("PERCENT_DEC".equals(priceMode) && priceValue.compareTo(new BigDecimal("100")) > 0) {
+                throw new IllegalArgumentException("Percentage decrease cannot exceed 100%.");
+            }
+        }
+
+        String activeMode = clean(asStr(req.get("activeMode")));
+        if (activeMode == null) activeMode = "KEEP";
+        else activeMode = activeMode.toUpperCase();
+
+        String dicomMode = clean(asStr(req.get("dicomMode")));
+        if (dicomMode == null) dicomMode = "KEEP";
+        else dicomMode = dicomMode.toUpperCase();
+
+        Long categoryId = asLong(req.get("categoryId"));
+        DiagnosticCategory targetCat = null;
+        if (categoryId != null) {
+            targetCat = categoryRepo.findByIdAndTenantId(categoryId, tenantId)
+                    .orElseThrow(() -> new ResourceNotFoundException("DiagnosticCategory", "id", categoryId));
+        }
+
+        String turnaroundTime = clean(asStr(req.get("turnaroundTime")));
+        String preparationInstructions = clean(asStr(req.get("preparationInstructions")));
+        String sampleInstructions = clean(asStr(req.get("sampleInstructions")));
+
+        int updated = 0;
+        for (Object rawId : rawIds) {
+            Long id = asLong(rawId);
+            if (id == null) continue;
+            Optional<DiagnosticService> opt = serviceRepo.findByIdAndTenantId(id, tenantId);
+            if (opt.isEmpty()) continue;
+            DiagnosticService svc = opt.get();
+
+            if (!"NONE".equals(priceMode) && priceValue != null) {
+                BigDecimal current = svc.getBasePrice() != null ? svc.getBasePrice() : BigDecimal.ZERO;
+                BigDecimal next = current;
+                if ("FIXED".equals(priceMode)) {
+                    next = priceValue;
+                } else if ("PERCENT_INC".equals(priceMode)) {
+                    next = current.multiply(BigDecimal.ONE.add(priceValue.divide(new BigDecimal("100"), 6, java.math.RoundingMode.HALF_UP)))
+                            .setScale(2, java.math.RoundingMode.HALF_UP);
+                } else if ("PERCENT_DEC".equals(priceMode)) {
+                    next = current.multiply(BigDecimal.ONE.subtract(priceValue.divide(new BigDecimal("100"), 6, java.math.RoundingMode.HALF_UP)))
+                            .max(BigDecimal.ZERO)
+                            .setScale(2, java.math.RoundingMode.HALF_UP);
+                }
+                svc.setBasePrice(next);
+            }
+
+            if ("ENABLE".equals(activeMode)) svc.setActive(true);
+            else if ("DISABLE".equals(activeMode)) svc.setActive(false);
+
+            if ("ENABLE".equals(dicomMode)) svc.setRequiresDicom(true);
+            else if ("DISABLE".equals(dicomMode)) svc.setRequiresDicom(false);
+
+            if (targetCat != null) svc.setCategory(targetCat);
+            if (turnaroundTime != null) svc.setTurnaroundTime(turnaroundTime);
+            if (preparationInstructions != null) svc.setPreparationInstructions(preparationInstructions);
+            if (sampleInstructions != null) svc.setSampleInstructions(sampleInstructions);
+
+            svc.setUpdatedBy(currentActor());
+            serviceRepo.save(svc);
+            updated++;
+        }
+
+        audit(tenantId, "CATALOGUE", null, "BULK_UPDATE",
+                String.format("Bulk edited %d diagnostic service(s) (priceMode=%s, activeMode=%s, dicomMode=%s%s).",
+                        updated, priceMode, activeMode, dicomMode,
+                        targetCat != null ? ", category=" + targetCat.getName() : ""));
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("updated", updated);
+        return out;
+    }
+
+    @Transactional
     public Map<String, Object> bulkImportServices(Map<String, Object> req) {
         Long tenantId = requireTenantId();
         boolean updateExisting = Boolean.TRUE.equals(req.get("updateExisting"));

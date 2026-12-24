@@ -101,6 +101,13 @@ public class DiagnosticController {
         return ResponseEntity.ok(diagnosticService.bulkSetServiceActive(ids, active));
     }
 
+    @PatchMapping("/services/bulk-update")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
+    @Operation(summary = "Bulk edit price, status, category, TAT, DICOM, and instructions for diagnostic services")
+    public ResponseEntity<Map<String, Object>> bulkUpdateServices(@RequestBody Map<String, Object> req) {
+        return ResponseEntity.ok(diagnosticService.bulkUpdateServices(req));
+    }
+
     @PostMapping("/services/bulk-import")
     @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
     @Operation(summary = "Bulk import diagnostic services from Excel/CSV rows")
