@@ -19,4 +19,8 @@ public class LabPrescriptionItemRequest {
     private BigDecimal customPrice;
 
     private String notes;
+
+    private String fulfillmentType; // IN_HOUSE, OUTSOURCED, EXTERNAL
+
+    private String partnerLabName;
 }

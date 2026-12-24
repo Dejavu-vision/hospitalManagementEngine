@@ -84,10 +84,15 @@ public class LabPrescriptionService {
 
         LabPrescription savedPrescription = labPrescriptionRepository.save(prescription);
 
-        // Create BillingItems and associate with Billing
-        Billing billing = findOrCreateBillingForAppointment(appointment, patient, tenantId);
-        createBillingItems(labTests, labServices, billing);
-        Billing savedBilling = billingRepository.save(billing);
+        // Only create/update a lab invoice if at least one non-EXTERNAL billable test exists
+        boolean hasBillableTest = labTests.stream()
+                .anyMatch(t -> !"EXTERNAL".equalsIgnoreCase(t.getFulfillmentType()));
+        Billing savedBilling = null;
+        if (hasBillableTest) {
+            Billing billing = findOrCreateBillingForAppointment(appointment, patient, tenantId);
+            createBillingItems(labTests, labServices, billing);
+            savedBilling = billingRepository.save(billing);
+        }
 
         log.info("Doctor prescription created: id={}, patientId={}, appointmentId={}, tests={}",
                 savedPrescription.getId(), patient.getId(), appointment.getId(), labTests.size());
@@ -130,13 +135,20 @@ public class LabPrescriptionService {
 
         LabPrescription savedPrescription = labPrescriptionRepository.save(prescription);
 
-        // Create dedicated Billing for this lab order (isolated from other patient hospital debts)
-        Billing billing = createDedicatedBillingForLabOrder(patient, tenantId);
-        createBillingItems(labTests, labServices, billing);
-        Billing savedBilling = billingRepository.save(billing);
+        // Create dedicated Billing only when at least one non-EXTERNAL test is present
+        boolean hasBillableTest = labTests.stream()
+                .anyMatch(t -> !"EXTERNAL".equalsIgnoreCase(t.getFulfillmentType()));
+        Billing savedBilling = null;
+        if (hasBillableTest) {
+            Billing billing = createDedicatedBillingForLabOrder(patient, tenantId);
+            createBillingItems(labTests, labServices, billing);
+            savedBilling = billingRepository.save(billing);
+        }
 
         log.info("Receptionist lab registration created: id={}, patientId={}, tests={}, billingId={}, invoiceNumber={}",
-                savedPrescription.getId(), patient.getId(), labTests.size(), savedBilling.getId(), savedBilling.getInvoiceNumber());
+                savedPrescription.getId(), patient.getId(), labTests.size(),
+                savedBilling != null ? savedBilling.getId() : null,
+                savedBilling != null ? savedBilling.getInvoiceNumber() : "NONE_EXTERNAL");
 
         LabPrescriptionResponse response = mapToResponse(savedPrescription);
         if (savedBilling != null) {
@@ -277,9 +289,21 @@ public class LabPrescriptionService {
         for (int i = 0; i < items.size(); i++) {
             LabPrescriptionItemRequest item = items.get(i);
             LabService labService = labServices.get(i);
-            BigDecimal resolvedPrice = (item.getCustomPrice() != null && item.getCustomPrice().compareTo(BigDecimal.ZERO) > 0)
-                    ? item.getCustomPrice()
-                    : labServiceService.resolvePrice(labService.getId(), tenantId);
+            String reqFt = item.getFulfillmentType() != null && !item.getFulfillmentType().isBlank()
+                    ? item.getFulfillmentType().trim().toUpperCase() : null;
+            String effFt = (reqFt != null && java.util.Set.of("IN_HOUSE", "OUTSOURCED", "EXTERNAL").contains(reqFt))
+                    ? reqFt
+                    : (labService.getFulfillmentType() != null && !labService.getFulfillmentType().isBlank()
+                            ? labService.getFulfillmentType().toUpperCase() : "IN_HOUSE");
+            String effPartner = (item.getPartnerLabName() != null && !item.getPartnerLabName().isBlank())
+                    ? item.getPartnerLabName().trim() : labService.getPartnerLabName();
+            boolean isExternal = "EXTERNAL".equals(effFt);
+
+            BigDecimal resolvedPrice = isExternal
+                    ? BigDecimal.ZERO
+                    : ((item.getCustomPrice() != null && item.getCustomPrice().compareTo(BigDecimal.ZERO) > 0)
+                            ? item.getCustomPrice()
+                            : labServiceService.resolvePrice(labService.getId(), tenantId));
 
             String codePrefix = labService.getServiceCode() != null
                     ? labService.getServiceCode().replaceAll("[^A-Za-z0-9]", "")
@@ -319,6 +343,8 @@ public class LabPrescriptionService {
                     .testDate(LocalDate.now())
                     .notes(item.getNotes())
                     .billedPrice(resolvedPrice)
+                    .fulfillmentType(effFt)
+                    .partnerLabName(effPartner)
                     .hospitalInvestigationId(hospitalInvestigationId)
                     .templateVersionId(templateVersionId)
                     .specimenBarcode(barcode)
@@ -366,24 +392,29 @@ public class LabPrescriptionService {
     }
 
     private void createBillingItems(List<LabTest> labTests, List<LabService> labServices, Billing billing) {
+        BigDecimal totalLabAmount = BigDecimal.ZERO;
         for (int i = 0; i < labTests.size(); i++) {
             LabTest labTest = labTests.get(i);
             LabService labService = labServices.get(i);
-
+            // EXTERNAL (patient goes outside, self-pay) tests are NEVER billed by the hospital
+            if ("EXTERNAL".equalsIgnoreCase(labTest.getFulfillmentType())) {
+                continue;
+            }
+            String desc = labService.getServiceName()
+                    + ("OUTSOURCED".equalsIgnoreCase(labTest.getFulfillmentType()) && labTest.getPartnerLabName() != null
+                            ? " (Outsourced: " + labTest.getPartnerLabName() + ")" : "");
             BillingItem billingItem = BillingItem.builder()
                     .billing(billing)
-                    .description(labService.getServiceName())
+                    .description(desc)
                     .amount(labTest.getBilledPrice())
                     .quantity(1)
                     .itemType(BillingItemType.LAB)
                     .build();
             billing.getItems().add(billingItem);
+            totalLabAmount = totalLabAmount.add(labTest.getBilledPrice());
         }
 
         // Update billing totals
-        BigDecimal totalLabAmount = labTests.stream()
-                .map(LabTest::getBilledPrice)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal currentTotal = billing.getTotalAmount() != null ? billing.getTotalAmount() : BigDecimal.ZERO;
         BigDecimal newTotal = currentTotal.add(totalLabAmount);
         BigDecimal discount = billing.getDiscount() != null ? billing.getDiscount() : BigDecimal.ZERO;
@@ -419,6 +450,8 @@ public class LabPrescriptionService {
                 .testDate(labTest.getTestDate())
                 .notes(labTest.getNotes())
                 .billedPrice(labTest.getBilledPrice())
+                .fulfillmentType(labTest.getFulfillmentType() != null ? labTest.getFulfillmentType() : "IN_HOUSE")
+                .partnerLabName(labTest.getPartnerLabName())
                 .startedAt(labTest.getStartedAt())
                 .completedAt(labTest.getCompletedAt())
                 .cancellationReason(labTest.getCancellationReason())

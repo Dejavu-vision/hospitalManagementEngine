@@ -412,6 +412,17 @@ public class DiagnosticServiceManager {
         svc.setRequiresDicom(req.get("requiresDicom") != null
                 ? Boolean.TRUE.equals(req.get("requiresDicom"))
                 : domain == DiagnosticDomain.RADIOLOGY_IMAGING);
+        if (req.get("fulfillmentType") != null && !String.valueOf(req.get("fulfillmentType")).isBlank()) {
+            String ft = String.valueOf(req.get("fulfillmentType")).trim().toUpperCase();
+            if (Set.of("IN_HOUSE", "OUTSOURCED", "EXTERNAL").contains(ft)) {
+                svc.setFulfillmentType(ft);
+            }
+        } else if (svc.getFulfillmentType() == null || svc.getFulfillmentType().isBlank()) {
+            svc.setFulfillmentType("IN_HOUSE");
+        }
+        if (req.containsKey("partnerLabName")) {
+            svc.setPartnerLabName(clean(asStr(req.get("partnerLabName"))));
+        }
         svc.setTurnaroundTime(clean(asStr(req.get("turnaroundTime"))));
         svc.setSampleInstructions(clean(asStr(req.get("sampleInstructions"))));
         svc.setPreparationInstructions(clean(asStr(req.get("preparationInstructions"))));
@@ -775,6 +786,11 @@ public class DiagnosticServiceManager {
         } else {
             priority = priority.toUpperCase();
         }
+        String reqFulfillment = clean(asStr(req.get("fulfillmentType")));
+        String normalizedReqFt = (reqFulfillment != null && Set.of("IN_HOUSE", "OUTSOURCED", "EXTERNAL").contains(reqFulfillment.toUpperCase()))
+                ? reqFulfillment.toUpperCase() : null;
+        String reqPartnerLab = clean(asStr(req.get("partnerLabName")));
+
         String indication = clean(asStr(req.get("clinicalIndication")));
         long seqBase = orderRepo.countByTenantId(tenantId) + 1;
         String datePart = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE);
@@ -786,12 +802,21 @@ public class DiagnosticServiceManager {
             DiagnosticService svc = serviceRepo.findByIdAndTenantId(sid, tenantId)
                     .orElseThrow(() -> new ResourceNotFoundException("DiagnosticService", "id", sid));
 
-            // Department-wise price resolution with fallback to basePrice
-            BigDecimal price = svc.getBasePrice() != null ? svc.getBasePrice() : BigDecimal.ZERO;
-            if (dept != null) {
-                Map<String, BigDecimal> deptPrices = parseDeptPrices(svc.getDepartmentPricesJson());
-                if (deptPrices.containsKey(String.valueOf(dept.getId()))) {
-                    price = deptPrices.get(String.valueOf(dept.getId()));
+            String effFt = normalizedReqFt != null
+                    ? normalizedReqFt
+                    : (svc.getFulfillmentType() != null && !svc.getFulfillmentType().isBlank() ? svc.getFulfillmentType().toUpperCase() : "IN_HOUSE");
+            String effPartner = reqPartnerLab != null ? reqPartnerLab : svc.getPartnerLabName();
+            boolean isExternal = "EXTERNAL".equals(effFt);
+
+            // Department-wise price resolution with fallback to basePrice (₹0 when EXTERNAL)
+            BigDecimal price = BigDecimal.ZERO;
+            if (!isExternal) {
+                price = svc.getBasePrice() != null ? svc.getBasePrice() : BigDecimal.ZERO;
+                if (dept != null) {
+                    Map<String, BigDecimal> deptPrices = parseDeptPrices(svc.getDepartmentPricesJson());
+                    if (deptPrices.containsKey(String.valueOf(dept.getId()))) {
+                        price = deptPrices.get(String.valueOf(dept.getId()));
+                    }
                 }
             }
 
@@ -808,13 +833,15 @@ public class DiagnosticServiceManager {
                     .priority(priority)
                     .clinicalIndication(indication)
                     .quotedPrice(price)
-                    .paymentStatus("PENDING")
+                    .paymentStatus(isExternal ? "NOT_REQUIRED" : "PENDING")
+                    .fulfillmentType(effFt)
+                    .partnerLabName(effPartner)
                     .orderedBy(currentActor())
                     .build();
             order.setTenantId(tenantId);
             order = orderRepo.save(order);
             audit(tenantId, "ORDER", order.getId(), "ORDER_CREATE",
-                    "Ordered " + svc.getName() + " for patient " + patient.getFirstName() + " " + (patient.getLastName() != null ? patient.getLastName() : ""));
+                    "Ordered " + svc.getName() + " (" + effFt + ") for patient " + patient.getFirstName() + " " + (patient.getLastName() != null ? patient.getLastName() : ""));
             created.add(mapOrder(order));
         }
         return created;
@@ -851,6 +878,9 @@ public class DiagnosticServiceManager {
 
         if (order.getStatus() == DiagnosticOrderStatus.CANCELLED) {
             throw new IllegalArgumentException("Cannot collect payment for a cancelled order.");
+        }
+        if ("EXTERNAL".equalsIgnoreCase(order.getFulfillmentType()) || "NOT_REQUIRED".equalsIgnoreCase(order.getPaymentStatus())) {
+            throw new IllegalArgumentException("This test is marked as External (patient pays outside) and is not billed by the hospital.");
         }
         if ("PAID".equalsIgnoreCase(order.getPaymentStatus())) {
             throw new IllegalArgumentException("This diagnostic order is already paid (Invoice: " + order.getInvoiceNumber() + ").");
@@ -1291,6 +1321,8 @@ public class DiagnosticServiceManager {
         m.put("basePrice", s.getBasePrice());
         m.put("departmentPrices", parseDeptPrices(s.getDepartmentPricesJson()));
         m.put("requiresDicom", s.isRequiresDicom());
+        m.put("fulfillmentType", s.getFulfillmentType() != null ? s.getFulfillmentType() : "IN_HOUSE");
+        m.put("partnerLabName", s.getPartnerLabName());
         m.put("turnaroundTime", s.getTurnaroundTime());
         m.put("sampleInstructions", s.getSampleInstructions());
         m.put("preparationInstructions", s.getPreparationInstructions());
@@ -1324,6 +1356,8 @@ public class DiagnosticServiceManager {
         m.put("discountAmount", o.getDiscountAmount() != null ? o.getDiscountAmount() : BigDecimal.ZERO);
         m.put("paidAmount", o.getPaidAmount() != null ? o.getPaidAmount() : BigDecimal.ZERO);
         m.put("paymentStatus", o.getPaymentStatus());
+        m.put("fulfillmentType", o.getFulfillmentType() != null ? o.getFulfillmentType() : "IN_HOUSE");
+        m.put("partnerLabName", o.getPartnerLabName());
         m.put("billingId", o.getBillingId());
         m.put("invoiceNumber", o.getInvoiceNumber());
         m.put("receiptNumber", o.getReceiptNumber());

@@ -46,6 +46,13 @@ public class LabService extends TenantAwareEntity {
     @Builder.Default
     private boolean active = true;
 
+    @Column(name = "fulfillment_type", length = 20)
+    @Builder.Default
+    private String fulfillmentType = "IN_HOUSE"; // IN_HOUSE, OUTSOURCED, EXTERNAL
+
+    @Column(name = "partner_lab_name", length = 150)
+    private String partnerLabName;
+
     @Column(name = "created_at", updatable = false)
     @CreationTimestamp
     private LocalDateTime createdAt;

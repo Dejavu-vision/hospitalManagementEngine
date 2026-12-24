@@ -65,6 +65,13 @@ public class DiagnosticService extends TenantAwareEntity {
     @Builder.Default
     private boolean requiresDicom = false;
 
+    @Column(name = "fulfillment_type", length = 20)
+    @Builder.Default
+    private String fulfillmentType = "IN_HOUSE"; // IN_HOUSE, OUTSOURCED, EXTERNAL
+
+    @Column(name = "partner_lab_name", length = 150)
+    private String partnerLabName;
+
     @Column(name = "turnaround_time", length = 80)
     private String turnaroundTime;
 

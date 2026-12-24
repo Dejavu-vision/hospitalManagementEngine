@@ -58,6 +58,13 @@ public class LabTest extends TenantAwareEntity {
     @Column(name = "billed_price", nullable = false)
     private BigDecimal billedPrice;
 
+    @Column(name = "fulfillment_type", length = 20)
+    @Builder.Default
+    private String fulfillmentType = "IN_HOUSE"; // IN_HOUSE, OUTSOURCED, EXTERNAL
+
+    @Column(name = "partner_lab_name", length = 150)
+    private String partnerLabName;
+
     @Column(name = "hospital_investigation_id")
     private Long hospitalInvestigationId;
 

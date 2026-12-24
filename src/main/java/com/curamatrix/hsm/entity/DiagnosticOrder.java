@@ -74,7 +74,14 @@ public class DiagnosticOrder extends TenantAwareEntity {
 
     @Column(name = "payment_status", nullable = false, length = 20)
     @Builder.Default
-    private String paymentStatus = "PENDING"; // PENDING, PARTIAL, PAID
+    private String paymentStatus = "PENDING"; // PENDING, PARTIAL, PAID, NOT_REQUIRED
+
+    @Column(name = "fulfillment_type", length = 20)
+    @Builder.Default
+    private String fulfillmentType = "IN_HOUSE"; // IN_HOUSE, OUTSOURCED, EXTERNAL
+
+    @Column(name = "partner_lab_name", length = 150)
+    private String partnerLabName;
 
     @Column(name = "billing_id")
     private Long billingId;

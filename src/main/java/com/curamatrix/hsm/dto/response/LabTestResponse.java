@@ -32,6 +32,8 @@ public class LabTestResponse {
     private LocalDate testDate;
     private String notes;
     private BigDecimal billedPrice;
+    private String fulfillmentType;
+    private String partnerLabName;
     private LocalDateTime startedAt;
     private LocalDateTime completedAt;
     private String cancellationReason;
