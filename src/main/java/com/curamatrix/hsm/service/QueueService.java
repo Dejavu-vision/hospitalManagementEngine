@@ -185,8 +185,8 @@ public class QueueService {
         long served = counts.getOrDefault(AppointmentStatus.COMPLETED, 0L);
         long noShows = counts.getOrDefault(AppointmentStatus.NO_SHOW, 0L);
 
-        // Doctor availability map
-        List<DoctorAvailability> availabilities = doctorAvailabilityRepository.findByAvailabilityDateAndTenantId(today, tenantId);
+        // Doctor availability map (scoped to the requested effectiveFrom date)
+        List<DoctorAvailability> availabilities = doctorAvailabilityRepository.findByAvailabilityDateAndTenantId(effectiveFrom, tenantId);
         Map<Long, DoctorAvailability> availMap = availabilities.stream()
                 .collect(Collectors.toMap(da -> da.getDoctor().getId(), da -> da, (a, b) -> a));
 
@@ -217,7 +217,8 @@ public class QueueService {
             long waitingForDoc = activeForDoc.stream()
                     .filter(a -> a.getStatus() == AppointmentStatus.BOOKED
                               || a.getStatus() == AppointmentStatus.CHECKED_IN
-                              || a.getStatus() == AppointmentStatus.RECALLED)
+                              || a.getStatus() == AppointmentStatus.RECALLED
+                              || a.getStatus() == AppointmentStatus.ON_HOLD)
                     .count();
 
             Appointment inProgress = activeForDoc.stream()
@@ -253,7 +254,8 @@ public class QueueService {
             counterIndex++;
         }
 
-        // Currently serving — pick from selected doctor or first IN_PROGRESS/RECALLED
+        // Currently serving — strictly scoped to selectedDoctorId when a doctor is selected
+        // (never show another doctor's patient in this doctor's "Now Serving" card!)
         Appointment serving = null;
         if (selectedDoctorId != null) {
             serving = activeToday.stream()
@@ -261,8 +263,7 @@ public class QueueService {
                               && (a.getStatus() == AppointmentStatus.IN_PROGRESS
                                || a.getStatus() == AppointmentStatus.RECALLED))
                     .findFirst().orElse(null);
-        }
-        if (serving == null) {
+        } else {
             serving = activeToday.stream()
                     .filter(a -> a.getStatus() == AppointmentStatus.IN_PROGRESS
                               || a.getStatus() == AppointmentStatus.RECALLED)
@@ -281,6 +282,8 @@ public class QueueService {
                     .filter(a -> a.getDoctor() != null && queueDoctorId.equals(a.getDoctor().getId()))
                     .sorted(Comparator
                             .comparing(Appointment::getAppointmentDate, Comparator.nullsLast(Comparator.naturalOrder()))
+                            // Always sort EMERGENCY tokens (tokenNumber <= 0) to the top regardless of appointment type
+                            .thenComparingInt(a -> (a.getTokenNumber() != null && a.getTokenNumber() <= 0) ? 0 : 1)
                             .thenComparingInt(a -> a.getType() == com.curamatrix.hsm.enums.AppointmentType.WALK_IN
                                     && a.getTokenNumber() != null ? a.getTokenNumber() : 999999)
                             .thenComparing(Appointment::getAppointmentTime, Comparator.nullsLast(Comparator.naturalOrder())))
@@ -360,7 +363,7 @@ public class QueueService {
         int avgWaitMinutes = computeAvgWaitMinutesAll(allToday);
         int longestWait = computeLongestWaitMinutes(activeToday, now);
         String peakHour = computePeakHour(allToday);
-        List<QueueDashboardResponse.RecentActivity> recentActivity = buildRecentActivity(allToday);
+        List<QueueDashboardResponse.RecentActivity> recentActivity = buildRecentActivity(allToday, activeQueues);
 
         return QueueDashboardResponse.builder()
                 .date(effectiveFrom)
@@ -457,9 +460,10 @@ public class QueueService {
         String registeredAt = a.getCreatedAt() != null
                 ? a.getCreatedAt().format(TIME_FMT) : "";
 
-        // UHID
-        String uhid = "UHID-" + LocalDate.now().getYear() + "-"
-                + String.format("%05d", a.getPatient().getId());
+        // Prefer the real patient code over a synthesized year+id UHID
+        String uhid = (a.getPatient().getPatientCode() != null && !a.getPatient().getPatientCode().isBlank())
+                ? a.getPatient().getPatientCode()
+                : "UHID-" + LocalDate.now().getYear() + "-" + String.format("%05d", a.getPatient().getId());
 
         // Patient age/gender placeholder (Patient entity may not have DOB/gender — use code)
         String patientAge = a.getPatient().getPatientCode() != null
@@ -560,7 +564,7 @@ public class QueueService {
                 .filter(a -> a.getCheckedInAt() != null)
                 .collect(Collectors.groupingBy(
                         a -> a.getCheckedInAt().getHour(), Collectors.counting()));
-        if (hourCounts.isEmpty()) return "10–11 AM";
+        if (hourCounts.isEmpty()) return "—";
         int peakH = hourCounts.entrySet().stream()
                 .max(Map.Entry.comparingByValue())
                 .map(Map.Entry::getKey).orElse(10);
@@ -571,66 +575,79 @@ public class QueueService {
         return h12 + "–" + next + " " + (ampm.equals(nextAmpm) ? ampm : nextAmpm);
     }
 
-    private List<QueueDashboardResponse.RecentActivity> buildRecentActivity(List<Appointment> appts) {
-        List<QueueDashboardResponse.RecentActivity> activities = new ArrayList<>();
+    private List<QueueDashboardResponse.RecentActivity> buildRecentActivity(
+            List<Appointment> appts,
+            List<QueueDashboardResponse.ActiveQueueSummary> activeQueues) {
+        record TimedActivity(LocalDateTime at, QueueDashboardResponse.RecentActivity activity) {}
+        List<TimedActivity> timed = new ArrayList<>();
+
+        Map<Long, String> counterByDoctor = activeQueues.stream()
+                .collect(Collectors.toMap(
+                        QueueDashboardResponse.ActiveQueueSummary::getDoctorId,
+                        QueueDashboardResponse.ActiveQueueSummary::getCounterLabel,
+                        (a, b) -> a));
 
         // IN_PROGRESS → "Called"
         appts.stream()
-                .filter(a -> a.getStatus() == AppointmentStatus.IN_PROGRESS
+                .filter(a -> (a.getStatus() == AppointmentStatus.IN_PROGRESS
+                           || a.getStatus() == AppointmentStatus.RECALLED)
                           && a.getConsultationStart() != null)
-                .sorted(Comparator.comparing(Appointment::getConsultationStart).reversed())
-                .limit(2)
-                .forEach(a -> activities.add(QueueDashboardResponse.RecentActivity.builder()
-                        .type("CALLED")
-                        .tokenDisplay(formatToken(a.getTokenNumber(), a.getType()))
-                        .patientName(a.getPatient().getFirstName() + " " + a.getPatient().getLastName())
-                        .detail(getDeptName(a) + " · " + "Counter 1")
-                        .timeAgo(a.getConsultationStart().format(TIME_FMT))
-                        .build()));
+                .forEach(a -> {
+                    String counter = counterByDoctor.getOrDefault(a.getDoctor().getId(), "Counter");
+                    timed.add(new TimedActivity(a.getConsultationStart(),
+                            QueueDashboardResponse.RecentActivity.builder()
+                                    .type("CALLED")
+                                    .tokenDisplay(formatToken(a.getTokenNumber(), a.getType()))
+                                    .patientName(a.getPatient().getFirstName() + " " + a.getPatient().getLastName())
+                                    .detail(getDeptName(a) + " · " + counter)
+                                    .timeAgo(a.getConsultationStart().format(TIME_FMT))
+                                    .build()));
+                });
 
         // COMPLETED → "Marked Done"
         appts.stream()
                 .filter(a -> a.getStatus() == AppointmentStatus.COMPLETED
                           && a.getConsultationEnd() != null)
-                .sorted(Comparator.comparing(Appointment::getConsultationEnd).reversed())
-                .limit(2)
-                .forEach(a -> activities.add(QueueDashboardResponse.RecentActivity.builder()
-                        .type("DONE")
-                        .tokenDisplay(formatToken(a.getTokenNumber(), a.getType()))
-                        .patientName(a.getPatient().getFirstName() + " " + a.getPatient().getLastName())
-                        .detail("Dr. " + a.getDoctor().getUser().getFullName())
-                        .timeAgo(a.getConsultationEnd().format(TIME_FMT))
-                        .build()));
+                .forEach(a -> timed.add(new TimedActivity(a.getConsultationEnd(),
+                        QueueDashboardResponse.RecentActivity.builder()
+                                .type("DONE")
+                                .tokenDisplay(formatToken(a.getTokenNumber(), a.getType()))
+                                .patientName(a.getPatient().getFirstName() + " " + a.getPatient().getLastName())
+                                .detail("Dr. " + a.getDoctor().getUser().getFullName())
+                                .timeAgo(a.getConsultationEnd().format(TIME_FMT))
+                                .build())));
 
         // NO_SHOW
         appts.stream()
                 .filter(a -> a.getStatus() == AppointmentStatus.NO_SHOW
                           && a.getNoShowMarkedAt() != null)
-                .sorted(Comparator.comparing(Appointment::getNoShowMarkedAt).reversed())
-                .limit(1)
-                .forEach(a -> activities.add(QueueDashboardResponse.RecentActivity.builder()
-                        .type("NO_SHOW")
-                        .tokenDisplay(formatToken(a.getTokenNumber(), a.getType()))
-                        .patientName(a.getPatient().getFirstName() + " " + a.getPatient().getLastName())
-                        .detail(getDeptName(a))
-                        .timeAgo(a.getNoShowMarkedAt().format(TIME_FMT))
-                        .build()));
+                .forEach(a -> timed.add(new TimedActivity(a.getNoShowMarkedAt(),
+                        QueueDashboardResponse.RecentActivity.builder()
+                                .type("NO_SHOW")
+                                .tokenDisplay(formatToken(a.getTokenNumber(), a.getType()))
+                                .patientName(a.getPatient().getFirstName() + " " + a.getPatient().getLastName())
+                                .detail(getDeptName(a))
+                                .timeAgo(a.getNoShowMarkedAt().format(TIME_FMT))
+                                .build())));
 
         // ON_HOLD → "Held"
         appts.stream()
                 .filter(a -> a.getStatus() == AppointmentStatus.ON_HOLD && a.getHeldAt() != null)
-                .sorted(Comparator.comparing(Appointment::getHeldAt).reversed())
-                .limit(1)
-                .forEach(a -> activities.add(QueueDashboardResponse.RecentActivity.builder()
-                        .type("HELD")
-                        .tokenDisplay(formatToken(a.getTokenNumber(), a.getType()))
-                        .patientName(a.getPatient().getFirstName() + " " + a.getPatient().getLastName())
-                        .detail(getDeptName(a))
-                        .timeAgo(a.getHeldAt().format(TIME_FMT))
-                        .build()));
+                .forEach(a -> timed.add(new TimedActivity(a.getHeldAt(),
+                        QueueDashboardResponse.RecentActivity.builder()
+                                .type("HELD")
+                                .tokenDisplay(formatToken(a.getTokenNumber(), a.getType()))
+                                .patientName(a.getPatient().getFirstName() + " " + a.getPatient().getLastName())
+                                .detail(getDeptName(a))
+                                .timeAgo(a.getHeldAt().format(TIME_FMT))
+                                .build())));
 
-        // Sort by time descending and limit to 5
-        return activities.stream().limit(5).collect(Collectors.toList());
+        // Sort truly by timestamp descending and limit to 5 most recent events
+        return timed.stream()
+                .sorted(Comparator.comparing(TimedActivity::at).reversed())
+                .limit(5)
+                .map(TimedActivity::activity)
+                .collect(Collectors.toList());
     }
 
     private List<QueueEntryResponse> buildHeldPatients(List<Appointment> docQueue,

@@ -1,5 +1,6 @@
 package com.curamatrix.hsm.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -31,6 +32,16 @@ import java.util.concurrent.ConcurrentHashMap;
 public class QueueEventService {
 
     private final ApplicationEventPublisher eventPublisher;
+    private final ObjectMapper objectMapper;
+
+    private String toJson(Map<String, Object> payload) {
+        try {
+            return objectMapper.writeValueAsString(payload);
+        } catch (Exception e) {
+            log.warn("Failed to serialize SSE payload: {}", e.getMessage());
+            return "{}";
+        }
+    }
 
     // Outer key: tenantId, Inner key: clientId (UUID from frontend)
     private final Map<Long, Map<String, SseEmitter>> emittersByTenant = new ConcurrentHashMap<>();
@@ -66,47 +77,50 @@ public class QueueEventService {
 
     public void broadcastQueueUpdate(Long tenantId, Long doctorId) {
         if (tenantId == null) return;
-        String payload = "{\"type\":\"QUEUE_UPDATED\",\"doctorId\":" + doctorId
-                + ",\"tenantId\":" + tenantId
-                + ",\"timestamp\":\"" + LocalDateTime.now() + "\"}";
-        eventPublisher.publishEvent(new SseBroadcastEvent(tenantId, "queue-update", payload));
+        Map<String, Object> body = new java.util.LinkedHashMap<>();
+        body.put("type", "QUEUE_UPDATED");
+        body.put("doctorId", doctorId);
+        body.put("tenantId", tenantId);
+        body.put("timestamp", LocalDateTime.now().toString());
+        eventPublisher.publishEvent(new SseBroadcastEvent(tenantId, "queue-update", toJson(body)));
     }
 
     public void broadcastDoctorCallRequest(Long tenantId, Long doctorId, Long appointmentId, String patientName) {
         if (tenantId == null) return;
-        String safePatientName = patientName != null ? patientName.replace("\"", "\\\"") : "";
-        String payload = "{\"type\":\"DOCTOR_CALL_REQUEST\",\"doctorId\":" + doctorId
-                + ",\"appointmentId\":" + appointmentId
-                + ",\"patientName\":\"" + safePatientName + "\""
-                + ",\"tenantId\":" + tenantId
-                + ",\"timestamp\":\"" + LocalDateTime.now() + "\"}";
-        eventPublisher.publishEvent(new SseBroadcastEvent(tenantId, "queue-update", payload));
+        Map<String, Object> body = new java.util.LinkedHashMap<>();
+        body.put("type", "DOCTOR_CALL_REQUEST");
+        body.put("doctorId", doctorId);
+        body.put("appointmentId", appointmentId);
+        body.put("patientName", patientName != null ? patientName : "");
+        body.put("tenantId", tenantId);
+        body.put("timestamp", LocalDateTime.now().toString());
+        eventPublisher.publishEvent(new SseBroadcastEvent(tenantId, "queue-update", toJson(body)));
     }
 
     public void broadcastDiscountRequested(Long tenantId, Long patientId, String patientName, BigDecimal discount, Long targetAdminId) {
         if (tenantId == null) return;
-        String safePatientName = patientName != null ? patientName.replace("\"", "\\\"") : "";
-        String payload = "{\"type\":\"DISCOUNT_REQUESTED\""
-                + ",\"patientId\":" + patientId
-                + ",\"patientName\":\"" + safePatientName + "\""
-                + ",\"discount\":" + discount
-                + (targetAdminId != null ? ",\"targetAdminId\":" + targetAdminId : "")
-                + ",\"tenantId\":" + tenantId
-                + ",\"timestamp\":\"" + LocalDateTime.now() + "\"}";
-        eventPublisher.publishEvent(new SseBroadcastEvent(tenantId, "queue-update", payload));
+        Map<String, Object> body = new java.util.LinkedHashMap<>();
+        body.put("type", "DISCOUNT_REQUESTED");
+        body.put("patientId", patientId);
+        body.put("patientName", patientName != null ? patientName : "");
+        body.put("discount", discount);
+        if (targetAdminId != null) body.put("targetAdminId", targetAdminId);
+        body.put("tenantId", tenantId);
+        body.put("timestamp", LocalDateTime.now().toString());
+        eventPublisher.publishEvent(new SseBroadcastEvent(tenantId, "queue-update", toJson(body)));
     }
 
     public void broadcastDiscountResponded(Long tenantId, Long patientId, String patientName, Boolean approved, String feedback) {
         if (tenantId == null) return;
-        String safePatientName = patientName != null ? patientName.replace("\"", "\\\"") : "";
-        String payload = "{\"type\":\"DISCOUNT_RESPONDED\""
-                + ",\"patientId\":" + patientId
-                + ",\"patientName\":\"" + safePatientName + "\""
-                + ",\"approved\":" + approved
-                + (feedback != null ? ",\"feedback\":\"" + feedback.replace("\"", "\\\"") + "\"" : "")
-                + ",\"tenantId\":" + tenantId
-                + ",\"timestamp\":\"" + LocalDateTime.now() + "\"}";
-        eventPublisher.publishEvent(new SseBroadcastEvent(tenantId, "queue-update", payload));
+        Map<String, Object> body = new java.util.LinkedHashMap<>();
+        body.put("type", "DISCOUNT_RESPONDED");
+        body.put("patientId", patientId);
+        body.put("patientName", patientName != null ? patientName : "");
+        body.put("approved", approved);
+        if (feedback != null) body.put("feedback", feedback);
+        body.put("tenantId", tenantId);
+        body.put("timestamp", LocalDateTime.now().toString());
+        eventPublisher.publishEvent(new SseBroadcastEvent(tenantId, "queue-update", toJson(body)));
     }
 
     void deliverNow(Long tenantId, String eventName, String payload) {
