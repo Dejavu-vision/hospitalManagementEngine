@@ -159,12 +159,14 @@ public class TenantManagementService {
         tenant.setMaxUsers(plan.getMaxUsers());
         tenant.setMaxPatients(plan.getMaxPatients());
 
-        if (request.getIsActive() != null) {
-            tenant.setIsActive(request.getIsActive());
-        } else if (tenant.getSubscriptionEnd() != null && tenant.getSubscriptionEnd().isAfter(LocalDate.now())) {
-            // Automatically reactivate expired/inactive hospital when subscription end date
-            // is extended into the future
-            tenant.setIsActive(true);
+        if (!Boolean.TRUE.equals(tenant.getOffboarded())) {
+            if (request.getIsActive() != null) {
+                tenant.setIsActive(request.getIsActive());
+            } else if (tenant.getSubscriptionEnd() != null && tenant.getSubscriptionEnd().isAfter(LocalDate.now())) {
+                // Automatically reactivate expired/inactive hospital when subscription end date
+                // is extended into the future
+                tenant.setIsActive(true);
+            }
         }
 
         if (request.getSettings() != null) {
@@ -178,6 +180,8 @@ public class TenantManagementService {
     }
 
     @Transactional
+    @CacheEvict(cacheNames = { CacheConfig.CACHE_TENANT_RATE_LIMIT,
+            CacheConfig.CACHE_TENANT_BRANDING }, allEntries = true)
     public void suspendTenant(Long id) {
         Tenant tenant = tenantRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Tenant not found with id: " + id));
@@ -229,15 +233,17 @@ public class TenantManagementService {
         // Deactivate all user accounts under this hospital so no one can log in again,
         // while keeping every user/patient/clinical/billing record intact for history.
         List<User> tenantUsers = userRepository.findAllByTenantId(id);
+        int deactivatedCount = 0;
         for (User u : tenantUsers) {
             if (Boolean.TRUE.equals(u.getIsActive())) {
                 u.setIsActive(false);
                 userRepository.save(u);
+                deactivatedCount++;
             }
         }
 
         log.info("Tenant offboarded (soft-deleted, history preserved): id={}, key={}, usersDeactivated={}",
-                id, tenant.getTenantKey(), tenantUsers.size());
+                id, tenant.getTenantKey(), deactivatedCount);
         return mapToResponse(tenant);
     }
 
@@ -342,7 +348,8 @@ public class TenantManagementService {
         tenant.setMaxUsers(newPlan.getMaxUsers());
         tenant.setMaxPatients(newPlan.getMaxPatients());
 
-        if (Boolean.TRUE.equals(request.getAutoActivate()) || request.getAutoActivate() == null) {
+        if (!Boolean.TRUE.equals(tenant.getOffboarded())
+                && (Boolean.TRUE.equals(request.getAutoActivate()) || request.getAutoActivate() == null)) {
             tenant.setIsActive(true);
         }
 
