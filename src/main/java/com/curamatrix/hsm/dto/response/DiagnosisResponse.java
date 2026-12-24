@@ -31,5 +31,9 @@ public class DiagnosisResponse {
     private String weight;
     private String investigations;
     private List<PrescriptionResponse> prescriptions;
+    private Boolean amended;
+    private LocalDateTime amendedAt;
+    private String amendedBy;
+    private String amendmentReason;
     private LocalDateTime createdAt;
 }

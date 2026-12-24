@@ -53,4 +53,8 @@ public class PrintPreviewResponse {
     private Severity severity;
     private LocalDate followUpDate;
     private List<PrescriptionResponse> prescriptions;
+    private Boolean amended;
+    private String amendedAt;
+    private String amendedBy;
+    private String amendmentReason;
 }

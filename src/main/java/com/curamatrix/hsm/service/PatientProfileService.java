@@ -87,7 +87,8 @@ public class PatientProfileService {
                 "OVERVIEW", "LAST_VISIT", "TIMELINE", "VISITS", "ALLERGIES", "VITALS", "NOTES", "LAB"));
         // Case papers are issued and printed through reception-only endpoints.
         if (role == PatientViewRole.RECEPTIONIST) { sections.add("CASE_PAPERS"); }
-        if (clinical) { sections.add("CLINICAL_HISTORY"); sections.add("MEDICATIONS"); }
+        if (clinical) { sections.add("CLINICAL_HISTORY"); }
+        if (clinical || role == PatientViewRole.RECEPTIONIST) { sections.add("MEDICATIONS"); }
         if (financial) { sections.add("BILLING"); sections.add("INSURANCE"); }
 
         return PatientProfileResponse.builder()
@@ -104,7 +105,7 @@ public class PatientProfileService {
                 .financial(financial ? fin : null)
                 .insurance(financial ? buildInsurance(patient) : List.of())
                 .recentVisits(buildRecentVisits(appointments, diagnoses, clinical))
-                .activeMedications(clinical ? buildMedications(diagnoses, today) : List.of())
+                .activeMedications((clinical || role == PatientViewRole.RECEPTIONIST) ? buildMedications(diagnoses, today) : List.of())
                 .pinnedNotes(buildPinnedNotes(patientId, tenantId, role))
                 .build();
     }

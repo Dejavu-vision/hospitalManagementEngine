@@ -55,7 +55,7 @@ public class DiagnosisController {
     }
 
     @GetMapping("/patient/{patientId}")
-    @PreAuthorize("hasAnyRole('DOCTOR', 'ADMIN', 'SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('DOCTOR', 'ADMIN', 'SUPER_ADMIN', 'RECEPTIONIST')")
     public ResponseEntity<List<DiagnosisResponse>> getPatientDiagnosisHistory(@PathVariable Long patientId) {
         List<DiagnosisResponse> responses = diagnosisService.getDiagnosesByPatientId(patientId);
         return ResponseEntity.ok(responses);

@@ -62,6 +62,19 @@ public class Diagnosis extends TenantAwareEntity {
     @Builder.Default
     private List<Prescription> prescriptions = new ArrayList<>();
 
+    @Column(name = "amended")
+    @Builder.Default
+    private Boolean amended = false;
+
+    @Column(name = "amended_at")
+    private LocalDateTime amendedAt;
+
+    @Column(name = "amended_by", length = 150)
+    private String amendedBy;
+
+    @Column(name = "amendment_reason", columnDefinition = "TEXT")
+    private String amendmentReason;
+
     @Column(name = "created_at", updatable = false)
     @CreationTimestamp
     private LocalDateTime createdAt;

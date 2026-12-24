@@ -268,6 +268,10 @@ public class DiagnosisService {
                                 .instructions(p.getInstructions())
                                 .build())
                         .collect(Collectors.toList()))
+                .amended(Boolean.TRUE.equals(diagnosis.getAmended()))
+                .amendedAt(diagnosis.getAmendedAt())
+                .amendedBy(diagnosis.getAmendedBy())
+                .amendmentReason(diagnosis.getAmendmentReason())
                 .createdAt(diagnosis.getCreatedAt())
                 .build();
     }

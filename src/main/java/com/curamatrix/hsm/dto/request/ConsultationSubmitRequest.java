@@ -26,6 +26,8 @@ public class ConsultationSubmitRequest {
     private String weight;
     private String investigations;
 
+    private String amendmentReason;
+
     @Valid
     private List<PrescriptionItemRequest> prescriptions;
 }

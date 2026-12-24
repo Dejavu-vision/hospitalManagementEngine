@@ -139,10 +139,20 @@ public class ConsultationService {
         // Create or update Diagnosis (upsert — exactly one per appointment)
         Diagnosis diagnosis;
         boolean existingDiagnosis = diagnosisRepository.existsByAppointmentId(request.getAppointmentId());
+        boolean wasCompletedBefore = appointment.getStatus() == AppointmentStatus.COMPLETED;
         if (existingDiagnosis) {
             diagnosis = diagnosisRepository.findByAppointmentId(request.getAppointmentId())
                     .orElseThrow(() -> new ResourceNotFoundException(
                             "Diagnosis not found for appointment with id: " + request.getAppointmentId()));
+
+            // Protect historical records: lock amendments after 24 hours
+            if (wasCompletedBefore && diagnosis.getCreatedAt() != null
+                    && diagnosis.getCreatedAt().isBefore(LocalDateTime.now().minusHours(24))) {
+                throw new IllegalStateException(
+                        "This consultation is older than 24 hours and is locked. Please create a new follow-up consultation instead.");
+            }
+
+            int prevRxCount = diagnosis.getPrescriptions() != null ? diagnosis.getPrescriptions().size() : 0;
             diagnosis.setSymptoms(symptoms);
             diagnosis.setDiagnosis(diagnosisText);
             diagnosis.setClinicalNotes(request.getClinicalNotes());
@@ -152,6 +162,19 @@ public class ConsultationService {
             diagnosis.setBloodPressure(request.getBloodPressure());
             diagnosis.setWeight(request.getWeight());
             diagnosis.setInvestigations(request.getInvestigations());
+            if (wasCompletedBefore) {
+                diagnosis.setAmended(true);
+                diagnosis.setAmendedAt(LocalDateTime.now());
+                diagnosis.setAmendedBy(doctor.getUser() != null ? doctor.getUser().getFullName() : "Doctor");
+                diagnosis.setAmendmentReason(
+                        (request.getAmendmentReason() != null && !request.getAmendmentReason().isBlank())
+                                ? request.getAmendmentReason().trim()
+                                : "Consultation amended after checkout");
+                log.info("AUDIT CONSULTATION_AMENDED appt={} diagnosis={} doctor={} prevRxCount={} newRxCount={} reason='{}'",
+                        appointment.getId(), diagnosis.getId(), diagnosis.getAmendedBy(),
+                        prevRxCount, request.getPrescriptions() != null ? request.getPrescriptions().size() : 0,
+                        diagnosis.getAmendmentReason());
+            }
             // Clear existing prescriptions for re-creation
             diagnosis.getPrescriptions().clear();
         } else {
@@ -213,9 +236,11 @@ public class ConsultationService {
             prescriptions = prescriptionRepository.saveAll(prescriptions);
         }
 
-        // Transition appointment to COMPLETED
+        // Transition appointment to COMPLETED (preserve original consultationEnd when amending)
         appointment.setStatus(AppointmentStatus.COMPLETED);
-        appointment.setConsultationEnd(LocalDateTime.now());
+        if (appointment.getConsultationEnd() == null) {
+            appointment.setConsultationEnd(LocalDateTime.now());
+        }
         appointmentRepository.save(appointment);
 
         // Conditionally reset doctor status to AVAILABLE if no remaining IN_PROGRESS
@@ -330,6 +355,10 @@ public class ConsultationService {
                 .severity(diagnosis.getSeverity())
                 .followUpDate(diagnosis.getFollowUpDate())
                 .prescriptions(prescriptionResponses)
+                .amended(Boolean.TRUE.equals(diagnosis.getAmended()))
+                .amendedAt(diagnosis.getAmendedAt() != null ? diagnosis.getAmendedAt().toString() : null)
+                .amendedBy(diagnosis.getAmendedBy())
+                .amendmentReason(diagnosis.getAmendmentReason())
                 .build();
     }
 
@@ -488,6 +517,10 @@ public class ConsultationService {
                 .prescriptions(diagnosis.getPrescriptions().stream()
                         .map(this::mapToPrescriptionResponse)
                         .collect(Collectors.toList()))
+                .amended(Boolean.TRUE.equals(diagnosis.getAmended()))
+                .amendedAt(diagnosis.getAmendedAt())
+                .amendedBy(diagnosis.getAmendedBy())
+                .amendmentReason(diagnosis.getAmendmentReason())
                 .createdAt(diagnosis.getCreatedAt())
                 .build();
     }

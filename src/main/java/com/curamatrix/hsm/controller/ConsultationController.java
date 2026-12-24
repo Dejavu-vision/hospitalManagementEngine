@@ -42,7 +42,7 @@ public class ConsultationController {
     }
 
     @GetMapping("/{appointmentId}/print")
-    @PreAuthorize("hasAnyRole('DOCTOR', 'ADMIN', 'SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('DOCTOR', 'ADMIN', 'SUPER_ADMIN', 'RECEPTIONIST')")
     public ResponseEntity<PrintPreviewResponse> getPrintPreview(@PathVariable Long appointmentId) {
         log.info("Fetching print preview for appointment: {}", appointmentId);
         PrintPreviewResponse response = consultationService.getConsultationForPrint(appointmentId);
