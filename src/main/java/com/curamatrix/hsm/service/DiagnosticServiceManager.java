@@ -1145,7 +1145,19 @@ public class DiagnosticServiceManager {
         } catch (Exception e) {
             log.warn("Could not delete physical file {}: {}", file.getStorageKey(), e.getMessage());
         }
+        DiagnosticOrder order = file.getOrder();
         fileRepo.delete(file);
+        fileRepo.flush();
+
+        // If the last file was deleted while the order was still in IMAGES_UPLOADED, revert status back to ORDERED
+        if (order != null && order.getStatus() == DiagnosticOrderStatus.IMAGES_UPLOADED
+                && fileRepo.countByOrderIdAndTenantId(order.getId(), tenantId) == 0) {
+            order.setStatus(DiagnosticOrderStatus.ORDERED);
+            orderRepo.save(order);
+            audit(tenantId, "ORDER", order.getId(), "ORDER_STATUS",
+                    "Status reverted to ORDERED because all uploaded files were deleted");
+        }
+
         audit(tenantId, "FILE", fileId, "FILE_DELETE", "Deleted file " + file.getOriginalFileName());
     }
 

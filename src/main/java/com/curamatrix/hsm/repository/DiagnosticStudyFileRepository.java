@@ -10,4 +10,5 @@ public interface DiagnosticStudyFileRepository extends JpaRepository<DiagnosticS
     List<DiagnosticStudyFile> findByOrderIdAndTenantIdOrderByUploadedAtDesc(Long orderId, Long tenantId);
     List<DiagnosticStudyFile> findByPatientIdAndTenantIdOrderByUploadedAtDesc(Long patientId, Long tenantId);
     Optional<DiagnosticStudyFile> findByIdAndTenantId(Long id, Long tenantId);
+    long countByOrderIdAndTenantId(Long orderId, Long tenantId);
 }
