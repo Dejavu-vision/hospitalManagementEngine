@@ -116,7 +116,7 @@ public class HospitalInvestigationController {
     }
 
     @DeleteMapping("/investigations/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'LAB_STAFF')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
     public ResponseEntity<Void> archiveInvestigation(@PathVariable Long id) {
         hospitalInvService.deleteHospitalInvestigation(id);
         return ResponseEntity.noContent().build();

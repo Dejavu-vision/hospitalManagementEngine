@@ -45,7 +45,7 @@ public class LabServiceController {
     }
 
     @PatchMapping("/{id}/deactivate")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
     public ResponseEntity<LabServiceResponse> deactivateLabService(@PathVariable Long id) {
         log.info("Deactivating lab service: id={}", id);
         LabServiceResponse response = labServiceService.deactivateLabService(id);
