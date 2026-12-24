@@ -53,6 +53,17 @@ public class Payment extends TenantAwareEntity {
     @Column(name = "receipt_number")
     private String receiptNumber;
 
+    /** DEPOSIT, PAYMENT, REFUND */
+    @Column(name = "payment_type", length = 30)
+    @Builder.Default
+    private String paymentType = "PAYMENT";
+
+    @Column(name = "notes", length = 500)
+    private String notes;
+
+    @Column(name = "idempotency_key", length = 160, unique = true)
+    private String idempotencyKey;
+
     @CreationTimestamp
     @Column(updatable = false)
     private LocalDateTime timestamp;

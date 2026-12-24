@@ -76,6 +76,42 @@ public class BillingItem {
     @JoinColumn(name = "hospital_service_id")
     private HospitalService hospitalService;
 
+    /** Optional unique idempotency key to prevent duplicate charges from retries or sweeps. */
+    @Column(name = "idempotency_key", length = 160, unique = true)
+    private String idempotencyKey;
+
+    /** MANUAL, BED_ENGINE, TRANSFER, PHARMACY, LAB, RADIOLOGY, OT, CONSULTATION, NURSING, PACKAGE */
+    @Column(name = "source_module", length = 40)
+    private String sourceModule;
+
+    @Column(name = "source_ref_id", length = 100)
+    private String sourceRefId;
+
+    @Column(name = "is_reversed", nullable = false)
+    @org.hibernate.annotations.ColumnDefault("false")
+    @Builder.Default
+    private Boolean reversed = false;
+
+    @Column(name = "reversal_of_item_id")
+    private Long reversalOfItemId;
+
+    @Column(name = "reversal_reason", length = 400)
+    private String reversalReason;
+
+    @Column(name = "reversed_by", length = 150)
+    private String reversedBy;
+
+    @Column(name = "reversed_at")
+    private LocalDateTime reversedAt;
+
+    @Column(name = "package_covered", nullable = false)
+    @org.hibernate.annotations.ColumnDefault("false")
+    @Builder.Default
+    private Boolean packageCovered = false;
+
+    @Column(name = "created_by_name", length = 150)
+    private String createdByName;
+
     @Column(name = "created_at", updatable = false)
     @CreationTimestamp
     private LocalDateTime createdAt;

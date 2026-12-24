@@ -15,6 +15,7 @@ public enum BillingItemType {
     // ── Procedures / Surgery ─────────────────────────────────────────────────
     PROCEDURE,
     SURGERY,
+    OT_CHARGE,
     ANAESTHESIA,
 
     // ── IPD Daily Charges (auto-posted by BedChargeEngine) ───────────────────
@@ -23,12 +24,17 @@ public enum BillingItemType {
     NURSING_CHARGE,
     DIET_CHARGE,
 
-    // ── IPD Clinical ─────────────────────────────────────────────────────────
+    // ── IPD Clinical & Ancillary ─────────────────────────────────────────────
     IPD_CONSULTATION,
     PHYSIOTHERAPY,
+    CONSUMABLE,
+    EQUIPMENT,
+    AMBULANCE,
+    PACKAGE,
 
     // ── Financial ────────────────────────────────────────────────────────────
     DEPOSIT,
+    REFUND,
     INSURANCE_ADJUSTMENT,
 
     // ── Miscellaneous ────────────────────────────────────────────────────────
