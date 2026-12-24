@@ -366,7 +366,8 @@ public class ConsultationService {
 
     /**
      * Returns all distinct patients who have ever had an appointment with this
-     * doctor (tenant-scoped).
+     * doctor (tenant-scoped), with batch-loaded last visit dates and today's
+     * active appointment (eliminating N+1 queries and cross-tenant/cross-doctor leaks).
      */
     @Transactional(readOnly = true)
     public List<PatientResponse> getDoctorPatients(Long doctorId) {
@@ -386,9 +387,16 @@ public class ConsultationService {
                     });
         }
 
+        // Batch-load today's appointments for this tenant in 1 query (prevents N+1 & enforces tenant isolation)
+        java.util.Map<Long, List<Appointment>> todayApptsByPatient = appointmentRepository
+                .findAllByDateAndTenant(LocalDate.now(), tenantId)
+                .stream()
+                .filter(a -> a.getPatient() != null)
+                .collect(Collectors.groupingBy(a -> a.getPatient().getId()));
+
         return patients.stream()
                 .map(p -> {
-                    PatientResponse resp = mapToPatientResponse(p);
+                    PatientResponse resp = mapToPatientResponse(p, todayApptsByPatient.get(p.getId()), doctorId);
                     resp.setLastVisitDate(lastVisitMap.get(p.getId()));
                     return resp;
                 })
@@ -516,7 +524,7 @@ public class ConsultationService {
                 .build();
     }
 
-    private PatientResponse mapToPatientResponse(Patient p) {
+    private PatientResponse mapToPatientResponse(Patient p, List<Appointment> todayAppts, Long preferredDoctorId) {
         PatientResponse resp = PatientResponse.builder()
                 .id(p.getId())
                 .patientCode(p.getPatientCode())
@@ -535,17 +543,21 @@ public class ConsultationService {
                 .checkedOut(p.getCheckedOut())
                 .build();
 
-        try {
-            LocalDate today = LocalDate.now();
-            List<Appointment> todayAppts = appointmentRepository.findByPatientIdAndAppointmentDate(p.getId(), today);
+        if (todayAppts != null && !todayAppts.isEmpty()) {
             todayAppts.stream()
                     .filter(a -> a.getStatus() == AppointmentStatus.IN_PROGRESS ||
                             a.getStatus() == AppointmentStatus.RECALLED ||
                             a.getStatus() == AppointmentStatus.CHECKED_IN ||
                             a.getStatus() == AppointmentStatus.BOOKED)
                     .sorted((a1, a2) -> {
-                        // Highest priority: IN_PROGRESS (0) > RECALLED (1) > CHECKED_IN (2) > BOOKED
-                        // (3)
+                        // Prefer the logged-in doctor's appointment first, then highest active status priority
+                        boolean own1 = preferredDoctorId != null && a1.getDoctor() != null
+                                && preferredDoctorId.equals(a1.getDoctor().getId());
+                        boolean own2 = preferredDoctorId != null && a2.getDoctor() != null
+                                && preferredDoctorId.equals(a2.getDoctor().getId());
+                        if (own1 != own2) {
+                            return own1 ? -1 : 1;
+                        }
                         int p1 = a1.getStatus() == AppointmentStatus.IN_PROGRESS ? 0
                                 : a1.getStatus() == AppointmentStatus.RECALLED ? 1
                                         : a1.getStatus() == AppointmentStatus.CHECKED_IN ? 2 : 3;
@@ -564,13 +576,12 @@ public class ConsultationService {
                             resp.setActiveAppointmentDoctorName(appt.getDoctor().getUser().getFullName());
                         }
                         if (appt.getStatus() == AppointmentStatus.IN_PROGRESS
+                                || appt.getStatus() == AppointmentStatus.RECALLED
                                 || appt.getStatus() == AppointmentStatus.CHECKED_IN) {
                             resp.setCheckedIn(true);
                             resp.setCheckedOut(false);
                         }
                     });
-        } catch (Exception e) {
-            log.warn("Could not fetch active appointment for patient in ConsultationService: {}", e.getMessage());
         }
 
         return resp;
