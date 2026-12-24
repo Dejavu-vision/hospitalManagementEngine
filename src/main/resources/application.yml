@@ -53,8 +53,8 @@ spring:
 
   servlet:
     multipart:
-      max-file-size: 20MB
-      max-request-size: 20MB
+      max-file-size: 25MB
+      max-request-size: 25MB
 
 jwt:
   secret: ${JWT_SECRET:curamatrix-hsm-secret-key-for-jwt-token-generation-minimum-512-bits}
