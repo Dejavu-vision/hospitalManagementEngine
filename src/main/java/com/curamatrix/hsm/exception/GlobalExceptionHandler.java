@@ -25,7 +25,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Centralized exception handler mapping custom exceptions to proper HTTP status codes.
+ * Centralized exception handler mapping custom exceptions to proper HTTP status
+ * codes.
  * Provides consistent error response format across all API endpoints.
  */
 @Slf4j
@@ -36,11 +37,10 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String, Object>> handleValidation(MethodArgumentNotValidException ex,
-                                                                HttpServletRequest request) {
+            HttpServletRequest request) {
         Map<String, String> fieldErrors = new LinkedHashMap<>();
-        ex.getBindingResult().getFieldErrors().forEach(err ->
-                fieldErrors.putIfAbsent(err.getField(), err.getDefaultMessage() != null ? err.getDefaultMessage() : "Invalid value")
-        );
+        ex.getBindingResult().getFieldErrors().forEach(err -> fieldErrors.putIfAbsent(err.getField(),
+                err.getDefaultMessage() != null ? err.getDefaultMessage() : "Invalid value"));
         String message = fieldErrors.entrySet().stream()
                 .findFirst()
                 .map(e -> e.getKey() + ": " + e.getValue())
@@ -50,7 +50,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(ConstraintViolationException.class)
     public ResponseEntity<Map<String, Object>> handleConstraintViolation(ConstraintViolationException ex,
-                                                                         HttpServletRequest request) {
+            HttpServletRequest request) {
         Map<String, String> fieldErrors = new LinkedHashMap<>();
         ex.getConstraintViolations().forEach(v -> {
             String path = v.getPropertyPath() != null ? v.getPropertyPath().toString() : "param";
@@ -67,13 +67,13 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<Map<String, Object>> handleUnreadableBody(HttpMessageNotReadableException ex,
-                                                                    HttpServletRequest request) {
+            HttpServletRequest request) {
         return build(HttpStatus.BAD_REQUEST, "Invalid or malformed request payload.", request.getRequestURI());
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<Map<String, Object>> handleTypeMismatch(MethodArgumentTypeMismatchException ex,
-                                                                  HttpServletRequest request) {
+            HttpServletRequest request) {
         return build(HttpStatus.BAD_REQUEST,
                 "Invalid value for parameter '" + ex.getName() + "'.",
                 request.getRequestURI());
@@ -81,7 +81,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MissingServletRequestParameterException.class)
     public ResponseEntity<Map<String, Object>> handleMissingParam(MissingServletRequestParameterException ex,
-                                                                  HttpServletRequest request) {
+            HttpServletRequest request) {
         return build(HttpStatus.BAD_REQUEST,
                 "Required parameter '" + ex.getParameterName() + "' is missing.",
                 request.getRequestURI());
@@ -89,7 +89,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MissingPathVariableException.class)
     public ResponseEntity<Map<String, Object>> handleMissingPathVar(MissingPathVariableException ex,
-                                                                    HttpServletRequest request) {
+            HttpServletRequest request) {
         return build(HttpStatus.BAD_REQUEST,
                 "Required path variable '" + ex.getVariableName() + "' is missing.",
                 request.getRequestURI());
@@ -97,7 +97,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     public ResponseEntity<Map<String, Object>> handleMethodNotSupported(HttpRequestMethodNotSupportedException ex,
-                                                                        HttpServletRequest request) {
+            HttpServletRequest request) {
         return build(HttpStatus.METHOD_NOT_ALLOWED,
                 "HTTP method " + ex.getMethod() + " is not supported for this endpoint.",
                 request.getRequestURI());
@@ -105,13 +105,13 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<Map<String, Object>> handleNoResource(NoResourceFoundException ex,
-                                                                HttpServletRequest request) {
+            HttpServletRequest request) {
         return build(HttpStatus.NOT_FOUND, "Requested resource was not found.", request.getRequestURI());
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<Map<String, Object>> handleMaxUploadSize(MaxUploadSizeExceededException ex,
-                                                                   HttpServletRequest request) {
+            HttpServletRequest request) {
         return build(HttpStatus.PAYLOAD_TOO_LARGE,
                 "Uploaded file exceeds the maximum allowed size limit.",
                 request.getRequestURI());
@@ -119,39 +119,53 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, Object>> handleDataIntegrity(DataIntegrityViolationException ex,
-                                                                   HttpServletRequest request) {
-        log.warn("DataIntegrityViolationException on {}: {}", request.getRequestURI(), ex.getMessage());
-        return build(HttpStatus.CONFLICT,
-                "Operation conflicts with existing records or required constraints.",
-                request.getRequestURI());
+            HttpServletRequest request) {
+        Throwable root = ex;
+        while (root.getCause() != null && root.getCause() != root) {
+            root = root.getCause();
+        }
+        String rootMsg = root.getMessage() != null ? root.getMessage() : ex.getMessage();
+        log.warn("DataIntegrityViolationException on {}: {}", request.getRequestURI(), rootMsg);
+
+        String lower = rootMsg != null ? rootMsg.toLowerCase() : "";
+        String userMsg;
+        if (lower.contains("not-null") || lower.contains("null value in column") || lower.contains("cannot be null")) {
+            userMsg = "A required field is missing. Please check your entries and try again.";
+        } else if (lower.contains("value too long") || lower.contains("data too long")) {
+            userMsg = "One of the entered values is too long. Please shorten it and try again.";
+        } else {
+            userMsg = "Operation conflicts with existing records or required constraints.";
+        }
+        return build(HttpStatus.CONFLICT, userMsg, request.getRequestURI());
     }
 
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<Map<String, Object>> handleResponseStatus(ResponseStatusException ex,
-                                                                    HttpServletRequest request) {
+            HttpServletRequest request) {
         HttpStatus status = HttpStatus.resolve(ex.getStatusCode().value());
-        if (status == null) status = HttpStatus.BAD_REQUEST;
+        if (status == null)
+            status = HttpStatus.BAD_REQUEST;
         String msg = ex.getReason() != null ? ex.getReason() : status.getReasonPhrase();
         return build(status, msg, request.getRequestURI());
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, Object>> handleIllegalArgument(IllegalArgumentException ex,
-                                                                      HttpServletRequest request) {
+            HttpServletRequest request) {
         return build(HttpStatus.BAD_REQUEST, ex.getMessage(), request.getRequestURI());
     }
 
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<Map<String, Object>> handleIllegalState(IllegalStateException ex,
-                                                                   HttpServletRequest request) {
+            HttpServletRequest request) {
         return build(HttpStatus.BAD_REQUEST, ex.getMessage(), request.getRequestURI());
     }
 
     // ─── Not Found (404) ─────────────────────────────────────────
 
-    @ExceptionHandler({ResourceNotFoundException.class, TenantNotFoundException.class})
+    @ExceptionHandler({ ResourceNotFoundException.class, TenantNotFoundException.class })
     public ResponseEntity<Map<String, Object>> handleNotFound(RuntimeException ex,
-                                                               HttpServletRequest request) {
+            HttpServletRequest request) {
         return build(HttpStatus.NOT_FOUND, ex.getMessage(), request.getRequestURI());
     }
 
@@ -159,7 +173,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(DuplicateResourceException.class)
     public ResponseEntity<Map<String, Object>> handleDuplicate(DuplicateResourceException ex,
-                                                                HttpServletRequest request) {
+            HttpServletRequest request) {
         return build(HttpStatus.CONFLICT, ex.getMessage(), request.getRequestURI());
     }
 
@@ -167,7 +181,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(InvalidStateTransitionException.class)
     public ResponseEntity<Map<String, Object>> handleInvalidTransition(InvalidStateTransitionException ex,
-                                                                       HttpServletRequest request) {
+            HttpServletRequest request) {
         return build(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage(), request.getRequestURI());
     }
 
@@ -175,7 +189,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(QuotaExceededException.class)
     public ResponseEntity<Map<String, Object>> handleQuotaExceeded(QuotaExceededException ex,
-                                                                    HttpServletRequest request) {
+            HttpServletRequest request) {
         return build(HttpStatus.FORBIDDEN, ex.getMessage(), request.getRequestURI());
     }
 
@@ -183,7 +197,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(SubscriptionExpiredException.class)
     public ResponseEntity<Map<String, Object>> handleSubscriptionExpired(SubscriptionExpiredException ex,
-                                                                         HttpServletRequest request) {
+            HttpServletRequest request) {
         return build(HttpStatus.FORBIDDEN, ex.getMessage(), request.getRequestURI());
     }
 
@@ -191,7 +205,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(UserDeactivatedException.class)
     public ResponseEntity<Map<String, Object>> handleUserDeactivated(UserDeactivatedException ex,
-                                                                      HttpServletRequest request) {
+            HttpServletRequest request) {
         return build(HttpStatus.FORBIDDEN, ex.getMessage(), request.getRequestURI());
     }
 
@@ -199,7 +213,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(BruteForceProtectionException.class)
     public ResponseEntity<Map<String, Object>> handleBruteForce(BruteForceProtectionException ex,
-                                                                 HttpServletRequest request) {
+            HttpServletRequest request) {
         return build(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage(), request.getRequestURI());
     }
 
@@ -207,7 +221,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<Map<String, Object>> handleAccessDenied(AccessDeniedException ex,
-                                                                   HttpServletRequest request) {
+            HttpServletRequest request) {
         return build(HttpStatus.FORBIDDEN,
                 "Access denied. You do not have permission to perform this action.",
                 request.getRequestURI());
@@ -217,7 +231,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(RegistrationPaymentPendingException.class)
     public ResponseEntity<Map<String, Object>> handleRegistrationPending(RegistrationPaymentPendingException ex,
-                                                                         HttpServletRequest request) {
+            HttpServletRequest request) {
         return build(HttpStatus.FORBIDDEN, ex.getMessage(), request.getRequestURI());
     }
 
@@ -225,13 +239,14 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(RuntimeException.class)
     public ResponseEntity<Map<String, Object>> handleRuntime(RuntimeException ex,
-                                                             HttpServletRequest request) {
+            HttpServletRequest request) {
         HttpStatus status = HttpStatus.BAD_REQUEST;
         Throwable root = ex;
         while (root.getCause() != null && root.getCause() != root) {
             root = root.getCause();
         }
-        String rawMsg = (root.getMessage() != null && !root.getMessage().isBlank()) ? root.getMessage() : ex.getMessage();
+        String rawMsg = (root.getMessage() != null && !root.getMessage().isBlank()) ? root.getMessage()
+                : ex.getMessage();
         String msg = rawMsg != null ? rawMsg : "Request could not be processed.";
         String lower = msg.toLowerCase();
         if (lower.contains("already exists")) {
@@ -249,7 +264,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> handleGenericException(Exception ex,
-                                                                      HttpServletRequest request) {
+            HttpServletRequest request) {
         log.error("Unexpected error on {}: {}", request.getRequestURI(), ex.getMessage(), ex);
         return build(HttpStatus.INTERNAL_SERVER_ERROR,
                 "An unexpected internal error occurred. Please try again or contact support.",
@@ -263,9 +278,9 @@ public class GlobalExceptionHandler {
     }
 
     private ResponseEntity<Map<String, Object>> buildWithFields(HttpStatus status,
-                                                                String message,
-                                                                Map<String, String> fieldErrors,
-                                                                String path) {
+            String message,
+            Map<String, String> fieldErrors,
+            String path) {
         Map<String, Object> body = new HashMap<>();
         body.put("timestamp", Instant.now().toString());
         body.put("status", status.value());

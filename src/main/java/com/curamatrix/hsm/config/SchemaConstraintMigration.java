@@ -50,6 +50,9 @@ public class SchemaConstraintMigration implements CommandLineRunner {
         // Ensure staff_chat_messages.recipient_id allows NULL for group messages
         ensureStaffChatColumns();
 
+        // Ensure prescriptions.medicine_id allows NULL for custom medicines (ddl-auto: update never drops NOT NULL)
+        ensurePrescriptionMedicineNullable();
+
         // Ensure lab_services.category accepts all extended ServiceCategory enum values
         ensureLabServiceCategoryColumn();
 
@@ -85,6 +88,15 @@ public class SchemaConstraintMigration implements CommandLineRunner {
             log.info("SchemaConstraintMigration: ensured staff_chat_messages.recipient_id is nullable");
         } catch (Exception e) {
             log.debug("SchemaConstraintMigration: staff_chat_messages alter skipped: {}", e.getMessage());
+        }
+    }
+
+    private void ensurePrescriptionMedicineNullable() {
+        try {
+            jdbc.execute("ALTER TABLE prescriptions ALTER COLUMN medicine_id DROP NOT NULL");
+            log.info("SchemaConstraintMigration: ensured prescriptions.medicine_id is nullable for custom medicines");
+        } catch (Exception e) {
+            log.debug("SchemaConstraintMigration: prescriptions.medicine_id alter skipped: {}", e.getMessage());
         }
     }
 
