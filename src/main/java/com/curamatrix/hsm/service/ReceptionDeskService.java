@@ -337,17 +337,22 @@ public class ReceptionDeskService {
         Long billingId = appt.getBillingId();
         BillingResponse finalBilling = null;
         
-        // If billing was created (not a free follow-up) and payment method provided
-        if (billingId != null && request.getPaymentMethod() != null) {
+        // If billing was created (not a free follow-up) and a positive payment amount is provided
+        boolean hasPositivePayment = request.getPaidAmount() != null
+                && request.getPaidAmount().compareTo(BigDecimal.ZERO) > 0;
+        if (billingId != null && hasPositivePayment) {
+            if (request.getPaymentMethod() == null || request.getPaymentMethod().isBlank()) {
+                throw new IllegalArgumentException("Payment method is required when paying an amount greater than 0.");
+            }
             CollectPaymentRequest payReq = CollectPaymentRequest.builder()
-                    .paymentMethod(request.getPaymentMethod())
+                    .paymentMethod(request.getPaymentMethod().trim())
                     .amount(request.getPaidAmount())
                     .remarks(request.getPaymentRemarks() != null ? request.getPaymentRemarks() : "Unified Registration Payment")
                     .build();
             
             finalBilling = billingService.collectPayment(billingId, payReq, tenantId);
         } else if (billingId != null) {
-            // Bill exists but no payment processed yet
+            // Bill exists but no payment processed yet (pay later / skip payment / ₹0)
             finalBilling = billingService.getInvoiceById(billingId, tenantId);
         }
 
