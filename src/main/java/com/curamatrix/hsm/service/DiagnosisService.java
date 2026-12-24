@@ -55,8 +55,8 @@ public class DiagnosisService {
             if (patient != null) {
                 log.info("No appointment found for ID {}, but patient found. Creating a quick appointment.", request.getAppointmentId());
                 // Create a "Quick Consultation" appointment for today
-                accessGuard.verifySameTenant(appointment.getTenantId(), "appointment");
-        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+                accessGuard.verifySameTenant(patient.getTenantId(), "patient");
+                String email = SecurityContextHolder.getContext().getAuthentication().getName();
                 User currentUser = userRepository.findByEmail(email).orElse(null);
                 Doctor doctor = doctorRepository.findByUserId(currentUser != null ? currentUser.getId() : null).orElse(null);
 
@@ -116,6 +116,7 @@ public class DiagnosisService {
         return mapToResponse(diagnosis);
     }
 
+    @Transactional(readOnly = true)
     public DiagnosisResponse getDiagnosisById(Long id) {
         Diagnosis diagnosis = diagnosisRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Diagnosis", "id", id));
@@ -123,6 +124,7 @@ public class DiagnosisService {
         return mapToResponse(diagnosis);
     }
 
+    @Transactional(readOnly = true)
     public DiagnosisResponse getDiagnosisByAppointmentId(Long appointmentId) {
         Diagnosis diagnosis = diagnosisRepository.findByAppointmentId(appointmentId)
                 .orElseThrow(() -> new ResourceNotFoundException(
@@ -134,6 +136,7 @@ public class DiagnosisService {
     /**
      * Retrieves all past diagnoses for a patient (read-only reference for doctors).
      */
+    @Transactional(readOnly = true)
     public List<DiagnosisResponse> getDiagnosesByPatientId(Long patientId) {
         return diagnosisRepository.findByPatientIdAndTenantId(patientId, com.curamatrix.hsm.context.TenantContext.getTenantId()).stream()
                 .map(this::mapToResponse)
@@ -148,6 +151,7 @@ public class DiagnosisService {
      *    (IN_PROGRESS or COMPLETED without a submitted diagnosis)
      * This ensures today's checked-out patients appear even before a diagnosis is submitted.
      */
+    @Transactional(readOnly = true)
     public List<DiagnosisResponse> getDoctorScopedPatientHistory(Long patientId) {
         Long tenantId = com.curamatrix.hsm.context.TenantContext.getTenantId();
 
