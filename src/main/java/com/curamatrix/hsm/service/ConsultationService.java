@@ -243,6 +243,7 @@ public class ConsultationService {
      * patient/doctor info.
      * Only accessible for IN_PROGRESS or COMPLETED appointments.
      */
+    @Transactional(readOnly = true)
     public PrintPreviewResponse getConsultationForPrint(Long appointmentId) {
         Long tenantId = TenantContext.getTenantId();
 
@@ -337,6 +338,7 @@ public class ConsultationService {
      * doctor,
      * ordered by queue position.
      */
+    @Transactional(readOnly = true)
     public List<QueueEntryResponse> getDoctorQueue(Long doctorId) {
         Long tenantId = TenantContext.getTenantId();
         LocalDate today = LocalDate.now();
@@ -366,6 +368,7 @@ public class ConsultationService {
      * Returns all distinct patients who have ever had an appointment with this
      * doctor (tenant-scoped).
      */
+    @Transactional(readOnly = true)
     public List<PatientResponse> getDoctorPatients(Long doctorId) {
         Long tenantId = TenantContext.getTenantId();
         List<Patient> patients = appointmentRepository.findDistinctPatientsByDoctor(doctorId, tenantId);
