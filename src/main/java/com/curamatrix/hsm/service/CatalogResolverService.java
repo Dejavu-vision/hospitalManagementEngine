@@ -108,7 +108,6 @@ public class CatalogResolverService {
 
         // Load all active services for this tenant once for resilient matching
         var activeServices = hospitalServiceRepository.findAllByTenantIdAndActiveTrue(tenantId);
-        String needle = typeName.toLowerCase().replace('_', ' ');
         String needleCompact = typeName.toLowerCase().replace("_", "");
 
         // 2. Case-insensitive / trimmed code match (regardless of itemType)
@@ -120,35 +119,42 @@ public class CatalogResolverService {
             return ciCode.get();
         }
 
-        // 3. Active BED_CHARGE (or ICU_CHARGE for ICU/NICU) whose code or name contains the room type
+        // 3. Active BED_CHARGE (or ICU_CHARGE for ICU/NICU) whose code or name contains
+        // the room type
+        // (normalizes spaces, underscores, and hyphens so "Semi-Private" matches
+        // "SEMI_PRIVATE")
         boolean isIcuLike = roomType == BedType.ICU || roomType == BedType.NICU;
         Optional<HospitalService> byType = activeServices.stream()
                 .filter(s -> s.getItemType() == BillingItemType.BED_CHARGE
                         || (isIcuLike && s.getItemType() == BillingItemType.ICU_CHARGE))
                 .filter(s -> {
-                    String c = (s.getServiceCode() != null ? s.getServiceCode() : "").toLowerCase().replace('_', ' ');
-                    String n = (s.getServiceName() != null ? s.getServiceName() : "").toLowerCase().replace('_', ' ');
-                    String nc = n.replace(" ", "");
-                    return c.contains(needle) || n.contains(needle) || nc.contains(needleCompact);
+                    String cc = (s.getServiceCode() != null ? s.getServiceCode() : "").toLowerCase()
+                            .replaceAll("[_\\-\\s]+", "");
+                    String nc = (s.getServiceName() != null ? s.getServiceName() : "").toLowerCase()
+                            .replaceAll("[_\\-\\s]+", "");
+                    return cc.contains(needleCompact) || nc.contains(needleCompact);
                 })
                 .findFirst();
         if (byType.isPresent()) {
             return byType.get();
         }
 
-        // 4. Any active service whose name clearly denotes this room type's bed/ward charge
+        // 4. Any active service whose name clearly denotes this room type's bed/ward
+        // charge
         Optional<HospitalService> byName = activeServices.stream()
                 .filter(s -> {
-                    String n = (s.getServiceName() != null ? s.getServiceName() : "").toLowerCase().replace('_', ' ');
-                    boolean hasBedWord = n.contains("bed") || n.contains("ward") || n.contains("room");
-                    return hasBedWord && n.contains(needle);
+                    String nc = (s.getServiceName() != null ? s.getServiceName() : "").toLowerCase()
+                            .replaceAll("[_\\-\\s]+", "");
+                    boolean hasBedWord = nc.contains("bed") || nc.contains("ward") || nc.contains("room");
+                    return hasBedWord && nc.contains(needleCompact);
                 })
                 .findFirst();
         if (byName.isPresent()) {
             return byName.get();
         }
 
-        // 5. Generic department-less BED_CHARGE service fallback when admitting to a GENERAL ward
+        // 5. Generic department-less BED_CHARGE service fallback when admitting to a
+        // GENERAL ward
         if (roomType == BedType.GENERAL) {
             Optional<HospitalService> genericBed = activeServices.stream()
                     .filter(s -> s.getItemType() == BillingItemType.BED_CHARGE && s.getDepartment() == null)
@@ -161,12 +167,14 @@ public class CatalogResolverService {
         log.error("Bed charge service '{}' not configured for tenant {}. Active BED_CHARGE rows: {}",
                 serviceCode, tenantId,
                 activeServices.stream()
-                        .filter(s -> s.getItemType() == BillingItemType.BED_CHARGE || s.getItemType() == BillingItemType.ICU_CHARGE)
+                        .filter(s -> s.getItemType() == BillingItemType.BED_CHARGE
+                                || s.getItemType() == BillingItemType.ICU_CHARGE)
                         .map(s -> s.getServiceCode() + " (" + s.getServiceName() + ")")
                         .toList());
         throw new IllegalStateException(
                 "Bed charge service (" + serviceCode + ") is not configured for this hospital. " +
-                        "Please add an active BED_CHARGE service with code '" + serviceCode + "' in Admin -> Service Catalog.");
+                        "Please add an active BED_CHARGE service with code '" + serviceCode
+                        + "' in Admin -> Service Catalog.");
     }
 
     /**
