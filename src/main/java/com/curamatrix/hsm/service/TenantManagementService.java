@@ -106,11 +106,12 @@ public class TenantManagementService {
 
         admin.setTenantId(tenant.getId());
         userRepository.save(admin);
-        
+
         log.info("Admin user created for tenant {}: {}", tenant.getTenantKey(), admin.getEmail());
 
         if (request.getAllowedPageKeys() != null && !request.getAllowedPageKeys().isEmpty()) {
-            accessControlService.setUserPages(admin.getId(), tenant.getId(), request.getAllowedPageKeys(), admin.getId());
+            accessControlService.setUserPages(admin.getId(), tenant.getId(), request.getAllowedPageKeys(),
+                    admin.getId());
         }
     }
 
@@ -127,7 +128,8 @@ public class TenantManagementService {
     }
 
     @Transactional
-    @CacheEvict(cacheNames = {CacheConfig.CACHE_TENANT_RATE_LIMIT, CacheConfig.CACHE_TENANT_BRANDING}, allEntries = true)
+    @CacheEvict(cacheNames = { CacheConfig.CACHE_TENANT_RATE_LIMIT,
+            CacheConfig.CACHE_TENANT_BRANDING }, allEntries = true)
     public TenantResponse updateTenant(Long id, TenantRegistrationRequest request) {
         Tenant tenant = tenantRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Tenant not found with id: " + id));
@@ -160,7 +162,8 @@ public class TenantManagementService {
         if (request.getIsActive() != null) {
             tenant.setIsActive(request.getIsActive());
         } else if (tenant.getSubscriptionEnd() != null && tenant.getSubscriptionEnd().isAfter(LocalDate.now())) {
-            // Automatically reactivate expired/inactive hospital when subscription end date is extended into the future
+            // Automatically reactivate expired/inactive hospital when subscription end date
+            // is extended into the future
             tenant.setIsActive(true);
         }
 
@@ -184,12 +187,58 @@ public class TenantManagementService {
     }
 
     @Transactional
+    @CacheEvict(cacheNames = { CacheConfig.CACHE_TENANT_RATE_LIMIT,
+            CacheConfig.CACHE_TENANT_BRANDING }, allEntries = true)
     public void activateTenant(Long id) {
         Tenant tenant = tenantRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Tenant not found with id: " + id));
         tenant.setIsActive(true);
+        tenant.setOffboarded(false);
+        tenant.setOffboardedAt(null);
+        tenant.setOffboardedReason(null);
         tenantRepository.save(tenant);
-        log.info("Tenant activated: {}", tenant.getTenantKey());
+        log.info("Tenant activated/restored: {}", tenant.getTenantKey());
+    }
+
+    /**
+     * Soft-deletes / offboards a hospital tenant while preserving 100% of
+     * historical
+     * records (patients, visits, diagnoses, prescriptions, lab reports, and
+     * billing).
+     * Blocks future logins by setting tenant inactive and deactivating all tenant
+     * users.
+     */
+    @Transactional
+    @CacheEvict(cacheNames = { CacheConfig.CACHE_TENANT_RATE_LIMIT,
+            CacheConfig.CACHE_TENANT_BRANDING }, allEntries = true)
+    public TenantResponse offboardTenant(Long id, String reason) {
+        Tenant tenant = tenantRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Tenant not found with id: " + id));
+
+        if ("default-hospital".equalsIgnoreCase(tenant.getTenantKey())) {
+            throw new IllegalStateException("The primary default-hospital tenant cannot be offboarded.");
+        }
+
+        tenant.setIsActive(false);
+        tenant.setOffboarded(true);
+        tenant.setOffboardedAt(java.time.LocalDateTime.now());
+        String trimmedReason = reason != null && !reason.isBlank() ? reason.trim() : "Offboarded by Super Admin";
+        tenant.setOffboardedReason(trimmedReason.length() > 500 ? trimmedReason.substring(0, 500) : trimmedReason);
+        tenant = tenantRepository.save(tenant);
+
+        // Deactivate all user accounts under this hospital so no one can log in again,
+        // while keeping every user/patient/clinical/billing record intact for history.
+        List<User> tenantUsers = userRepository.findAllByTenantId(id);
+        for (User u : tenantUsers) {
+            if (Boolean.TRUE.equals(u.getIsActive())) {
+                u.setIsActive(false);
+                userRepository.save(u);
+            }
+        }
+
+        log.info("Tenant offboarded (soft-deleted, history preserved): id={}, key={}, usersDeactivated={}",
+                id, tenant.getTenantKey(), tenantUsers.size());
+        return mapToResponse(tenant);
     }
 
     public Object getTenantStats(Long id) {
@@ -232,7 +281,8 @@ public class TenantManagementService {
     }
 
     @Transactional
-    @CacheEvict(cacheNames = {CacheConfig.CACHE_TENANT_RATE_LIMIT, CacheConfig.CACHE_TENANT_BRANDING}, allEntries = true)
+    @CacheEvict(cacheNames = { CacheConfig.CACHE_TENANT_RATE_LIMIT,
+            CacheConfig.CACHE_TENANT_BRANDING }, allEntries = true)
     public TenantResponse renewSubscription(Long tenantId, TenantRenewalRequest request) {
         Tenant tenant = tenantRepository.findById(tenantId)
                 .orElseThrow(() -> new RuntimeException("Tenant not found with id: " + tenantId));
@@ -339,9 +389,6 @@ public class TenantManagementService {
         return mapToResponse(tenant);
     }
 
-
-
-
     @Transactional
     public void resetTenantAdminPassword(Long tenantId, AdminPasswordResetRequest request) {
         tenantRepository.findById(tenantId)
@@ -373,6 +420,9 @@ public class TenantManagementService {
                 .subscriptionStart(tenant.getSubscriptionStart())
                 .subscriptionEnd(tenant.getSubscriptionEnd())
                 .isActive(tenant.getIsActive())
+                .offboarded(Boolean.TRUE.equals(tenant.getOffboarded()))
+                .offboardedAt(tenant.getOffboardedAt())
+                .offboardedReason(tenant.getOffboardedReason())
                 .maxUsers(tenant.getMaxUsers())
                 .maxPatients(tenant.getMaxPatients())
                 .contactEmail(tenant.getContactEmail())

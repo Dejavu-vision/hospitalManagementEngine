@@ -43,6 +43,16 @@ public class Tenant {
     @Builder.Default
     private Boolean isActive = true;
 
+    @Column(name = "is_offboarded")
+    @Builder.Default
+    private Boolean offboarded = false;
+
+    @Column(name = "offboarded_at")
+    private LocalDateTime offboardedAt;
+
+    @Column(name = "offboarded_reason", length = 500)
+    private String offboardedReason;
+
     @Column(name = "max_users")
     @Builder.Default
     private Integer maxUsers = 50;

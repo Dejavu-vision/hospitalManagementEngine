@@ -81,6 +81,18 @@ public class SuperAdminController {
         return ResponseEntity.noContent().build();
     }
 
+    @DeleteMapping("/{id}")
+    @Operation(
+        summary = "Offboard (Soft-Delete) Hospital",
+        description = "Offboards a hospital tenant while preserving all historical data (patients, consultations, lab reports, billing). Blocks access and deactivates staff logins."
+    )
+    public ResponseEntity<TenantResponse> offboardTenant(
+            @PathVariable Long id,
+            @RequestParam(required = false) String reason) {
+        log.info("Offboarding tenant: {}", id);
+        return ResponseEntity.ok(tenantManagementService.offboardTenant(id, reason));
+    }
+
     @GetMapping("/{id}/stats")
     public ResponseEntity<Object> getTenantStats(@PathVariable Long id) {
         Object stats = tenantManagementService.getTenantStats(id);

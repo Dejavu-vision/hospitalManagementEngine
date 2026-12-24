@@ -20,6 +20,9 @@ public class TenantResponse {
     private LocalDate subscriptionStart;
     private LocalDate subscriptionEnd;
     private Boolean isActive;
+    private Boolean offboarded;
+    private LocalDateTime offboardedAt;
+    private String offboardedReason;
     private Integer maxUsers;
     private Integer maxPatients;
     private String contactEmail;
