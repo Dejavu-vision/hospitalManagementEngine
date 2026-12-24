@@ -9,6 +9,11 @@ public class MedicineSearchDto {
 
     private Long id;
     private String name;
+    private String genericName;
+    private String brand;
+    private String composition;
     private String strength;
     private String form;
+    private String category;
+    private String manufacturer;
 }

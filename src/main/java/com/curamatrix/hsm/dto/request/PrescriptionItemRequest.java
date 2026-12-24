@@ -7,8 +7,14 @@ import lombok.Data;
 
 @Data
 public class PrescriptionItemRequest {
-    @NotNull(message = "Medicine ID is required")
+    /**
+     * Optional when customMedicineName is provided for medicines not yet in the catalogue.
+     */
     private Long medicineId;
+
+    private String customMedicineName;
+    private String customMedicineStrength;
+    private String customMedicineForm;
 
     @NotBlank(message = "Dosage is required")
     private String dosage;

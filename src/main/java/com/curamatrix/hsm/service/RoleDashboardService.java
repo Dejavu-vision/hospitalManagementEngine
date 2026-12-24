@@ -639,8 +639,8 @@ public class RoleDashboardService {
         // Recent prescriptions
         @SuppressWarnings("unchecked")
         List<Object[]> rxRows = em.createQuery(
-                "SELECT pr.id, p.id, p.firstName, p.lastName, m.name, pr.dosage, pr.frequency, pr.durationDays, d.createdAt " +
-                "FROM Prescription pr JOIN pr.diagnosis d JOIN d.appointment a JOIN a.patient p JOIN pr.medicine m " +
+                "SELECT pr.id, p.id, p.firstName, p.lastName, COALESCE(m.name, pr.customMedicineName), pr.dosage, pr.frequency, pr.durationDays, d.createdAt " +
+                "FROM Prescription pr JOIN pr.diagnosis d JOIN d.appointment a JOIN a.patient p LEFT JOIN pr.medicine m " +
                 "WHERE d.tenantId = :t AND d.doctor.id = :doc ORDER BY d.createdAt DESC")
                 .setParameter("t", tenantId).setParameter("doc", docId).setMaxResults(8).getResultList();
         List<Map<String, Object>> recentPrescriptions = new ArrayList<>();
@@ -1039,8 +1039,8 @@ public class RoleDashboardService {
         // Recent tenant-scoped prescriptions
         @SuppressWarnings("unchecked")
         List<Object[]> rxRows = em.createQuery(
-                "SELECT pr.id, p.firstName, p.lastName, u.fullName, m.name, pr.dosage, pr.frequency, pr.durationDays, d.createdAt " +
-                "FROM Prescription pr JOIN pr.diagnosis d JOIN d.appointment a JOIN a.patient p JOIN d.doctor doc JOIN doc.user u JOIN pr.medicine m " +
+                "SELECT pr.id, p.firstName, p.lastName, u.fullName, COALESCE(m.name, pr.customMedicineName), pr.dosage, pr.frequency, pr.durationDays, d.createdAt " +
+                "FROM Prescription pr JOIN pr.diagnosis d JOIN d.appointment a JOIN a.patient p JOIN d.doctor doc JOIN doc.user u LEFT JOIN pr.medicine m " +
                 "WHERE d.tenantId = :t ORDER BY d.createdAt DESC")
                 .setParameter("t", tenantId).setMaxResults(10).getResultList();
         List<Map<String, Object>> recentPrescriptions = new ArrayList<>();

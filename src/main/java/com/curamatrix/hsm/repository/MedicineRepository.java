@@ -7,15 +7,86 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface MedicineRepository extends JpaRepository<Medicine, Long> {
 
     /**
-     * Fast search across name, generic_name, and brand fields.
-     * Uses indexes on name and generic_name for optimal performance.
-     * Only returns active medicines.
+     * Hospital-scoped search across active medicines (includes legacy shared rows where tenantId IS NULL).
+     * Searches name, generic name, brand, composition, manufacturer, category, and strength.
      */
-    @Query(value = """
+    @Query("""
+        SELECT m FROM Medicine m
+        WHERE m.isActive = true
+        AND (m.tenantId = :tenantId OR m.tenantId IS NULL)
+        AND (
+            LOWER(m.name) LIKE LOWER(CONCAT('%', :query, '%'))
+            OR LOWER(COALESCE(m.genericName, '')) LIKE LOWER(CONCAT('%', :query, '%'))
+            OR LOWER(COALESCE(m.brand, '')) LIKE LOWER(CONCAT('%', :query, '%'))
+            OR LOWER(COALESCE(m.composition, '')) LIKE LOWER(CONCAT('%', :query, '%'))
+            OR LOWER(COALESCE(m.manufacturer, '')) LIKE LOWER(CONCAT('%', :query, '%'))
+            OR LOWER(COALESCE(m.category, '')) LIKE LOWER(CONCAT('%', :query, '%'))
+            OR LOWER(COALESCE(m.strength, '')) LIKE LOWER(CONCAT('%', :query, '%'))
+        )
+        ORDER BY
+            CASE
+                WHEN LOWER(m.name) LIKE LOWER(CONCAT(:query, '%')) THEN 1
+                WHEN LOWER(COALESCE(m.genericName, '')) LIKE LOWER(CONCAT(:query, '%')) THEN 2
+                WHEN LOWER(COALESCE(m.brand, '')) LIKE LOWER(CONCAT(:query, '%')) THEN 3
+                ELSE 4
+            END,
+            m.name ASC
+        """)
+    List<Medicine> searchActiveForTenant(@Param("query") String query,
+                                         @Param("tenantId") Long tenantId,
+                                         Pageable pageable);
+
+    @Query("""
+        SELECT m FROM Medicine m
+        WHERE m.isActive = true
+        AND (m.tenantId = :tenantId OR m.tenantId IS NULL)
+        ORDER BY m.name ASC
+        """)
+    List<Medicine> findActiveForTenant(@Param("tenantId") Long tenantId, Pageable pageable);
+
+    @Query("""
+        SELECT m FROM Medicine m
+        WHERE (m.tenantId = :tenantId OR m.tenantId IS NULL)
+        AND (:active IS NULL OR m.isActive = :active)
+        AND (:form IS NULL OR UPPER(COALESCE(m.form, '')) = UPPER(:form))
+        AND (:category IS NULL OR LOWER(COALESCE(m.category, '')) = LOWER(:category))
+        AND (:search IS NULL OR
+            LOWER(m.name) LIKE LOWER(CONCAT('%', :search, '%')) OR
+            LOWER(COALESCE(m.genericName, '')) LIKE LOWER(CONCAT('%', :search, '%')) OR
+            LOWER(COALESCE(m.brand, '')) LIKE LOWER(CONCAT('%', :search, '%')) OR
+            LOWER(COALESCE(m.composition, '')) LIKE LOWER(CONCAT('%', :search, '%')) OR
+            LOWER(COALESCE(m.manufacturer, '')) LIKE LOWER(CONCAT('%', :search, '%')) OR
+            LOWER(COALESCE(m.strength, '')) LIKE LOWER(CONCAT('%', :search, '%')))
+        ORDER BY m.name ASC, m.strength ASC
+        """)
+    List<Medicine> listForTenant(@Param("tenantId") Long tenantId,
+                                 @Param("search") String search,
+                                 @Param("form") String form,
+                                 @Param("category") String category,
+                                 @Param("active") Boolean active);
+
+    @Query("""
+        SELECT m FROM Medicine m
+        WHERE (m.tenantId = :tenantId OR m.tenantId IS NULL)
+        AND LOWER(m.name) = LOWER(:name)
+        AND LOWER(COALESCE(m.strength, '')) = LOWER(:strength)
+        AND LOWER(COALESCE(m.form, '')) = LOWER(:form)
+        """)
+    Optional<Medicine> findDuplicate(@Param("tenantId") Long tenantId,
+                                     @Param("name") String name,
+                                     @Param("strength") String strength,
+                                     @Param("form") String form);
+
+    @Query("SELECT m FROM Medicine m WHERE m.id = :id AND (m.tenantId = :tenantId OR m.tenantId IS NULL)")
+    Optional<Medicine> findByIdForTenant(@Param("id") Long id, @Param("tenantId") Long tenantId);
+
+    // Legacy methods kept for backward compatibility
+    @Query("""
         SELECT m FROM Medicine m
         WHERE m.isActive = true
         AND (
@@ -23,8 +94,8 @@ public interface MedicineRepository extends JpaRepository<Medicine, Long> {
             OR LOWER(m.genericName) LIKE LOWER(CONCAT('%', :query, '%'))
             OR LOWER(m.brand) LIKE LOWER(CONCAT('%', :query, '%'))
         )
-        ORDER BY 
-            CASE 
+        ORDER BY
+            CASE
                 WHEN LOWER(m.name) LIKE LOWER(CONCAT(:query, '%')) THEN 1
                 WHEN LOWER(m.genericName) LIKE LOWER(CONCAT(:query, '%')) THEN 2
                 ELSE 3
@@ -33,6 +104,5 @@ public interface MedicineRepository extends JpaRepository<Medicine, Long> {
         """)
     List<Medicine> searchMedicines(@Param("query") String query, Pageable pageable);
 
-    // Legacy method - kept for backward compatibility
     List<Medicine> findByNameStartingWithIgnoreCase(String name, Pageable pageable);
 }

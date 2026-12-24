@@ -36,12 +36,29 @@ public class PrescriptionService {
 
         List<Prescription> prescriptions = request.getPrescriptions().stream()
                 .map(item -> {
-                    Medicine medicine = medicineRepository.findById(item.getMedicineId())
-                            .orElseThrow(() -> new ResourceNotFoundException("Medicine", "id", item.getMedicineId()));
+                    Medicine medicine = null;
+                    String customName = null;
+                    String customStrength = null;
+                    String customForm = null;
+                    if (item.getMedicineId() != null && item.getMedicineId() > 0) {
+                        medicine = medicineRepository.findById(item.getMedicineId())
+                                .orElseThrow(() -> new ResourceNotFoundException("Medicine", "id", item.getMedicineId()));
+                    } else if (item.getCustomMedicineName() != null && !item.getCustomMedicineName().isBlank()) {
+                        customName = item.getCustomMedicineName().trim();
+                        customStrength = item.getCustomMedicineStrength() != null && !item.getCustomMedicineStrength().isBlank()
+                                ? item.getCustomMedicineStrength().trim() : null;
+                        customForm = item.getCustomMedicineForm() != null && !item.getCustomMedicineForm().isBlank()
+                                ? item.getCustomMedicineForm().trim().toUpperCase() : "TABLET";
+                    } else {
+                        throw new IllegalArgumentException("Either medicineId or customMedicineName is required.");
+                    }
 
                     return Prescription.builder()
                             .diagnosis(diagnosis)
                             .medicine(medicine)
+                            .customMedicineName(customName)
+                            .customMedicineStrength(customStrength)
+                            .customMedicineForm(customForm)
                             .dosage(item.getDosage())
                             .frequency(item.getFrequency())
                             .durationDays(item.getDurationDays())
@@ -68,12 +85,15 @@ public class PrescriptionService {
     }
 
     private PrescriptionResponse mapToResponse(Prescription prescription) {
+        Medicine med = prescription.getMedicine();
+        boolean isCustom = med == null;
         return PrescriptionResponse.builder()
                 .id(prescription.getId())
-                .medicineId(prescription.getMedicine().getId())
-                .medicineName(prescription.getMedicine().getName())
-                .medicineStrength(prescription.getMedicine().getStrength())
-                .medicineForm(prescription.getMedicine().getForm())
+                .medicineId(med != null ? med.getId() : null)
+                .medicineName(med != null ? med.getName() : prescription.getCustomMedicineName())
+                .medicineStrength(med != null ? med.getStrength() : prescription.getCustomMedicineStrength())
+                .medicineForm(med != null ? med.getForm() : prescription.getCustomMedicineForm())
+                .isCustom(isCustom)
                 .dosage(prescription.getDosage())
                 .frequency(prescription.getFrequency())
                 .durationDays(prescription.getDurationDays())

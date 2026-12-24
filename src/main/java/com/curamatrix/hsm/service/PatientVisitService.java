@@ -136,10 +136,10 @@ public class PatientVisitService {
         for (Prescription rx : dx.getPrescriptions()) {
             Medicine m = rx.getMedicine();
             out.add(Medication.builder()
-                    .medicine(m != null ? m.getName() : null)
+                    .medicine(m != null ? m.getName() : rx.getCustomMedicineName())
                     .genericName(m != null ? m.getGenericName() : null)
-                    .strength(m != null ? m.getStrength() : null)
-                    .form(m != null ? m.getForm() : null)
+                    .strength(m != null ? m.getStrength() : rx.getCustomMedicineStrength())
+                    .form(m != null ? m.getForm() : rx.getCustomMedicineForm())
                     .dosage(rx.getDosage())
                     .frequency(rx.getFrequency())
                     .durationDays(rx.getDurationDays())

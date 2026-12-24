@@ -39,7 +39,8 @@ public class ConsultationService {
     private final TenantRepository tenantRepository;
 
     /**
-     * Confirms patient arrival: validates CHECKED_IN status, transitions to IN_PROGRESS,
+     * Confirms patient arrival: validates CHECKED_IN status, transitions to
+     * IN_PROGRESS,
      * sets consultationStart, and updates doctor status to IN_CONSULTATION.
      */
     @Transactional
@@ -65,12 +66,14 @@ public class ConsultationService {
             // Already in progress - idempotent return
             return mapToAppointmentResponse(appointment);
         }
-        if (appointment.getStatus() == AppointmentStatus.COMPLETED || appointment.getStatus() == AppointmentStatus.CANCELLED) {
+        if (appointment.getStatus() == AppointmentStatus.COMPLETED
+                || appointment.getStatus() == AppointmentStatus.CANCELLED) {
             throw new InvalidStateTransitionException(
                     "Cannot confirm arrival. Appointment status is " + appointment.getStatus().name() + ".");
         }
 
-        // Transition to IN_PROGRESS (supports CHECKED_IN, BOOKED, NO_SHOW, ON_HOLD, RECALLED)
+        // Transition to IN_PROGRESS (supports CHECKED_IN, BOOKED, NO_SHOW, ON_HOLD,
+        // RECALLED)
         appointment.setStatus(AppointmentStatus.IN_PROGRESS);
         if (appointment.getConsultationStart() == null) {
             appointment.setConsultationStart(LocalDateTime.now());
@@ -85,7 +88,8 @@ public class ConsultationService {
     }
 
     /**
-     * Atomic consultation submission: creates/updates Diagnosis, creates Prescriptions,
+     * Atomic consultation submission: creates/updates Diagnosis, creates
+     * Prescriptions,
      * transitions appointment to COMPLETED, sets consultationEnd, and conditionally
      * resets doctor status to ON_DUTY.
      */
@@ -107,13 +111,15 @@ public class ConsultationService {
             throw new AccessDeniedException("Access denied. Appointment is not assigned to you.");
         }
 
-        // Status validation — resilient to any active or pending states (CHECKED_IN, ON_HOLD, NO_SHOW, BOOKED)
+        // Status validation — resilient to any active or pending states (CHECKED_IN,
+        // ON_HOLD, NO_SHOW, BOOKED)
         if (appointment.getStatus() == AppointmentStatus.CANCELLED) {
             throw new InvalidStateTransitionException(
                     "Cannot submit consultation. Appointment is CANCELLED.");
         }
-        if (appointment.getStatus() != AppointmentStatus.IN_PROGRESS && appointment.getStatus() != AppointmentStatus.COMPLETED) {
-            log.info("Auto-advancing appointment {} from {} to IN_PROGRESS on consultation submission", 
+        if (appointment.getStatus() != AppointmentStatus.IN_PROGRESS
+                && appointment.getStatus() != AppointmentStatus.COMPLETED) {
+            log.info("Auto-advancing appointment {} from {} to IN_PROGRESS on consultation submission",
                     appointment.getId(), appointment.getStatus());
             appointment.setStatus(AppointmentStatus.IN_PROGRESS);
             if (appointment.getConsultationStart() == null) {
@@ -124,9 +130,11 @@ public class ConsultationService {
 
         // Safe fallback for optional symptoms and diagnosis
         String symptoms = (request.getSymptoms() != null && !request.getSymptoms().trim().isEmpty())
-                ? request.getSymptoms().trim() : "General Clinical Evaluation";
+                ? request.getSymptoms().trim()
+                : "General Clinical Evaluation";
         String diagnosisText = (request.getDiagnosis() != null && !request.getDiagnosis().trim().isEmpty())
-                ? request.getDiagnosis().trim() : "Under Evaluation";
+                ? request.getDiagnosis().trim()
+                : "Under Evaluation";
 
         // Create or update Diagnosis (upsert — exactly one per appointment)
         Diagnosis diagnosis;
@@ -169,12 +177,32 @@ public class ConsultationService {
             Diagnosis savedDiagnosis = diagnosis;
             prescriptions = request.getPrescriptions().stream()
                     .map(item -> {
-                        Medicine medicine = medicineRepository.findById(item.getMedicineId())
-                                .orElseThrow(() -> new ResourceNotFoundException(
-                                        "Medicine", "id", item.getMedicineId()));
+                        Medicine medicine = null;
+                        String customName = null;
+                        String customStrength = null;
+                        String customForm = null;
+                        if (item.getMedicineId() != null && item.getMedicineId() > 0) {
+                            medicine = medicineRepository.findById(item.getMedicineId())
+                                    .orElseThrow(() -> new ResourceNotFoundException(
+                                            "Medicine", "id", item.getMedicineId()));
+                        } else if (item.getCustomMedicineName() != null && !item.getCustomMedicineName().isBlank()) {
+                            customName = item.getCustomMedicineName().trim();
+                            customStrength = item.getCustomMedicineStrength() != null
+                                    && !item.getCustomMedicineStrength().isBlank()
+                                            ? item.getCustomMedicineStrength().trim()
+                                            : null;
+                            customForm = item.getCustomMedicineForm() != null && !item.getCustomMedicineForm().isBlank()
+                                    ? item.getCustomMedicineForm().trim().toUpperCase()
+                                    : "TABLET";
+                        } else {
+                            throw new IllegalArgumentException("Either medicineId or customMedicineName is required.");
+                        }
                         return Prescription.builder()
                                 .diagnosis(savedDiagnosis)
                                 .medicine(medicine)
+                                .customMedicineName(customName)
+                                .customMedicineStrength(customStrength)
+                                .customMedicineForm(customForm)
                                 .dosage(item.getDosage())
                                 .frequency(item.getFrequency())
                                 .durationDays(item.getDurationDays())
@@ -190,7 +218,8 @@ public class ConsultationService {
         appointment.setConsultationEnd(LocalDateTime.now());
         appointmentRepository.save(appointment);
 
-        // Conditionally reset doctor status to AVAILABLE if no remaining IN_PROGRESS appointments
+        // Conditionally reset doctor status to AVAILABLE if no remaining IN_PROGRESS
+        // appointments
         Long remainingInProgress = appointmentRepository.countOtherInProgressByDoctor(
                 doctor.getId(), LocalDate.now(), tenantId, appointment.getId());
         if (remainingInProgress == 0) {
@@ -210,7 +239,8 @@ public class ConsultationService {
     }
 
     /**
-     * Retrieves consultation data for print preview: diagnosis + prescriptions + patient/doctor info.
+     * Retrieves consultation data for print preview: diagnosis + prescriptions +
+     * patient/doctor info.
      * Only accessible for IN_PROGRESS or COMPLETED appointments.
      */
     public PrintPreviewResponse getConsultationForPrint(Long appointmentId) {
@@ -243,7 +273,8 @@ public class ConsultationService {
                 .collect(Collectors.toList());
 
         Tenant tenant = tenantRepository.findById(tenantId).orElse(null);
-        String hName = tenant != null && tenant.getHospitalName() != null ? tenant.getHospitalName() : getTenantHospitalName();
+        String hName = tenant != null && tenant.getHospitalName() != null ? tenant.getHospitalName()
+                : getTenantHospitalName();
         String hLogo = tenant != null ? tenant.getLogo() : null;
         String hSig = tenant != null ? tenant.getSignature() : null;
         String hAddr = tenant != null ? tenant.getAddress() : null;
@@ -251,11 +282,14 @@ public class ConsultationService {
         String hEmail = tenant != null ? tenant.getContactEmail() : null;
         String docLicense = doctor.getLicenseNumber();
 
-        Integer age = patient.getDateOfBirth() != null ? Period.between(patient.getDateOfBirth(), LocalDate.now()).getYears() : null;
+        Integer age = patient.getDateOfBirth() != null
+                ? Period.between(patient.getDateOfBirth(), LocalDate.now()).getYears()
+                : null;
         String gender = patient.getGender() != null ? patient.getGender().name() : null;
         String deptName = doctor.getDepartment() != null ? doctor.getDepartment().getName() : null;
         String visitType = appointment.getType() != null ? appointment.getType().name() : "OPD";
-        LocalDate consultDate = appointment.getAppointmentDate() != null ? appointment.getAppointmentDate() : LocalDate.now();
+        LocalDate consultDate = appointment.getAppointmentDate() != null ? appointment.getAppointmentDate()
+                : LocalDate.now();
         String casePaperNum = "CP-" + consultDate.getYear() + "-" + patient.getId();
 
         return PrintPreviewResponse.builder()
@@ -299,7 +333,8 @@ public class ConsultationService {
     }
 
     /**
-     * Returns today's BOOKED/CHECKED_IN/IN_PROGRESS appointments for the given doctor,
+     * Returns today's BOOKED/CHECKED_IN/IN_PROGRESS appointments for the given
+     * doctor,
      * ordered by queue position.
      */
     public List<QueueEntryResponse> getDoctorQueue(Long doctorId) {
@@ -318,8 +353,8 @@ public class ConsultationService {
         // Filter to only active statuses (BOOKED, CHECKED_IN, IN_PROGRESS)
         List<Appointment> activeQueue = queue.stream()
                 .filter(a -> a.getStatus() == AppointmentStatus.BOOKED ||
-                             a.getStatus() == AppointmentStatus.CHECKED_IN ||
-                             a.getStatus() == AppointmentStatus.IN_PROGRESS)
+                        a.getStatus() == AppointmentStatus.CHECKED_IN ||
+                        a.getStatus() == AppointmentStatus.IN_PROGRESS)
                 .collect(Collectors.toList());
 
         return activeQueue.stream()
@@ -328,7 +363,8 @@ public class ConsultationService {
     }
 
     /**
-     * Returns all distinct patients who have ever had an appointment with this doctor (tenant-scoped).
+     * Returns all distinct patients who have ever had an appointment with this
+     * doctor (tenant-scoped).
      */
     public List<PatientResponse> getDoctorPatients(Long doctorId) {
         Long tenantId = TenantContext.getTenantId();
@@ -339,12 +375,12 @@ public class ConsultationService {
         java.util.Map<Long, java.time.LocalDate> lastVisitMap = new java.util.HashMap<>();
         if (!patientIds.isEmpty()) {
             appointmentRepository.findLastVisitDatesByPatientIds(patientIds, tenantId)
-                .forEach(row -> {
-                    Long pid = ((Number) row[0]).longValue();
-                    if (row[1] != null) {
-                        lastVisitMap.put(pid, (java.time.LocalDate) row[1]);
-                    }
-                });
+                    .forEach(row -> {
+                        Long pid = ((Number) row[0]).longValue();
+                        if (row[1] != null) {
+                            lastVisitMap.put(pid, (java.time.LocalDate) row[1]);
+                        }
+                    });
         }
 
         return patients.stream()
@@ -402,8 +438,9 @@ public class ConsultationService {
                 .patientCode(appointment.getPatient().getPatientCode())
                 .doctorId(appointment.getDoctor().getId())
                 .doctorName(appointment.getDoctor().getUser().getFullName())
-                .department(appointment.getDoctor().getDepartment() != null ?
-                        appointment.getDoctor().getDepartment().getName() : null)
+                .department(appointment.getDoctor().getDepartment() != null
+                        ? appointment.getDoctor().getDepartment().getName()
+                        : null)
                 .appointmentDate(appointment.getAppointmentDate())
                 .appointmentTime(appointment.getAppointmentTime())
                 .type(appointment.getType())
@@ -445,12 +482,14 @@ public class ConsultationService {
     }
 
     private PrescriptionResponse mapToPrescriptionResponse(Prescription prescription) {
+        Medicine med = prescription.getMedicine();
         return PrescriptionResponse.builder()
                 .id(prescription.getId())
-                .medicineId(prescription.getMedicine().getId())
-                .medicineName(prescription.getMedicine().getName())
-                .medicineStrength(prescription.getMedicine().getStrength())
-                .medicineForm(prescription.getMedicine().getForm())
+                .medicineId(med != null ? med.getId() : null)
+                .medicineName(med != null ? med.getName() : prescription.getCustomMedicineName())
+                .medicineStrength(med != null ? med.getStrength() : prescription.getCustomMedicineStrength())
+                .medicineForm(med != null ? med.getForm() : prescription.getCustomMedicineForm())
+                .isCustom(med == null)
                 .dosage(prescription.getDosage())
                 .frequency(prescription.getFrequency())
                 .durationDays(prescription.getDurationDays())
@@ -497,34 +536,36 @@ public class ConsultationService {
             LocalDate today = LocalDate.now();
             List<Appointment> todayAppts = appointmentRepository.findByPatientIdAndAppointmentDate(p.getId(), today);
             todayAppts.stream()
-                .filter(a -> a.getStatus() == AppointmentStatus.IN_PROGRESS || 
-                             a.getStatus() == AppointmentStatus.RECALLED || 
-                             a.getStatus() == AppointmentStatus.CHECKED_IN || 
-                             a.getStatus() == AppointmentStatus.BOOKED)
-                .sorted((a1, a2) -> {
-                    // Highest priority: IN_PROGRESS (0) > RECALLED (1) > CHECKED_IN (2) > BOOKED (3)
-                    int p1 = a1.getStatus() == AppointmentStatus.IN_PROGRESS ? 0 : 
-                             a1.getStatus() == AppointmentStatus.RECALLED ? 1 : 
-                             a1.getStatus() == AppointmentStatus.CHECKED_IN ? 2 : 3;
-                    int p2 = a2.getStatus() == AppointmentStatus.IN_PROGRESS ? 0 : 
-                             a2.getStatus() == AppointmentStatus.RECALLED ? 1 : 
-                             a2.getStatus() == AppointmentStatus.CHECKED_IN ? 2 : 3;
-                    return Integer.compare(p1, p2);
-                })
-                .findFirst()
-            .ifPresent(appt -> {
-                resp.setActiveAppointmentId(appt.getId());
-                resp.setActiveAppointmentStatus(appt.getStatus().name());
-                resp.setActiveTokenNumber(appt.getTokenNumber());
-                if (appt.getDoctor() != null) {
-                    resp.setActiveAppointmentDoctorId(appt.getDoctor().getId());
-                    resp.setActiveAppointmentDoctorName(appt.getDoctor().getUser().getFullName());
-                }
-                if (appt.getStatus() == AppointmentStatus.IN_PROGRESS || appt.getStatus() == AppointmentStatus.CHECKED_IN) {
-                    resp.setCheckedIn(true);
-                    resp.setCheckedOut(false);
-                }
-            });
+                    .filter(a -> a.getStatus() == AppointmentStatus.IN_PROGRESS ||
+                            a.getStatus() == AppointmentStatus.RECALLED ||
+                            a.getStatus() == AppointmentStatus.CHECKED_IN ||
+                            a.getStatus() == AppointmentStatus.BOOKED)
+                    .sorted((a1, a2) -> {
+                        // Highest priority: IN_PROGRESS (0) > RECALLED (1) > CHECKED_IN (2) > BOOKED
+                        // (3)
+                        int p1 = a1.getStatus() == AppointmentStatus.IN_PROGRESS ? 0
+                                : a1.getStatus() == AppointmentStatus.RECALLED ? 1
+                                        : a1.getStatus() == AppointmentStatus.CHECKED_IN ? 2 : 3;
+                        int p2 = a2.getStatus() == AppointmentStatus.IN_PROGRESS ? 0
+                                : a2.getStatus() == AppointmentStatus.RECALLED ? 1
+                                        : a2.getStatus() == AppointmentStatus.CHECKED_IN ? 2 : 3;
+                        return Integer.compare(p1, p2);
+                    })
+                    .findFirst()
+                    .ifPresent(appt -> {
+                        resp.setActiveAppointmentId(appt.getId());
+                        resp.setActiveAppointmentStatus(appt.getStatus().name());
+                        resp.setActiveTokenNumber(appt.getTokenNumber());
+                        if (appt.getDoctor() != null) {
+                            resp.setActiveAppointmentDoctorId(appt.getDoctor().getId());
+                            resp.setActiveAppointmentDoctorName(appt.getDoctor().getUser().getFullName());
+                        }
+                        if (appt.getStatus() == AppointmentStatus.IN_PROGRESS
+                                || appt.getStatus() == AppointmentStatus.CHECKED_IN) {
+                            resp.setCheckedIn(true);
+                            resp.setCheckedOut(false);
+                        }
+                    });
         } catch (Exception e) {
             log.warn("Could not fetch active appointment for patient in ConsultationService: {}", e.getMessage());
         }

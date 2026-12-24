@@ -281,7 +281,7 @@ public class PatientProfileService {
                         ? prescribedOn.plusDays(rx.getDurationDays()) : prescribedOn.plusDays(30);
                 if (endsOn.isBefore(today)) continue;
                 meds.add(ActiveMedication.builder()
-                        .medicine(rx.getMedicine() != null ? rx.getMedicine().getName() : null)
+                        .medicine(rx.getMedicine() != null ? rx.getMedicine().getName() : rx.getCustomMedicineName())
                         .dosage(rx.getDosage())
                         .frequency(rx.getFrequency())
                         .durationDays(rx.getDurationDays())
