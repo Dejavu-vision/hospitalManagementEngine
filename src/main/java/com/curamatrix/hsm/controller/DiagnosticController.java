@@ -134,6 +134,15 @@ public class DiagnosticController {
         return ResponseEntity.ok(diagnosticService.updateOrderStatus(id, status, reason));
     }
 
+    @PostMapping("/orders/{id}/collect-payment")
+    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'ADMIN', 'SUPER_ADMIN')")
+    @Operation(summary = "Collect payment for a diagnostic order and create/update a Billing invoice & Payment receipt")
+    public ResponseEntity<Map<String, Object>> collectOrderPayment(
+            @PathVariable Long id,
+            @RequestBody Map<String, Object> req) {
+        return ResponseEntity.ok(diagnosticService.collectOrderPayment(id, req));
+    }
+
     // ─── Study Files Upload & Secure Retrieval ───────────────────────────────
 
     @PostMapping(value = "/orders/{orderId}/files", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

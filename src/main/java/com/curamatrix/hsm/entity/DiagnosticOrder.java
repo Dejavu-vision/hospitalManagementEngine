@@ -74,7 +74,36 @@ public class DiagnosticOrder extends TenantAwareEntity {
 
     @Column(name = "payment_status", nullable = false, length = 20)
     @Builder.Default
-    private String paymentStatus = "PENDING"; // PENDING, PAID
+    private String paymentStatus = "PENDING"; // PENDING, PARTIAL, PAID
+
+    @Column(name = "billing_id")
+    private Long billingId;
+
+    @Column(name = "invoice_number", length = 60)
+    private String invoiceNumber;
+
+    @Column(name = "receipt_number", length = 60)
+    private String receiptNumber;
+
+    @Column(name = "paid_amount", precision = 12, scale = 2)
+    @Builder.Default
+    private BigDecimal paidAmount = BigDecimal.ZERO;
+
+    @Column(name = "discount_amount", precision = 12, scale = 2)
+    @Builder.Default
+    private BigDecimal discountAmount = BigDecimal.ZERO;
+
+    @Column(name = "payment_method", length = 30)
+    private String paymentMethod;
+
+    @Column(name = "payment_reference", length = 120)
+    private String paymentReference;
+
+    @Column(name = "paid_at")
+    private LocalDateTime paidAt;
+
+    @Column(name = "paid_by", length = 150)
+    private String paidBy;
 
     @Column(name = "cancellation_reason", columnDefinition = "TEXT")
     private String cancellationReason;

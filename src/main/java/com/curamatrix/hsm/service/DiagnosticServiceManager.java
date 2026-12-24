@@ -2,8 +2,11 @@ package com.curamatrix.hsm.service;
 
 import com.curamatrix.hsm.context.TenantContext;
 import com.curamatrix.hsm.entity.*;
+import com.curamatrix.hsm.enums.BillingItemType;
 import com.curamatrix.hsm.enums.DiagnosticDomain;
 import com.curamatrix.hsm.enums.DiagnosticOrderStatus;
+import com.curamatrix.hsm.enums.PaymentMethod;
+import com.curamatrix.hsm.enums.PaymentStatus;
 import com.curamatrix.hsm.exception.DuplicateResourceException;
 import com.curamatrix.hsm.exception.ResourceNotFoundException;
 import com.curamatrix.hsm.repository.*;
@@ -50,6 +53,9 @@ public class DiagnosticServiceManager {
     private final AppointmentRepository appointmentRepo;
     private final DoctorRepository doctorRepo;
     private final UserRepository userRepo;
+    private final BillingRepository billingRepo;
+    private final BillingItemRepository billingItemRepo;
+    private final PaymentRepository paymentRepo;
     private final ObjectMapper objectMapper;
 
     private static final long MAX_FILE_SIZE = 25L * 1024 * 1024; // 25 MB
@@ -740,6 +746,169 @@ public class DiagnosticServiceManager {
         return mapOrder(order);
     }
 
+    @Transactional
+    public Map<String, Object> collectOrderPayment(Long orderId, Map<String, Object> req) {
+        Long tenantId = requireTenantId();
+        DiagnosticOrder order = orderRepo.findByIdAndTenantId(orderId, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("DiagnosticOrder", "id", orderId));
+
+        if (order.getStatus() == DiagnosticOrderStatus.CANCELLED) {
+            throw new IllegalArgumentException("Cannot collect payment for a cancelled order.");
+        }
+        if ("PAID".equalsIgnoreCase(order.getPaymentStatus())) {
+            throw new IllegalArgumentException("This diagnostic order is already paid (Invoice: " + order.getInvoiceNumber() + ").");
+        }
+
+        BigDecimal baseAmount = order.getQuotedPrice() != null ? order.getQuotedPrice() : BigDecimal.ZERO;
+        BigDecimal existingDiscount = order.getDiscountAmount() != null ? order.getDiscountAmount() : BigDecimal.ZERO;
+        BigDecimal existingPaid = order.getPaidAmount() != null ? order.getPaidAmount() : BigDecimal.ZERO;
+
+        BigDecimal discount = existingDiscount;
+        if (req.get("discount") != null && !String.valueOf(req.get("discount")).isBlank()) {
+            discount = new BigDecimal(String.valueOf(req.get("discount")).trim());
+            if (discount.compareTo(BigDecimal.ZERO) < 0) {
+                throw new IllegalArgumentException("Discount cannot be negative.");
+            }
+            if (discount.compareTo(baseAmount) > 0) {
+                throw new IllegalArgumentException("Discount cannot exceed order amount.");
+            }
+        }
+
+        BigDecimal netDue = baseAmount.subtract(discount).max(BigDecimal.ZERO);
+        BigDecimal remaining = netDue.subtract(existingPaid).max(BigDecimal.ZERO);
+
+        BigDecimal collectNow = remaining;
+        if (req.get("amount") != null && !String.valueOf(req.get("amount")).isBlank()) {
+            collectNow = new BigDecimal(String.valueOf(req.get("amount")).trim());
+            if (collectNow.compareTo(BigDecimal.ZERO) < 0) {
+                throw new IllegalArgumentException("Payment amount cannot be negative.");
+            }
+        }
+        if (netDue.compareTo(BigDecimal.ZERO) > 0 && collectNow.compareTo(BigDecimal.ZERO) == 0) {
+            throw new IllegalArgumentException("Payment amount must be greater than zero.");
+        }
+        if (collectNow.compareTo(remaining) > 0) {
+            collectNow = remaining;
+        }
+
+        String methodStr = clean(asStr(req.get("paymentMethod")));
+        PaymentMethod method;
+        try {
+            method = methodStr != null ? PaymentMethod.valueOf(methodStr.toUpperCase()) : PaymentMethod.CASH;
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("Invalid payment method. Allowed: CASH, CARD, UPI, NETBANKING, INSURANCE.");
+        }
+
+        String refNo = clean(asStr(req.get("referenceNumber")));
+        String remarks = clean(asStr(req.get("remarks")));
+        User actorUser = userRepo.findByEmail(currentActor()).orElse(null);
+
+        BigDecimal newPaidTotal = existingPaid.add(collectNow);
+        boolean fullyPaid = newPaidTotal.compareTo(netDue) >= 0;
+        PaymentStatus invStatus = fullyPaid ? PaymentStatus.PAID : (newPaidTotal.compareTo(BigDecimal.ZERO) > 0 ? PaymentStatus.PARTIAL : PaymentStatus.PENDING);
+        LocalDateTime now = LocalDateTime.now();
+        String datePart = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE);
+        String suffix = UUID.randomUUID().toString().substring(0, 4).toUpperCase();
+
+        // Create or update standalone Billing invoice (appointment kept null to avoid 1:1 OPD invoice collision)
+        Billing billing;
+        BillingItem item;
+        if (order.getBillingId() != null) {
+            billing = billingRepo.findById(order.getBillingId()).orElse(null);
+        } else {
+            billing = null;
+        }
+
+        if (billing == null) {
+            String invNo = "INV-DX-" + datePart + "-" + order.getId() + "-" + suffix;
+            billing = Billing.builder()
+                    .patient(order.getPatient())
+                    .invoiceNumber(invNo)
+                    .totalAmount(baseAmount)
+                    .discount(discount)
+                    .tax(BigDecimal.ZERO)
+                    .insuranceAdjustment(BigDecimal.ZERO)
+                    .netAmount(netDue)
+                    .paidAmount(newPaidTotal)
+                    .paymentStatus(invStatus)
+                    .paymentMethod(method)
+                    .paidAt(now)
+                    .remarks("Diagnostic Order " + order.getOrderNumber() + (remarks != null ? " | " + remarks : ""))
+                    .createdBy(actorUser)
+                    .build();
+            billing.setTenantId(tenantId);
+            billing = billingRepo.save(billing);
+
+            BillingItemType itemType = order.getDomain() == DiagnosticDomain.RADIOLOGY_IMAGING
+                    ? BillingItemType.RADIOLOGY
+                    : BillingItemType.PROCEDURE;
+            item = BillingItem.builder()
+                    .billing(billing)
+                    .description(order.getService().getName() + " (" + order.getOrderNumber() + ")")
+                    .amount(baseAmount)
+                    .quantity(1)
+                    .itemType(itemType)
+                    .discount(discount)
+                    .paidAmount(newPaidTotal)
+                    .paymentStatus(invStatus)
+                    .department(order.getDepartment())
+                    .build();
+            item = billingItemRepo.save(item);
+        } else {
+            billing.setDiscount(discount);
+            billing.setNetAmount(netDue);
+            billing.setPaidAmount(newPaidTotal);
+            billing.setPaymentStatus(invStatus);
+            billing.setPaymentMethod(method);
+            billing.setPaidAt(now);
+            if (remarks != null) {
+                billing.setRemarks((billing.getRemarks() != null ? billing.getRemarks() + " | " : "") + remarks);
+            }
+            billing = billingRepo.save(billing);
+
+            List<BillingItem> items = billingItemRepo.findByBillingId(billing.getId());
+            item = items.isEmpty() ? null : items.get(0);
+            if (item != null) {
+                item.setDiscount(discount);
+                item.setPaidAmount(newPaidTotal);
+                item.setPaymentStatus(invStatus);
+                item = billingItemRepo.save(item);
+            }
+        }
+
+        String receiptNo = "RCP-DX-" + datePart + "-" + order.getId() + "-" + suffix;
+        Payment payment = Payment.builder()
+                .patient(order.getPatient())
+                .billing(billing)
+                .billingItem(item)
+                .amount(collectNow)
+                .method(method)
+                .referenceNumber(refNo)
+                .collectedById(actorUser != null ? actorUser.getId() : null)
+                .receiptNumber(receiptNo)
+                .build();
+        payment.setTenantId(tenantId);
+        paymentRepo.save(payment);
+
+        order.setBillingId(billing.getId());
+        order.setInvoiceNumber(billing.getInvoiceNumber());
+        order.setReceiptNumber(receiptNo);
+        order.setDiscountAmount(discount);
+        order.setPaidAmount(newPaidTotal);
+        order.setPaymentStatus(invStatus.name());
+        order.setPaymentMethod(method.name());
+        order.setPaymentReference(refNo);
+        order.setPaidAt(now);
+        order.setPaidBy(currentActor());
+        order = orderRepo.save(order);
+
+        audit(tenantId, "PAYMENT", order.getId(), "PAYMENT_COLLECT",
+                String.format("Collected ₹%s (%s) for %s · Invoice: %s · Receipt: %s · Status: %s",
+                        collectNow, method.name(), order.getOrderNumber(), billing.getInvoiceNumber(), receiptNo, invStatus.name()));
+
+        return mapOrder(order);
+    }
+
     // ─── Study Files (JPG, JPEG, PNG, PDF, DICOM) ────────────────────────────
 
     @Transactional
@@ -1043,7 +1212,16 @@ public class DiagnosticServiceManager {
         m.put("priority", o.getPriority());
         m.put("clinicalIndication", o.getClinicalIndication());
         m.put("quotedPrice", o.getQuotedPrice());
+        m.put("discountAmount", o.getDiscountAmount() != null ? o.getDiscountAmount() : BigDecimal.ZERO);
+        m.put("paidAmount", o.getPaidAmount() != null ? o.getPaidAmount() : BigDecimal.ZERO);
         m.put("paymentStatus", o.getPaymentStatus());
+        m.put("billingId", o.getBillingId());
+        m.put("invoiceNumber", o.getInvoiceNumber());
+        m.put("receiptNumber", o.getReceiptNumber());
+        m.put("paymentMethod", o.getPaymentMethod());
+        m.put("paymentReference", o.getPaymentReference());
+        m.put("paidAt", o.getPaidAt() != null ? o.getPaidAt().toString() : null);
+        m.put("paidBy", o.getPaidBy());
         m.put("cancellationReason", o.getCancellationReason());
         m.put("orderedBy", o.getOrderedBy());
         m.put("orderedAt", o.getOrderedAt() != null ? o.getOrderedAt().toString() : null);
