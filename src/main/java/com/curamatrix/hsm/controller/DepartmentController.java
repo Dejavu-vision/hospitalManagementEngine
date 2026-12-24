@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Map;
 
 @Slf4j
 @RestController
@@ -55,6 +56,16 @@ public class DepartmentController {
         Long effectiveTenantId = resolveEffectiveTenantId(tenantId, authentication);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(departmentService.createDepartment(effectiveTenantId, request));
+    }
+
+    @PostMapping("/bulk")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
+    public ResponseEntity<Map<String, Object>> bulkImportDepartments(
+            @RequestBody List<DepartmentRequest> requests,
+            @RequestParam(required = false) Long tenantId,
+            Authentication authentication) {
+        Long effectiveTenantId = resolveEffectiveTenantId(tenantId, authentication);
+        return ResponseEntity.ok(departmentService.bulkImportDepartments(effectiveTenantId, requests));
     }
 
     @PutMapping("/{id}")
