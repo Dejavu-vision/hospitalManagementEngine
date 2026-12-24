@@ -35,6 +35,7 @@ public interface MedicineRepository extends JpaRepository<Medicine, Long> {
                 WHEN LOWER(COALESCE(m.brand, '')) LIKE LOWER(CONCAT(:query, '%')) THEN 3
                 ELSE 4
             END,
+            (SELECT COUNT(p.id) FROM Prescription p WHERE p.medicine = m AND p.diagnosis.tenantId = :tenantId) DESC,
             m.name ASC
         """)
     List<Medicine> searchActiveForTenant(@Param("query") String query,
@@ -45,7 +46,9 @@ public interface MedicineRepository extends JpaRepository<Medicine, Long> {
         SELECT m FROM Medicine m
         WHERE m.isActive = true
         AND (m.tenantId = :tenantId OR m.tenantId IS NULL)
-        ORDER BY m.name ASC
+        ORDER BY
+            (SELECT COUNT(p.id) FROM Prescription p WHERE p.medicine = m AND p.diagnosis.tenantId = :tenantId) DESC,
+            m.name ASC
         """)
     List<Medicine> findActiveForTenant(@Param("tenantId") Long tenantId, Pageable pageable);
 

@@ -89,7 +89,7 @@ public class MedicineService {
             return Collections.emptyList();
         }
         if (!StringUtils.hasText(query)) {
-            return medicineRepository.findActiveForTenant(tenantId, PageRequest.of(0, 25))
+            return medicineRepository.findActiveForTenant(tenantId, PageRequest.of(0, 30))
                     .stream()
                     .map(medicineMapper::toDTO)
                     .collect(Collectors.toList());
