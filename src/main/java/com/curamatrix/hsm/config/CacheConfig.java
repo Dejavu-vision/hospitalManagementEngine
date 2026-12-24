@@ -26,6 +26,7 @@ public class CacheConfig {
 
     public static final String CACHE_TENANT_RATE_LIMIT = "tenantRateLimits";
     public static final String CACHE_TENANT_BRANDING = "tenantBranding";
+    public static final String CACHE_TENANT_ACTIVE = "tenantActive";
     public static final String CACHE_DEPARTMENTS = "departments";
     public static final String CACHE_HOSPITAL_SERVICES = "hospitalServices";
     public static final String CACHE_LAB_SERVICES = "labServices";
@@ -39,6 +40,7 @@ public class CacheConfig {
         Map<String, TtlBoundedCache> caches = new ConcurrentHashMap<>();
         caches.put(CACHE_TENANT_RATE_LIMIT, new TtlBoundedCache(CACHE_TENANT_RATE_LIMIT, 5 * 60_000L, 1000));
         caches.put(CACHE_TENANT_BRANDING, new TtlBoundedCache(CACHE_TENANT_BRANDING, 10 * 60_000L, 500));
+        caches.put(CACHE_TENANT_ACTIVE, new TtlBoundedCache(CACHE_TENANT_ACTIVE, 5 * 60_000L, 1000));
         caches.put(CACHE_DEPARTMENTS, new TtlBoundedCache(CACHE_DEPARTMENTS, 10 * 60_000L, 1000));
         caches.put(CACHE_HOSPITAL_SERVICES, new TtlBoundedCache(CACHE_HOSPITAL_SERVICES, 5 * 60_000L, 2000));
         caches.put(CACHE_LAB_SERVICES, new TtlBoundedCache(CACHE_LAB_SERVICES, 5 * 60_000L, 2000));

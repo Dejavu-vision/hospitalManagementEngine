@@ -89,8 +89,10 @@ public class AuthService {
                 .orElseThrow(() -> new ResourceNotFoundException("Tenant", "id", tenantId));
 
         // Check if tenant is active
-        if (!tenant.getIsActive()) {
-            throw new RuntimeException("Hospital account is suspended. Please contact support.");
+        if (!Boolean.TRUE.equals(tenant.getIsActive())) {
+            throw new RuntimeException(Boolean.TRUE.equals(tenant.getOffboarded())
+                    ? "Hospital account has been offboarded. Access is disabled."
+                    : "Hospital account is suspended. Please contact support.");
         }
 
         // Check subscription expiry
@@ -127,8 +129,10 @@ public class AuthService {
                 .orElseThrow(() -> new ResourceNotFoundException("Tenant", "id", user.getTenantId()));
 
         // Check if tenant is still active
-        if (!tenant.getIsActive()) {
-            throw new RuntimeException("Hospital account is suspended. Please contact support.");
+        if (!Boolean.TRUE.equals(tenant.getIsActive())) {
+            throw new RuntimeException(Boolean.TRUE.equals(tenant.getOffboarded())
+                    ? "Hospital account has been offboarded. Access is disabled."
+                    : "Hospital account is suspended. Please contact support.");
         }
 
         // Check subscription expiry

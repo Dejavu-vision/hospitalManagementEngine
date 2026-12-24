@@ -129,7 +129,7 @@ public class TenantManagementService {
 
     @Transactional
     @CacheEvict(cacheNames = { CacheConfig.CACHE_TENANT_RATE_LIMIT,
-            CacheConfig.CACHE_TENANT_BRANDING }, allEntries = true)
+            CacheConfig.CACHE_TENANT_BRANDING, CacheConfig.CACHE_TENANT_ACTIVE }, allEntries = true)
     public TenantResponse updateTenant(Long id, TenantRegistrationRequest request) {
         Tenant tenant = tenantRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Tenant not found with id: " + id));
@@ -181,7 +181,7 @@ public class TenantManagementService {
 
     @Transactional
     @CacheEvict(cacheNames = { CacheConfig.CACHE_TENANT_RATE_LIMIT,
-            CacheConfig.CACHE_TENANT_BRANDING }, allEntries = true)
+            CacheConfig.CACHE_TENANT_BRANDING, CacheConfig.CACHE_TENANT_ACTIVE }, allEntries = true)
     public void suspendTenant(Long id) {
         Tenant tenant = tenantRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Tenant not found with id: " + id));
@@ -192,7 +192,7 @@ public class TenantManagementService {
 
     @Transactional
     @CacheEvict(cacheNames = { CacheConfig.CACHE_TENANT_RATE_LIMIT,
-            CacheConfig.CACHE_TENANT_BRANDING }, allEntries = true)
+            CacheConfig.CACHE_TENANT_BRANDING, CacheConfig.CACHE_TENANT_ACTIVE }, allEntries = true)
     public void activateTenant(Long id) {
         Tenant tenant = tenantRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Tenant not found with id: " + id));
@@ -214,7 +214,7 @@ public class TenantManagementService {
      */
     @Transactional
     @CacheEvict(cacheNames = { CacheConfig.CACHE_TENANT_RATE_LIMIT,
-            CacheConfig.CACHE_TENANT_BRANDING }, allEntries = true)
+            CacheConfig.CACHE_TENANT_BRANDING, CacheConfig.CACHE_TENANT_ACTIVE }, allEntries = true)
     public TenantResponse offboardTenant(Long id, String reason) {
         Tenant tenant = tenantRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Tenant not found with id: " + id));
@@ -288,7 +288,7 @@ public class TenantManagementService {
 
     @Transactional
     @CacheEvict(cacheNames = { CacheConfig.CACHE_TENANT_RATE_LIMIT,
-            CacheConfig.CACHE_TENANT_BRANDING }, allEntries = true)
+            CacheConfig.CACHE_TENANT_BRANDING, CacheConfig.CACHE_TENANT_ACTIVE }, allEntries = true)
     public TenantResponse renewSubscription(Long tenantId, TenantRenewalRequest request) {
         Tenant tenant = tenantRepository.findById(tenantId)
                 .orElseThrow(() -> new RuntimeException("Tenant not found with id: " + tenantId));
