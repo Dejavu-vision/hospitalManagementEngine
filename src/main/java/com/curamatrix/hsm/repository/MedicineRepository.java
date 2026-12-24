@@ -53,15 +53,15 @@ public interface MedicineRepository extends JpaRepository<Medicine, Long> {
         SELECT m FROM Medicine m
         WHERE (m.tenantId = :tenantId OR m.tenantId IS NULL)
         AND (:active IS NULL OR m.isActive = :active)
-        AND (:form IS NULL OR UPPER(COALESCE(m.form, '')) = UPPER(:form))
-        AND (:category IS NULL OR LOWER(COALESCE(m.category, '')) = LOWER(:category))
-        AND (:search IS NULL OR
-            LOWER(m.name) LIKE LOWER(CONCAT('%', :search, '%')) OR
-            LOWER(COALESCE(m.genericName, '')) LIKE LOWER(CONCAT('%', :search, '%')) OR
-            LOWER(COALESCE(m.brand, '')) LIKE LOWER(CONCAT('%', :search, '%')) OR
-            LOWER(COALESCE(m.composition, '')) LIKE LOWER(CONCAT('%', :search, '%')) OR
-            LOWER(COALESCE(m.manufacturer, '')) LIKE LOWER(CONCAT('%', :search, '%')) OR
-            LOWER(COALESCE(m.strength, '')) LIKE LOWER(CONCAT('%', :search, '%')))
+        AND (CAST(:form AS string) IS NULL OR UPPER(COALESCE(m.form, '')) = UPPER(CAST(:form AS string)))
+        AND (CAST(:category AS string) IS NULL OR LOWER(COALESCE(m.category, '')) = LOWER(CAST(:category AS string)))
+        AND (CAST(:search AS string) IS NULL OR
+            LOWER(m.name) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')) OR
+            LOWER(COALESCE(m.genericName, '')) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')) OR
+            LOWER(COALESCE(m.brand, '')) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')) OR
+            LOWER(COALESCE(m.composition, '')) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')) OR
+            LOWER(COALESCE(m.manufacturer, '')) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')) OR
+            LOWER(COALESCE(m.strength, '')) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')))
         ORDER BY m.name ASC, m.strength ASC
         """)
     List<Medicine> listForTenant(@Param("tenantId") Long tenantId,
