@@ -188,7 +188,7 @@ public class DiagnosticController {
     }
 
     @GetMapping("/files/{fileId}/content")
-    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN', 'DOCTOR', 'LAB_STAFF', 'NURSE')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN', 'DOCTOR', 'RECEPTIONIST', 'LAB_STAFF', 'NURSE')")
     public ResponseEntity<Resource> getFileContent(
             @PathVariable Long fileId,
             @RequestParam(defaultValue = "false") boolean download) {
