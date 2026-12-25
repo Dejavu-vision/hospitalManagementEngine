@@ -871,6 +871,57 @@ public class DiagnosticServiceManager {
     }
 
     @Transactional
+    public Map<String, Object> updateOrderFulfillment(Long orderId, Map<String, Object> req) {
+        Long tenantId = requireTenantId();
+        DiagnosticOrder order = orderRepo.findByIdAndTenantId(orderId, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("DiagnosticOrder", "id", orderId));
+
+        if (order.getStatus() == DiagnosticOrderStatus.CANCELLED) {
+            throw new IllegalArgumentException("Cannot change fulfillment for a cancelled order.");
+        }
+        BigDecimal existingPaid = order.getPaidAmount() != null ? order.getPaidAmount() : BigDecimal.ZERO;
+        if (existingPaid.compareTo(BigDecimal.ZERO) > 0) {
+            throw new IllegalArgumentException("Cannot change fulfillment after payment has already been collected.");
+        }
+
+        String rawFt = clean(asStr(req.get("fulfillmentType")));
+        if (rawFt == null || !Set.of("IN_HOUSE", "OUTSOURCED", "EXTERNAL").contains(rawFt.toUpperCase())) {
+            throw new IllegalArgumentException("Invalid fulfillmentType. Allowed: IN_HOUSE, OUTSOURCED, EXTERNAL.");
+        }
+        String nextFt = rawFt.toUpperCase();
+        String nextPartner = "OUTSOURCED".equals(nextFt) ? clean(asStr(req.get("partnerLabName"))) : null;
+
+        order.setFulfillmentType(nextFt);
+        order.setPartnerLabName(nextPartner);
+
+        if ("EXTERNAL".equals(nextFt)) {
+            order.setQuotedPrice(BigDecimal.ZERO);
+            order.setDiscountAmount(BigDecimal.ZERO);
+            order.setPaymentStatus("NOT_REQUIRED");
+        } else {
+            DiagnosticService svc = order.getService();
+            BigDecimal price = (svc != null && svc.getBasePrice() != null) ? svc.getBasePrice() : BigDecimal.ZERO;
+            if (svc != null && order.getDepartment() != null) {
+                Map<String, BigDecimal> deptPrices = parseDeptPrices(svc.getDepartmentPricesJson());
+                if (deptPrices.containsKey(String.valueOf(order.getDepartment().getId()))) {
+                    price = deptPrices.get(String.valueOf(order.getDepartment().getId()));
+                }
+            }
+            order.setQuotedPrice(price);
+            BigDecimal disc = order.getDiscountAmount() != null ? order.getDiscountAmount() : BigDecimal.ZERO;
+            BigDecimal netDue = price.subtract(disc).max(BigDecimal.ZERO);
+            order.setPaymentStatus(netDue.compareTo(BigDecimal.ZERO) == 0 ? "PAID" : "PENDING");
+        }
+
+        order = orderRepo.save(order);
+        audit(tenantId, "ORDER", order.getId(), "ORDER_FULFILLMENT",
+                "Fulfillment updated to " + nextFt
+                        + (nextPartner != null ? (" (" + nextPartner + ")") : "")
+                        + " · Quoted ₹" + order.getQuotedPrice());
+        return mapOrder(order);
+    }
+
+    @Transactional
     public Map<String, Object> collectOrderPayment(Long orderId, Map<String, Object> req) {
         Long tenantId = requireTenantId();
         DiagnosticOrder order = orderRepo.findByIdAndTenantId(orderId, tenantId)

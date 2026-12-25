@@ -141,6 +141,15 @@ public class DiagnosticController {
         return ResponseEntity.ok(diagnosticService.updateOrderStatus(id, status, reason));
     }
 
+    @PatchMapping("/orders/{id}/fulfillment")
+    @PreAuthorize("hasAnyRole('LAB_STAFF', 'RECEPTIONIST', 'ADMIN', 'SUPER_ADMIN')")
+    @Operation(summary = "Update order fulfillment type (IN_HOUSE, OUTSOURCED, EXTERNAL)")
+    public ResponseEntity<Map<String, Object>> updateOrderFulfillment(
+            @PathVariable Long id,
+            @RequestBody Map<String, Object> req) {
+        return ResponseEntity.ok(diagnosticService.updateOrderFulfillment(id, req));
+    }
+
     @PostMapping("/orders/{id}/collect-payment")
     @PreAuthorize("hasAnyRole('RECEPTIONIST', 'ADMIN', 'SUPER_ADMIN')")
     @Operation(summary = "Collect payment for a diagnostic order and create/update a Billing invoice & Payment receipt")
