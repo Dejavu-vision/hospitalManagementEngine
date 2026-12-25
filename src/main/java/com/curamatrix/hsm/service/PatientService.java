@@ -171,6 +171,10 @@ public class PatientService {
             }
         }
 
+        boolean hasDateFilter = (fromDate != null || toDate != null);
+        LocalDate effectiveFrom = fromDate != null ? fromDate : LocalDate.of(1900, 1, 1);
+        LocalDate effectiveTo = toDate != null ? toDate : LocalDate.of(2100, 12, 31);
+
         if (doctorId != null) {
             // Find patients who have had appointments with this specific doctor
             List<Long> doctorPatientIds = appointmentRepository.findDistinctPatientsByDoctor(doctorId, tenantId)
@@ -178,9 +182,9 @@ public class PatientService {
             if (doctorPatientIds.isEmpty()) {
                 return Page.empty(pageable);
             }
-            if (fromDate != null && toDate != null) {
+            if (hasDateFilter) {
                 List<Long> visitedIds = appointmentRepository
-                        .findDistinctPatientIdsByVisitDateRange(tenantId, fromDate, toDate);
+                        .findDistinctPatientIdsByVisitDateRange(tenantId, effectiveFrom, effectiveTo);
                 List<Long> finalIds = new java.util.ArrayList<>(visitedIds);
                 finalIds.retainAll(doctorPatientIds);
                 if (finalIds.isEmpty()) {
@@ -191,10 +195,10 @@ public class PatientService {
                 patientPage = patientRepository.searchWithVisitFilter(q, gender, bloodGroup, tenantId, doctorPatientIds, pageable);
             }
         } else {
-            if (fromDate != null && toDate != null) {
+            if (hasDateFilter) {
                 // Date-range mode: first get the patient IDs who visited in range, then filter
                 List<Long> visitedIds = appointmentRepository
-                        .findDistinctPatientIdsByVisitDateRange(tenantId, fromDate, toDate);
+                        .findDistinctPatientIdsByVisitDateRange(tenantId, effectiveFrom, effectiveTo);
                 if (visitedIds.isEmpty()) {
                     return org.springframework.data.domain.Page.empty(pageable);
                 }
