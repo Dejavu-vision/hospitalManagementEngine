@@ -32,12 +32,12 @@ public class LabPrescriptionController {
     }
 
     @PostMapping("/receptionist")
-    @PreAuthorize("hasAnyRole('DOCTOR', 'ADMIN', 'SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'DOCTOR', 'ADMIN', 'SUPER_ADMIN')")
     public ResponseEntity<LabPrescriptionResponse> createReceptionistRegistration(
             @Valid @RequestBody ReceptionistLabRegistrationRequest request) {
-        log.warn("Blocked unprescribed receptionist lab order attempt for patient: {}", request.getPatientId());
-        throw new org.springframework.security.access.AccessDeniedException(
-                "Receptionists cannot create unprescribed laboratory orders. Orders must be placed by an authorized doctor.");
+        log.info("Creating service desk lab order for patient: {}", request.getPatientId());
+        LabPrescriptionResponse response = labPrescriptionService.createReceptionistRegistration(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @GetMapping("/patient/{patientId}")
