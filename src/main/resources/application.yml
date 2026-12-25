@@ -27,6 +27,7 @@ spring:
         default_batch_fetch_size: 25
         jdbc:
           batch_size: 25
+          time_zone: Asia/Kolkata
         order_inserts: true
         order_updates: true
         query:
@@ -46,6 +47,7 @@ spring:
       mode: never
 
   jackson:
+    time-zone: Asia/Kolkata
     serialization:
       write-dates-as-timestamps: false
     deserialization:

@@ -31,10 +31,15 @@ FROM eclipse-temurin:17-jre-alpine
 
 WORKDIR /app
 
-# Create non-root user and pre-create log directory with full permissions
-RUN addgroup -S curamatrix && adduser -S curamatrix -G curamatrix \
+# Install tzdata and lock container timezone to IST (Asia/Kolkata)
+RUN apk add --no-cache tzdata \
+    && cp /usr/share/zoneinfo/Asia/Kolkata /etc/localtime \
+    && echo "Asia/Kolkata" > /etc/timezone \
+    && addgroup -S curamatrix && adduser -S curamatrix -G curamatrix \
     && mkdir -p /app/logs \
     && chown -R curamatrix:curamatrix /app
+
+ENV TZ=Asia/Kolkata
 
 # Copy JAR from builder stage with proper ownership
 COPY --from=builder --chown=curamatrix:curamatrix /app/build/libs/*.jar app.jar
@@ -49,7 +54,7 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
   CMD wget -qO- http://127.0.0.1:${PORT:-8080}/actuator/health || exit 1
 
 # JVM tuning for containers (safe for Render 512MB free tier to prevent OOM kills)
-ENV JAVA_OPTS="-XX:+UseContainerSupport -XX:MaxRAMPercentage=70.0 -XX:InitialRAMPercentage=40.0 -XX:+ExitOnOutOfMemoryError"
+ENV JAVA_OPTS="-Duser.timezone=Asia/Kolkata -XX:+UseContainerSupport -XX:MaxRAMPercentage=70.0 -XX:InitialRAMPercentage=40.0 -XX:+ExitOnOutOfMemoryError"
 
 # Explicitly bind to 0.0.0.0 and dynamically accept $PORT assigned by Render
 ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -jar app.jar --server.port=${PORT:-8080} --server.address=0.0.0.0"]
