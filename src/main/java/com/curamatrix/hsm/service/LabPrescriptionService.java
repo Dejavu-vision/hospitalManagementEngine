@@ -205,14 +205,39 @@ public class LabPrescriptionService {
         Patient patient = patientRepository.findByIdAndTenantId(request.getPatientId(), tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Patient", "id", request.getPatientId()));
 
+        // Validate supplementary audit fields when receptionist adds a written / missed test
+        boolean isSupplementary = Boolean.TRUE.equals(request.getSupplementary());
+        String suppReason = request.getSupplementaryReason() != null ? request.getSupplementaryReason().trim() : null;
+        if (isSupplementary && (suppReason == null || suppReason.isEmpty())) {
+            throw new IllegalArgumentException("A reason is required for supplementary investigation orders.");
+        }
+
+        Doctor orderingDoctor = null;
+        if (request.getDoctorId() != null && request.getDoctorId() > 0) {
+            orderingDoctor = doctorRepository.findById(request.getDoctorId())
+                    .filter(d -> d.getUser() != null && tenantId.equals(d.getUser().getTenantId()))
+                    .orElseThrow(() -> new ResourceNotFoundException("Doctor", "id", request.getDoctorId()));
+        }
+
+        Appointment linkedAppointment = null;
+        if (request.getAppointmentId() != null && request.getAppointmentId() > 0) {
+            linkedAppointment = appointmentRepository.findByIdAndTenantId(request.getAppointmentId(), tenantId)
+                    .orElse(null);
+            if (orderingDoctor == null && linkedAppointment != null) {
+                orderingDoctor = linkedAppointment.getDoctor();
+            }
+        }
+
         // Validate all lab services are active and resolve prices
         List<LabService> labServices = validateAndFetchLabServices(request.getItems(), tenantId);
 
-        // Create LabPrescription with doctor = null (handwritten origin)
+        // Create LabPrescription (preserves ordering doctor, encounter & supplementary audit trail)
         LabPrescription prescription = LabPrescription.builder()
                 .patient(patient)
-                .doctor(null)
-                .appointment(null)
+                .doctor(orderingDoctor)
+                .appointment(linkedAppointment)
+                .supplementary(isSupplementary)
+                .supplementaryReason(suppReason)
                 .createdBy(currentUser)
                 .build();
         prescription.setTenantId(tenantId);
