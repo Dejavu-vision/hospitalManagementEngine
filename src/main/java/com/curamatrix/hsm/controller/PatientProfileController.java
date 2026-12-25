@@ -35,6 +35,18 @@ public class PatientProfileController {
     private final PatientClinicalService clinicalService;
     private final PatientAccessAuditService auditService;
     private final PatientVisitService visitService;
+    private final com.curamatrix.hsm.service.Patient360Service patient360Service;
+
+    @GetMapping("/360")
+    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'DOCTOR', 'ADMIN', 'SUPER_ADMIN', 'NURSE', 'LAB_STAFF', 'PHARMACIST')")
+    public ResponseEntity<java.util.Map<String, Object>> getPatient360(
+            @PathVariable Long patientId,
+            @RequestParam(required = false) Long appointmentId,
+            @RequestParam(required = false) Long admissionId) {
+        java.util.Map<String, Object> payload = patient360Service.getPatient360(patientId, appointmentId, admissionId);
+        auditService.record(patientId, "VIEW_PATIENT_360");
+        return ResponseEntity.ok(payload);
+    }
 
     @GetMapping("/profile")
     public ResponseEntity<PatientProfileResponse> getProfile(@PathVariable Long patientId) {

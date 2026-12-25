@@ -38,8 +38,11 @@ public class LabWorkflowController {
             @RequestParam(required = false) String sampleStatus,
             @RequestParam(required = false) String search,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
-        return ResponseEntity.ok(workflowService.listTests(view, partnerId, sampleStatus, search, startDate, endDate));
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+            @RequestParam(required = false) Long patientId,
+            @RequestParam(required = false) Long appointmentId,
+            @RequestParam(required = false) Long admissionId) {
+        return ResponseEntity.ok(workflowService.listTests(view, partnerId, sampleStatus, search, startDate, endDate, patientId, appointmentId, admissionId));
     }
 
     @PatchMapping("/tests/{id}/routing")

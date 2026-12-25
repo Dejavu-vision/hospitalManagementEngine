@@ -11,4 +11,8 @@ public interface LabPrescriptionRepository extends JpaRepository<LabPrescription
     Optional<LabPrescription> findByIdAndTenantId(Long id, Long tenantId);
 
     List<LabPrescription> findByPatientIdAndTenantIdOrderByCreatedAtDesc(Long patientId, Long tenantId);
+
+    List<LabPrescription> findByPatientIdAndAppointmentIdAndTenantIdOrderByCreatedAtDesc(Long patientId, Long appointmentId, Long tenantId);
+
+    List<LabPrescription> findByPatientIdAndIpdAdmissionIdAndTenantIdOrderByCreatedAtDesc(Long patientId, Long ipdAdmissionId, Long tenantId);
 }

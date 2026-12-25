@@ -41,6 +41,20 @@ public class DiagnosticOrder extends TenantAwareEntity {
     private Appointment appointment;
 
     @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "ipd_admission_id")
+    private IpdAdmission ipdAdmission;
+
+    @Column(name = "consultation_id")
+    private Long consultationId;
+
+    @Column(name = "is_supplementary")
+    @Builder.Default
+    private Boolean supplementary = false;
+
+    @Column(name = "supplementary_reason", columnDefinition = "TEXT")
+    private String supplementaryReason;
+
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "doctor_id")
     private Doctor doctor;
 

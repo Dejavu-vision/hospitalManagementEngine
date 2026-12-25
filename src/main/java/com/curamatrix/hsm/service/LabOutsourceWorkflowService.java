@@ -107,6 +107,13 @@ public class LabOutsourceWorkflowService {
     @Transactional(readOnly = true)
     public List<Map<String, Object>> listTests(String view, Long partnerId, String sampleStatus,
                                                 String search, LocalDate startDate, LocalDate endDate) {
+        return listTests(view, partnerId, sampleStatus, search, startDate, endDate, null, null, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> listTests(String view, Long partnerId, String sampleStatus,
+                                                String search, LocalDate startDate, LocalDate endDate,
+                                                Long patientId, Long appointmentId, Long admissionId) {
         Long tenantId = requireTenantId();
         List<LabTest> tests = (startDate != null && endDate != null)
                 ? labTestRepository.findByDateBetweenAndTenantId(startDate, endDate, tenantId)
@@ -137,6 +144,10 @@ public class LabOutsourceWorkflowService {
             };
             if (!viewMatch) return false;
             if (partnerId != null && (t.getPartner() == null || !partnerId.equals(t.getPartner().getId()))) return false;
+            LabPrescription rxScope = t.getLabPrescription();
+            if (patientId != null && (rxScope == null || rxScope.getPatient() == null || !patientId.equals(rxScope.getPatient().getId()))) return false;
+            if (appointmentId != null && (rxScope == null || rxScope.getAppointment() == null || !appointmentId.equals(rxScope.getAppointment().getId()))) return false;
+            if (admissionId != null && (rxScope == null || rxScope.getIpdAdmission() == null || !admissionId.equals(rxScope.getIpdAdmission().getId()))) return false;
             if (sampleStatus != null && !sampleStatus.isBlank() && !"ALL".equalsIgnoreCase(sampleStatus)) {
                 String cur = t.getSampleStatus() != null ? t.getSampleStatus().name() : "PENDING_COLLECTION";
                 if (!cur.equalsIgnoreCase(sampleStatus)) return false;
@@ -165,6 +176,10 @@ public class LabOutsourceWorkflowService {
         User actor = getAuthenticatedUser();
         LabTest test = labTestRepository.findByIdAndTenantId(labTestId, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("LabTest", "id", labTestId));
+
+        if (test.getStatus() == TestStatus.CANCELLED) {
+            throw new InvalidStateTransitionException("Cannot process sample for a cancelled lab test.");
+        }
 
         if (test.getStatus() == TestStatus.CANCELLED || test.getStatus() == TestStatus.COMPLETED) {
             throw new InvalidStateTransitionException("Cannot change routing for a " + test.getStatus() + " test.");
@@ -300,6 +315,10 @@ public class LabOutsourceWorkflowService {
         User actor = getAuthenticatedUser();
         LabTest test = labTestRepository.findByIdAndTenantId(labTestId, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("LabTest", "id", labTestId));
+
+        if (test.getStatus() == TestStatus.CANCELLED) {
+            throw new InvalidStateTransitionException("Cannot process sample for a cancelled lab test.");
+        }
 
         String statusStr = reqStr(req, "status", "status is required.");
         SampleTrackingStatus target = SampleTrackingStatus.valueOf(statusStr.trim().toUpperCase());
@@ -445,6 +464,9 @@ public class LabOutsourceWorkflowService {
         for (LabTest t : tests) {
             if (!"OUTSOURCED".equalsIgnoreCase(t.getFulfillmentType())) {
                 throw new IllegalArgumentException("Test '" + t.getLabService().getServiceName() + "' is not marked as OUTSOURCED.");
+            }
+            if (t.getStatus() == TestStatus.CANCELLED) {
+                throw new InvalidStateTransitionException("Cannot dispatch a cancelled lab test: " + t.getLabService().getServiceName());
             }
             if (t.getPartner() == null || !t.getPartner().getId().equals(partnerId)) {
                 throw new IllegalArgumentException("Test '" + t.getLabService().getServiceName() + "' is routed to a different external lab partner.");
@@ -617,6 +639,10 @@ public class LabOutsourceWorkflowService {
                 .orElseThrow(() -> new ResourceNotFoundException("LabTest", "id", labTestId));
 
         if (test.getStatus() == TestStatus.CANCELLED) {
+            throw new InvalidStateTransitionException("Cannot process sample for a cancelled lab test.");
+        }
+
+        if (test.getStatus() == TestStatus.CANCELLED) {
             throw new InvalidStateTransitionException("Cannot upload a report for a cancelled test.");
         }
 
@@ -720,6 +746,10 @@ public class LabOutsourceWorkflowService {
         User actor = getAuthenticatedUser();
         LabTest test = labTestRepository.findByIdAndTenantId(labTestId, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("LabTest", "id", labTestId));
+
+        if (test.getStatus() == TestStatus.CANCELLED) {
+            throw new InvalidStateTransitionException("Cannot process sample for a cancelled lab test.");
+        }
         LabReportVersion version = reportVersionRepository.findByIdAndTenantId(versionId, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("LabReportVersion", "id", versionId));
         if (!version.getLabTest().getId().equals(labTestId)) {
@@ -770,6 +800,10 @@ public class LabOutsourceWorkflowService {
         User actor = getAuthenticatedUser();
         LabTest test = labTestRepository.findByIdAndTenantId(labTestId, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("LabTest", "id", labTestId));
+
+        if (test.getStatus() == TestStatus.CANCELLED) {
+            throw new InvalidStateTransitionException("Cannot process sample for a cancelled lab test.");
+        }
         LabReportVersion version = reportVersionRepository.findByIdAndTenantId(versionId, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("LabReportVersion", "id", versionId));
         String notes = clean(asStr(req.get("notes")));

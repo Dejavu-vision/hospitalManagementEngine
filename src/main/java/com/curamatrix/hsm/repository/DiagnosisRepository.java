@@ -12,6 +12,8 @@ public interface DiagnosisRepository extends JpaRepository<Diagnosis, Long> {
 
     Optional<Diagnosis> findByAppointmentId(Long appointmentId);
 
+    Optional<Diagnosis> findByAppointmentIdAndTenantId(Long appointmentId, Long tenantId);
+
     boolean existsByAppointmentId(Long appointmentId);
 
     List<Diagnosis> findByAppointmentPatientIdOrderByCreatedAtDesc(Long patientId);

@@ -23,7 +23,7 @@ public class LabPrescriptionController {
     private final LabPrescriptionService labPrescriptionService;
 
     @PostMapping("/doctor")
-    @PreAuthorize("hasRole('DOCTOR')")
+    @PreAuthorize("hasAnyRole('DOCTOR', 'ADMIN', 'SUPER_ADMIN')")
     public ResponseEntity<LabPrescriptionResponse> createDoctorPrescription(
             @Valid @RequestBody LabPrescriptionRequest request) {
         log.info("Creating doctor lab prescription for patient: {}", request.getPatientId());
@@ -32,18 +32,21 @@ public class LabPrescriptionController {
     }
 
     @PostMapping("/receptionist")
-    @PreAuthorize("hasRole('RECEPTIONIST')")
+    @PreAuthorize("hasAnyRole('DOCTOR', 'ADMIN', 'SUPER_ADMIN')")
     public ResponseEntity<LabPrescriptionResponse> createReceptionistRegistration(
             @Valid @RequestBody ReceptionistLabRegistrationRequest request) {
-        log.info("Creating receptionist lab registration for patient: {}", request.getPatientId());
-        LabPrescriptionResponse response = labPrescriptionService.createReceptionistRegistration(request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+        log.warn("Blocked unprescribed receptionist lab order attempt for patient: {}", request.getPatientId());
+        throw new org.springframework.security.access.AccessDeniedException(
+                "Receptionists cannot create unprescribed laboratory orders. Orders must be placed by an authorized doctor.");
     }
 
     @GetMapping("/patient/{patientId}")
-    @PreAuthorize("hasAnyRole('DOCTOR', 'ADMIN', 'RECEPTIONIST')")
-    public ResponseEntity<List<LabPrescriptionResponse>> getPatientPrescriptions(@PathVariable Long patientId) {
-        List<LabPrescriptionResponse> response = labPrescriptionService.getPrescriptionsByPatient(patientId);
+    @PreAuthorize("hasAnyRole('DOCTOR', 'ADMIN', 'SUPER_ADMIN', 'RECEPTIONIST', 'LAB_STAFF', 'NURSE')")
+    public ResponseEntity<List<LabPrescriptionResponse>> getPatientPrescriptions(
+            @PathVariable Long patientId,
+            @RequestParam(required = false) Long appointmentId,
+            @RequestParam(required = false) Long admissionId) {
+        List<LabPrescriptionResponse> response = labPrescriptionService.getPrescriptionsByPatient(patientId, appointmentId, admissionId);
         return ResponseEntity.ok(response);
     }
 

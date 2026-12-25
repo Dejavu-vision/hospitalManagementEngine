@@ -118,7 +118,7 @@ public class DiagnosticController {
     // ─── Diagnostic Orders ───────────────────────────────────────────────────
 
     @PostMapping("/orders/batch")
-    @PreAuthorize("hasAnyRole('DOCTOR', 'RECEPTIONIST', 'ADMIN', 'SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('DOCTOR', 'ADMIN', 'SUPER_ADMIN')")
     public ResponseEntity<List<Map<String, Object>>> createOrdersBatch(@RequestBody Map<String, Object> req) {
         return ResponseEntity.status(HttpStatus.CREATED).body(diagnosticService.createOrdersBatch(req));
     }
@@ -128,8 +128,10 @@ public class DiagnosticController {
     public ResponseEntity<List<Map<String, Object>>> listOrders(
             @RequestParam(required = false) DiagnosticDomain domain,
             @RequestParam(required = false) DiagnosticOrderStatus status,
-            @RequestParam(required = false) Long patientId) {
-        return ResponseEntity.ok(diagnosticService.listOrders(domain, status, patientId));
+            @RequestParam(required = false) Long patientId,
+            @RequestParam(required = false) Long appointmentId,
+            @RequestParam(required = false) Long admissionId) {
+        return ResponseEntity.ok(diagnosticService.listOrders(domain, status, patientId, appointmentId, admissionId));
     }
 
     @PatchMapping("/orders/{id}/status")

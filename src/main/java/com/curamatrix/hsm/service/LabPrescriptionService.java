@@ -40,6 +40,7 @@ public class LabPrescriptionService {
     private final PatientRepository patientRepository;
     private final DoctorRepository doctorRepository;
     private final AppointmentRepository appointmentRepository;
+    private final DiagnosisRepository diagnosisRepository;
     private final UserRepository userRepository;
     private final HospitalInvestigationRepository hospitalInvestigationRepository;
     private final InvestigationTemplateRepository investigationTemplateRepository;
@@ -58,27 +59,89 @@ public class LabPrescriptionService {
         Long tenantId = TenantContext.getTenantId();
         User currentUser = getAuthenticatedUser();
 
+        // Require either OPD appointmentId or IPD ipdAdmissionId for strict encounter isolation
+        if (request.getAppointmentId() == null && request.getIpdAdmissionId() == null) {
+            throw new IllegalArgumentException("Either appointmentId (OPD encounter) or ipdAdmissionId (IPD admission) is required for lab orders.");
+        }
+
         // Look up patient
         Patient patient = patientRepository.findByIdAndTenantId(request.getPatientId(), tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Patient", "id", request.getPatientId()));
 
-        // Look up appointment
-        Appointment appointment = appointmentRepository.findById(request.getAppointmentId())
-                .filter(a -> a.getTenantId().equals(tenantId))
-                .orElseThrow(() -> new ResourceNotFoundException("Appointment", "id", request.getAppointmentId()));
+        // Look up appointment (if OPD)
+        Appointment appointment = null;
+        if (request.getAppointmentId() != null) {
+            appointment = appointmentRepository.findById(request.getAppointmentId())
+                    .filter(a -> a.getTenantId().equals(tenantId))
+                    .orElseThrow(() -> new ResourceNotFoundException("Appointment", "id", request.getAppointmentId()));
+        }
 
-        // Look up doctor from authenticated user
-        Doctor doctor = doctorRepository.findByUserId(currentUser.getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Doctor", "userId", currentUser.getId()));
+        // Look up IPD admission (if IPD)
+        IpdAdmission ipdAdmission = null;
+        if (request.getIpdAdmissionId() != null) {
+            ipdAdmission = ipdAdmissionRepository.findByIdAndTenantId(request.getIpdAdmissionId(), tenantId)
+                    .orElseThrow(() -> new ResourceNotFoundException("IpdAdmission", "id", request.getIpdAdmissionId()));
+        }
+
+        // Look up doctor from authenticated user (or from encounter when admin places supplementary order)
+        Doctor doctor = doctorRepository.findByUserId(currentUser.getId()).orElse(null);
+        if (doctor == null && appointment != null) {
+            doctor = appointment.getDoctor();
+        } else if (doctor == null && ipdAdmission != null) {
+            doctor = ipdAdmission.getPrimaryDoctor();
+        }
+        if (doctor == null) {
+            throw new ResourceNotFoundException("Doctor", "userId", currentUser.getId());
+        }
+
+        // Resolve consultation (Diagnosis) ID for full traceability
+        Long consultationId = request.getConsultationId();
+        if (consultationId == null && appointment != null) {
+            consultationId = diagnosisRepository.findByAppointmentIdAndTenantId(appointment.getId(), tenantId)
+                    .map(Diagnosis::getId).orElse(null);
+        }
+
+        boolean isSupplementary = Boolean.TRUE.equals(request.getSupplementary());
+        if (isSupplementary && (request.getSupplementaryReason() == null || request.getSupplementaryReason().isBlank())) {
+            throw new IllegalArgumentException("A reason is required for supplementary investigation orders.");
+        }
 
         // Validate all lab services are active and resolve prices
         List<LabService> labServices = validateAndFetchLabServices(request.getItems(), tenantId);
+
+        // Prevent duplicate active orders in the SAME encounter/admission
+        List<LabPrescription> scopedExisting = (ipdAdmission != null)
+                ? labPrescriptionRepository.findByPatientIdAndIpdAdmissionIdAndTenantIdOrderByCreatedAtDesc(patient.getId(), ipdAdmission.getId(), tenantId)
+                : labPrescriptionRepository.findByPatientIdAndAppointmentIdAndTenantIdOrderByCreatedAtDesc(patient.getId(), appointment.getId(), tenantId);
+        java.util.Set<Long> existingActiveServiceIds = new java.util.HashSet<>();
+        for (LabPrescription ep : scopedExisting) {
+            if (ep.getLabTests() == null) continue;
+            for (LabTest et : ep.getLabTests()) {
+                if (et.getStatus() != com.curamatrix.hsm.enums.TestStatus.CANCELLED && et.getLabService() != null) {
+                    existingActiveServiceIds.add(et.getLabService().getId());
+                }
+            }
+        }
+        java.util.Set<Long> requestSeenIds = new java.util.HashSet<>();
+        for (LabService ls : labServices) {
+            if (!requestSeenIds.add(ls.getId())) {
+                throw new IllegalArgumentException("Duplicate test '" + ls.getServiceName() + "' in the same order request.");
+            }
+            if (existingActiveServiceIds.contains(ls.getId())) {
+                throw new com.curamatrix.hsm.exception.DuplicateResourceException(
+                        "LabTest", "service", ls.getServiceName() + " is already ordered for this encounter/admission.");
+            }
+        }
 
         // Create LabPrescription
         LabPrescription prescription = LabPrescription.builder()
                 .patient(patient)
                 .doctor(doctor)
                 .appointment(appointment)
+                .ipdAdmission(ipdAdmission)
+                .consultationId(consultationId)
+                .supplementary(isSupplementary)
+                .supplementaryReason(request.getSupplementaryReason() != null ? request.getSupplementaryReason().trim() : null)
                 .createdBy(currentUser)
                 .build();
         prescription.setTenantId(tenantId);
@@ -93,8 +156,11 @@ public class LabPrescriptionService {
         boolean hasBillableTest = labTests.stream().anyMatch(this::isPatientBillable);
         Billing savedBilling = null;
         if (hasBillableTest) {
-            Optional<Billing> ipdBill = findActiveIpdBilling(patient.getId(), tenantId);
-            Billing billing = ipdBill.orElseGet(() -> findOrCreateBillingForAppointment(appointment, patient, tenantId));
+            Optional<Billing> ipdBill = ipdAdmission != null
+                    ? billingRepository.findByIpdAdmissionIdAndTenantId(ipdAdmission.getId(), tenantId)
+                    : findActiveIpdBilling(patient.getId(), tenantId);
+            final Appointment apptFinal = appointment;
+            Billing billing = ipdBill.orElseGet(() -> findOrCreateBillingForAppointment(apptFinal, patient, tenantId));
             String ctx = ipdBill.isPresent() ? "IPD" : "OPD";
             labTests.forEach(t -> t.setBillingContext(isPatientBillable(t) ? ctx : "DIRECT_EXTERNAL"));
             createBillingItems(labTests, labServices, billing);
@@ -105,9 +171,19 @@ public class LabPrescriptionService {
             labTestRepository.saveAll(labTests);
         }
         auditCreatedTests(savedPrescription, labTests, tenantId);
+        if (isSupplementary) {
+            labAuditService.record(tenantId, "LAB_PRESCRIPTION", savedPrescription.getId(), "SUPPLEMENTARY_ORDER",
+                    "Supplementary lab order (" + labTests.size() + " tests): " + prescription.getSupplementaryReason(),
+                    null, java.util.Map.of("patientId", patient.getId(), "doctorId", doctor.getId(),
+                            "appointmentId", appointment != null ? appointment.getId() : 0L,
+                            "ipdAdmissionId", ipdAdmission != null ? ipdAdmission.getId() : 0L));
+        }
 
-        log.info("Doctor prescription created: id={}, patientId={}, appointmentId={}, tests={}",
-                savedPrescription.getId(), patient.getId(), appointment.getId(), labTests.size());
+        log.info("Doctor prescription created: id={}, patientId={}, appointmentId={}, ipdAdmissionId={}, tests={}",
+                savedPrescription.getId(), patient.getId(),
+                appointment != null ? appointment.getId() : null,
+                ipdAdmission != null ? ipdAdmission.getId() : null,
+                labTests.size());
 
         LabPrescriptionResponse response = mapToResponse(savedPrescription);
         if (savedBilling != null) {
@@ -194,9 +270,23 @@ public class LabPrescriptionService {
 
     @Transactional(readOnly = true)
     public List<LabPrescriptionResponse> getPrescriptionsByPatient(Long patientId) {
+        return getPrescriptionsByPatient(patientId, null, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<LabPrescriptionResponse> getPrescriptionsByPatient(Long patientId, Long appointmentId, Long admissionId) {
         Long tenantId = TenantContext.getTenantId();
-        List<LabPrescription> prescriptions = labPrescriptionRepository
-                .findByPatientIdAndTenantIdOrderByCreatedAtDesc(patientId, tenantId);
+        List<LabPrescription> prescriptions;
+        if (admissionId != null) {
+            prescriptions = labPrescriptionRepository
+                    .findByPatientIdAndIpdAdmissionIdAndTenantIdOrderByCreatedAtDesc(patientId, admissionId, tenantId);
+        } else if (appointmentId != null) {
+            prescriptions = labPrescriptionRepository
+                    .findByPatientIdAndAppointmentIdAndTenantIdOrderByCreatedAtDesc(patientId, appointmentId, tenantId);
+        } else {
+            prescriptions = labPrescriptionRepository
+                    .findByPatientIdAndTenantIdOrderByCreatedAtDesc(patientId, tenantId);
+        }
         return prescriptions.stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
@@ -581,6 +671,12 @@ public class LabPrescriptionService {
                 .patientName(prescription.getPatient().getFirstName() + " " + prescription.getPatient().getLastName())
                 .doctorId(prescription.getDoctor() != null ? prescription.getDoctor().getId() : null)
                 .doctorName(prescription.getDoctor() != null ? prescription.getDoctor().getUser().getFullName() : null)
+                .appointmentId(prescription.getAppointment() != null ? prescription.getAppointment().getId() : null)
+                .ipdAdmissionId(prescription.getIpdAdmission() != null ? prescription.getIpdAdmission().getId() : null)
+                .admissionNumber(prescription.getIpdAdmission() != null ? prescription.getIpdAdmission().getAdmissionNumber() : null)
+                .consultationId(prescription.getConsultationId())
+                .supplementary(Boolean.TRUE.equals(prescription.getSupplementary()))
+                .supplementaryReason(prescription.getSupplementaryReason())
                 .createdByName(prescription.getCreatedBy().getFullName())
                 .createdAt(prescription.getCreatedAt())
                 .labTests(prescription.getLabTests().stream()

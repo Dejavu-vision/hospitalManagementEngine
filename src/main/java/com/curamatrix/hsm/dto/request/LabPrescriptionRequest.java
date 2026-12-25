@@ -12,8 +12,15 @@ public class LabPrescriptionRequest {
     @NotNull(message = "Patient ID is required")
     private Long patientId;
 
-    @NotNull(message = "Appointment ID is required")
-    private Long appointmentId;
+    private Long appointmentId; // Required for OPD; optional if ipdAdmissionId is provided
+
+    private Long ipdAdmissionId; // Required for IPD admission-scoped orders
+
+    private Long consultationId; // Optional Diagnosis / consultation ID
+
+    private Boolean supplementary;
+
+    private String supplementaryReason;
 
     @NotEmpty(message = "At least one lab service item is required")
     @Valid

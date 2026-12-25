@@ -51,6 +51,8 @@ public class DiagnosticServiceManager {
     private final DepartmentRepository departmentRepo;
     private final PatientRepository patientRepo;
     private final AppointmentRepository appointmentRepo;
+    private final IpdAdmissionRepository ipdAdmissionRepo;
+    private final DiagnosisRepository diagnosisRepo;
     private final DoctorRepository doctorRepo;
     private final UserRepository userRepo;
     private final BillingRepository billingRepo;
@@ -754,6 +756,29 @@ public class DiagnosticServiceManager {
             appt = appointmentRepo.findByIdAndTenantId(apptId, tenantId).orElse(null);
         }
 
+        IpdAdmission ipdAdmission = null;
+        Long ipdAdmissionId = asLong(req.get("ipdAdmissionId"));
+        if (ipdAdmissionId != null) {
+            ipdAdmission = ipdAdmissionRepo.findByIdAndTenantId(ipdAdmissionId, tenantId)
+                    .orElseThrow(() -> new ResourceNotFoundException("IpdAdmission", "id", ipdAdmissionId));
+        }
+
+        if (appt == null && ipdAdmission == null) {
+            throw new IllegalArgumentException("Either appointmentId (OPD encounter) or ipdAdmissionId (IPD admission) is required to place authorized diagnostic orders.");
+        }
+
+        Long consultationId = asLong(req.get("consultationId"));
+        if (consultationId == null && appt != null) {
+            consultationId = diagnosisRepo.findByAppointmentIdAndTenantId(appt.getId(), tenantId)
+                    .map(Diagnosis::getId).orElse(null);
+        }
+        boolean isSupplementary = Boolean.TRUE.equals(req.get("supplementary"))
+                || "true".equalsIgnoreCase(String.valueOf(req.get("supplementary")));
+        String suppReason = clean(asStr(req.get("supplementaryReason")));
+        if (isSupplementary && suppReason == null) {
+            throw new IllegalArgumentException("A reason is required for supplementary radiology/diagnostic orders.");
+        }
+
         Doctor doctor = null;
         Long docId = asLong(req.get("doctorId"));
         if (docId != null) {
@@ -791,6 +816,16 @@ public class DiagnosticServiceManager {
                 ? reqFulfillment.toUpperCase() : null;
         String reqPartnerLab = clean(asStr(req.get("partnerLabName")));
 
+        // Duplicate order prevention for the same patient + encounter/admission
+        List<DiagnosticOrder> scopedExisting = orderRepo.listFiltered(tenantId, null, null, patientId, apptId, ipdAdmissionId);
+        Set<Long> existingActiveSvcIds = new HashSet<>();
+        for (DiagnosticOrder eo : scopedExisting) {
+            if (eo.getStatus() != DiagnosticOrderStatus.CANCELLED && eo.getService() != null) {
+                existingActiveSvcIds.add(eo.getService().getId());
+            }
+        }
+        Set<Long> requestSeenIds = new HashSet<>();
+
         String indication = clean(asStr(req.get("clinicalIndication")));
         long seqBase = orderRepo.countByTenantId(tenantId) + 1;
         String datePart = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE);
@@ -801,6 +836,12 @@ public class DiagnosticServiceManager {
             if (sid == null) continue;
             DiagnosticService svc = serviceRepo.findByIdAndTenantId(sid, tenantId)
                     .orElseThrow(() -> new ResourceNotFoundException("DiagnosticService", "id", sid));
+            if (!requestSeenIds.add(svc.getId())) {
+                throw new IllegalArgumentException("Duplicate service '" + svc.getName() + "' in the same order request.");
+            }
+            if (existingActiveSvcIds.contains(svc.getId())) {
+                throw new DuplicateResourceException("DiagnosticOrder", "service", svc.getName() + " is already ordered for this encounter/admission.");
+            }
 
             String effFt = normalizedReqFt != null
                     ? normalizedReqFt
@@ -825,6 +866,10 @@ public class DiagnosticServiceManager {
                     .orderNumber(orderNumber)
                     .patient(patient)
                     .appointment(appt)
+                    .ipdAdmission(ipdAdmission)
+                    .consultationId(consultationId)
+                    .supplementary(isSupplementary)
+                    .supplementaryReason(suppReason)
                     .doctor(doctor)
                     .service(svc)
                     .department(dept)
@@ -840,8 +885,10 @@ public class DiagnosticServiceManager {
                     .build();
             order.setTenantId(tenantId);
             order = orderRepo.save(order);
-            audit(tenantId, "ORDER", order.getId(), "ORDER_CREATE",
-                    "Ordered " + svc.getName() + " (" + effFt + ") for patient " + patient.getFirstName() + " " + (patient.getLastName() != null ? patient.getLastName() : ""));
+            audit(tenantId, "ORDER", order.getId(), isSupplementary ? "SUPPLEMENTARY_ORDER" : "ORDER_CREATE",
+                    (isSupplementary ? "Supplementary order " : "Ordered ") + svc.getName() + " (" + effFt + ") for patient "
+                            + patient.getFirstName() + " " + (patient.getLastName() != null ? patient.getLastName() : "")
+                            + (suppReason != null ? " · Reason: " + suppReason : ""));
             created.add(mapOrder(order));
         }
         return created;
@@ -849,8 +896,14 @@ public class DiagnosticServiceManager {
 
     @Transactional(readOnly = true)
     public List<Map<String, Object>> listOrders(DiagnosticDomain domain, DiagnosticOrderStatus status, Long patientId) {
+        return listOrders(domain, status, patientId, null, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> listOrders(DiagnosticDomain domain, DiagnosticOrderStatus status,
+                                                Long patientId, Long appointmentId, Long ipdAdmissionId) {
         Long tenantId = requireTenantId();
-        List<DiagnosticOrder> list = orderRepo.listFiltered(tenantId, domain, status, patientId);
+        List<DiagnosticOrder> list = orderRepo.listFiltered(tenantId, domain, status, patientId, appointmentId, ipdAdmissionId);
         return list.stream().map(this::mapOrder).toList();
     }
 
@@ -859,6 +912,9 @@ public class DiagnosticServiceManager {
         Long tenantId = requireTenantId();
         DiagnosticOrder order = orderRepo.findByIdAndTenantId(orderId, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("DiagnosticOrder", "id", orderId));
+        if (order.getStatus() == DiagnosticOrderStatus.CANCELLED) {
+            throw new IllegalArgumentException("Cancelled order cannot be modified or processed further.");
+        }
         DiagnosticOrderStatus next = DiagnosticOrderStatus.valueOf(statusStr.trim().toUpperCase());
         order.setStatus(next);
         if (next == DiagnosticOrderStatus.CANCELLED && reason != null && !reason.isBlank()) {
@@ -1249,6 +1305,9 @@ public class DiagnosticServiceManager {
         Long tenantId = requireTenantId();
         DiagnosticOrder order = orderRepo.findByIdAndTenantId(orderId, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("DiagnosticOrder", "id", orderId));
+        if (order.getStatus() == DiagnosticOrderStatus.CANCELLED) {
+            throw new IllegalArgumentException("Cannot save or finalize a report for a cancelled order.");
+        }
 
         String status = clean(asStr(req.get("status")));
         if (status == null || !Set.of("DRAFT", "FINALIZED", "AMENDED").contains(status.toUpperCase())) {
@@ -1391,6 +1450,11 @@ public class DiagnosticServiceManager {
         m.put("patientName", (o.getPatient().getFirstName() + " " + (o.getPatient().getLastName() != null ? o.getPatient().getLastName() : "")).trim());
         m.put("patientCode", o.getPatient().getPatientCode());
         m.put("appointmentId", o.getAppointment() != null ? o.getAppointment().getId() : null);
+        m.put("ipdAdmissionId", o.getIpdAdmission() != null ? o.getIpdAdmission().getId() : null);
+        m.put("admissionNumber", o.getIpdAdmission() != null ? o.getIpdAdmission().getAdmissionNumber() : null);
+        m.put("consultationId", o.getConsultationId());
+        m.put("supplementary", Boolean.TRUE.equals(o.getSupplementary()));
+        m.put("supplementaryReason", o.getSupplementaryReason());
         m.put("doctorId", o.getDoctor() != null ? o.getDoctor().getId() : null);
         m.put("doctorName", o.getDoctor() != null && o.getDoctor().getUser() != null ? o.getDoctor().getUser().getFullName() : null);
         m.put("serviceId", o.getService().getId());

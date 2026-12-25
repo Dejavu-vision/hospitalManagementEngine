@@ -19,6 +19,12 @@ public class LabPrescriptionResponse {
     private String patientName;
     private Long doctorId;
     private String doctorName;
+    private Long appointmentId;
+    private Long ipdAdmissionId;
+    private String admissionNumber;
+    private Long consultationId;
+    private Boolean supplementary;
+    private String supplementaryReason;
     private String createdByName;
     private LocalDateTime createdAt;
     private Long billingId;

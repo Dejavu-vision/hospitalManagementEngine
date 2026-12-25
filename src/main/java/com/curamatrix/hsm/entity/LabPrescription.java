@@ -31,7 +31,21 @@ public class LabPrescription extends TenantAwareEntity {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "appointment_id")
-    private Appointment appointment; // null for receptionist-registered prescriptions
+    private Appointment appointment; // OPD encounter (null for IPD-only orders)
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "ipd_admission_id")
+    private IpdAdmission ipdAdmission; // IPD admission scope
+
+    @Column(name = "consultation_id")
+    private Long consultationId; // Diagnosis / consultation record ID
+
+    @Column(name = "is_supplementary")
+    @Builder.Default
+    private Boolean supplementary = false;
+
+    @Column(name = "supplementary_reason", columnDefinition = "TEXT")
+    private String supplementaryReason;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "created_by", nullable = false)

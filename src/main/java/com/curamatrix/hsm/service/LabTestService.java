@@ -66,6 +66,9 @@ public class LabTestService {
 
         LabTest labTest = labTestRepository.findByIdAndTenantId(testId, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("LabTest", "id", testId));
+        if (labTest.getStatus() == TestStatus.CANCELLED) {
+            throw new InvalidStateTransitionException("Cannot add results to a cancelled lab test.");
+        }
 
         TestStatus currentStatus = labTest.getStatus();
         TestStatus newStatus = request.getNewStatus();
@@ -197,6 +200,9 @@ public class LabTestService {
 
         LabTest labTest = labTestRepository.findByIdAndTenantId(testId, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("LabTest", "id", testId));
+        if (labTest.getStatus() == TestStatus.CANCELLED) {
+            throw new InvalidStateTransitionException("Cannot add results to a cancelled lab test.");
+        }
 
         LabResult result = LabResult.builder()
                 .labTest(labTest)
@@ -227,6 +233,9 @@ public class LabTestService {
         LabTest labTest = labTestRepository.findByIdAndTenantId(testId, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("LabTest", "id", testId));
 
+        if (labTest.getStatus() == TestStatus.CANCELLED) {
+            throw new InvalidStateTransitionException("Cannot modify results: test is cancelled");
+        }
         if (labTest.getStatus() == TestStatus.COMPLETED) {
             throw new InvalidStateTransitionException("Cannot modify results: test is already completed");
         }
@@ -274,6 +283,9 @@ public class LabTestService {
 
         LabTest labTest = labTestRepository.findByIdAndTenantId(testId, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("LabTest", "id", testId));
+        if (labTest.getStatus() == TestStatus.CANCELLED) {
+            throw new InvalidStateTransitionException("Cannot add results to a cancelled lab test.");
+        }
 
         // Validate test status
         if (labTest.getStatus() == TestStatus.PENDING || labTest.getStatus() == TestStatus.CANCELLED) {

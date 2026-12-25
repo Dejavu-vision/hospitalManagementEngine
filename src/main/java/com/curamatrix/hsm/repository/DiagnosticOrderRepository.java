@@ -21,12 +21,16 @@ public interface DiagnosticOrderRepository extends JpaRepository<DiagnosticOrder
         AND (:domain IS NULL OR o.domain = :domain)
         AND (:status IS NULL OR o.status = :status)
         AND (:patientId IS NULL OR o.patient.id = :patientId)
+        AND (:appointmentId IS NULL OR o.appointment.id = :appointmentId)
+        AND (:ipdAdmissionId IS NULL OR o.ipdAdmission.id = :ipdAdmissionId)
         ORDER BY o.orderedAt DESC
         """)
     List<DiagnosticOrder> listFiltered(@Param("tenantId") Long tenantId,
                                        @Param("domain") DiagnosticDomain domain,
                                        @Param("status") DiagnosticOrderStatus status,
-                                       @Param("patientId") Long patientId);
+                                       @Param("patientId") Long patientId,
+                                       @Param("appointmentId") Long appointmentId,
+                                       @Param("ipdAdmissionId") Long ipdAdmissionId);
 
     long countByTenantId(Long tenantId);
 }
