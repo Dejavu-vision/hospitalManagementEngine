@@ -68,4 +68,8 @@ public interface LabTestRepository extends JpaRepository<LabTest, Long> {
 
     boolean existsByTemplateVersionId(Long templateVersionId);
 
+    List<LabTest> findByTenantIdAndIdIn(Long tenantId, List<Long> ids);
+
+    List<LabTest> findByDispatchBatchIdAndTenantIdOrderByIdAsc(Long dispatchBatchId, Long tenantId);
+
 }

@@ -56,6 +56,7 @@ public class LabServiceService {
                 .active(true)
                 .build();
         labService.setTenantId(tenantId);
+        applyAvailabilityConfig(labService, request);
 
         labService = labServiceRepository.save(labService);
         log.info("Created lab service: id={}, code={}, tenantId={}", labService.getId(), labService.getServiceCode(), tenantId);
@@ -82,6 +83,7 @@ public class LabServiceService {
         labService.setCategory(request.getCategory());
         labService.setDescription(request.getDescription());
         labService.setDefaultPrice(request.getDefaultPrice());
+        applyAvailabilityConfig(labService, request);
 
         labService = labServiceRepository.save(labService);
         log.info("Updated lab service: id={}, tenantId={}", id, tenantId);
@@ -285,6 +287,14 @@ public class LabServiceService {
                 .defaultPrice(labService.getDefaultPrice())
                 .currentPrice(currentPrice)
                 .active(labService.isActive())
+                .availability(labService.getAvailability() != null ? labService.getAvailability().name() : "IN_HOUSE")
+                .fulfillmentType(labService.getFulfillmentType() != null ? labService.getFulfillmentType() : "IN_HOUSE")
+                .defaultPartnerId(labService.getDefaultPartnerId())
+                .partnerLabName(labService.getPartnerLabName())
+                .defaultTurnaroundHours(labService.getDefaultTurnaroundHours())
+                .defaultPurchasePrice(labService.getDefaultPurchasePrice())
+                .defaultBillingResponsibility(labService.getDefaultBillingResponsibility() != null ? labService.getDefaultBillingResponsibility().name() : "HOSPITAL_COLLECTS")
+                .unavailableReason(labService.getUnavailableReason())
                 .pricingTiers(tierResponses)
                 .build();
     }
@@ -299,7 +309,52 @@ public class LabServiceService {
                 .serviceCode(labService.getServiceCode())
                 .category(labService.getCategory())
                 .currentPrice(currentPrice)
+                .availability(labService.getAvailability() != null ? labService.getAvailability().name() : "IN_HOUSE")
+                .fulfillmentType(labService.getFulfillmentType() != null ? labService.getFulfillmentType() : "IN_HOUSE")
+                .defaultPartnerId(labService.getDefaultPartnerId())
+                .partnerLabName(labService.getPartnerLabName())
+                .defaultTurnaroundHours(labService.getDefaultTurnaroundHours())
+                .defaultBillingResponsibility(labService.getDefaultBillingResponsibility() != null ? labService.getDefaultBillingResponsibility().name() : "HOSPITAL_COLLECTS")
+                .unavailableReason(labService.getUnavailableReason())
                 .build();
+    }
+
+    private void applyAvailabilityConfig(LabService labService, LabServiceRequest request) {
+        if (request.getAvailability() != null && !request.getAvailability().isBlank()) {
+            com.curamatrix.hsm.enums.LabTestAvailability av =
+                    com.curamatrix.hsm.enums.LabTestAvailability.valueOf(request.getAvailability().trim().toUpperCase());
+            labService.setAvailability(av);
+            if (av == com.curamatrix.hsm.enums.LabTestAvailability.IN_HOUSE) {
+                labService.setFulfillmentType("IN_HOUSE");
+                labService.setUnavailableReason(null);
+            } else if (av == com.curamatrix.hsm.enums.LabTestAvailability.OUTSOURCED) {
+                labService.setFulfillmentType("OUTSOURCED");
+                labService.setUnavailableReason(null);
+            } else {
+                labService.setUnavailableReason(request.getUnavailableReason());
+            }
+        }
+        if (request.getDefaultPartnerId() != null) {
+            labService.setDefaultPartnerId(request.getDefaultPartnerId());
+        }
+        if (request.getPartnerLabName() != null) {
+            labService.setPartnerLabName(request.getPartnerLabName().trim());
+        }
+        if (request.getDefaultTurnaroundHours() != null) {
+            labService.setDefaultTurnaroundHours(request.getDefaultTurnaroundHours());
+        }
+        if (request.getDefaultPurchasePrice() != null) {
+            labService.setDefaultPurchasePrice(request.getDefaultPurchasePrice());
+        }
+        if (request.getDefaultBillingResponsibility() != null && !request.getDefaultBillingResponsibility().isBlank()) {
+            labService.setDefaultBillingResponsibility(
+                    com.curamatrix.hsm.enums.LabBillingResponsibility.valueOf(
+                            request.getDefaultBillingResponsibility().trim().toUpperCase()));
+        }
+        if (request.getUnavailableReason() != null &&
+                labService.getAvailability() == com.curamatrix.hsm.enums.LabTestAvailability.TEMPORARILY_UNAVAILABLE) {
+            labService.setUnavailableReason(request.getUnavailableReason().trim());
+        }
     }
 
     private PricingTierResponse mapToTierResponse(ServicePricingTier tier) {

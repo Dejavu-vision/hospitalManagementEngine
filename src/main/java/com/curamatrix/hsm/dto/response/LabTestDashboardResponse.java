@@ -30,4 +30,15 @@ public class LabTestDashboardResponse {
     private String doctorName;
     private String notes;
     private LocalDateTime createdAt;
+    private String fulfillmentType;
+    private Long partnerId;
+    private String partnerLabName;
+    private String billingResponsibility;
+    private String sampleStatus;
+    private String reportStatus;
+    private Boolean hasCriticalResult;
+    private Boolean criticalAcknowledged;
+    private LocalDateTime expectedReportAt;
+    private boolean overdue;
+    private String billingContext;
 }

@@ -45,6 +45,8 @@ public class LabTestService {
     private final LabDocumentRepository labDocumentRepository;
     private final LabTestStatusLogRepository labTestStatusLogRepository;
     private final BillingRepository billingRepository;
+    private final BillingItemRepository billingItemRepository;
+    private final LabAuditService labAuditService;
     private final UserRepository userRepository;
     private final TemplateParameterRepository templateParameterRepository;
     private final ReferenceRangeRepository referenceRangeRepository;
@@ -102,12 +104,20 @@ public class LabTestService {
     }
 
     private void handleBillingCancellation(LabTest labTest) {
+        Long tenantId = labTest.getTenantId();
+        if (labTest.getBillingItemId() != null) {
+            BillingItem exactItem = billingItemRepository.findById(labTest.getBillingItemId()).orElse(null);
+            if (exactItem != null && exactItem.getBilling() != null) {
+                removeOrRefundBillingItem(labTest, exactItem.getBilling(), exactItem);
+                return;
+            }
+        }
+
         String labServiceName = labTest.getLabService().getServiceName();
         LabPrescription prescription = labTest.getLabPrescription();
         Patient patient = prescription.getPatient();
-        Long tenantId = labTest.getTenantId();
 
-        // Find the billing associated with this test's prescription
+        // Fallback lookup for legacy tests without billingItemId
         List<Billing> billings;
         if (prescription.getAppointment() != null) {
             billings = billingRepository.findByAppointmentIdAndTenantId(
@@ -127,15 +137,42 @@ public class LabTestService {
                     .orElse(null);
 
             if (itemToRemove != null) {
-                BigDecimal removedAmount = itemToRemove.getAmount();
-                billing.getItems().remove(itemToRemove);
-                billing.setTotalAmount(billing.getTotalAmount().subtract(removedAmount));
-                billing.setNetAmount(billing.getTotalAmount().subtract(billing.getDiscount()).add(billing.getTax()));
-                billingRepository.save(billing);
-                log.info("Removed billing item for cancelled lab test: testId={}, amount={}", labTest.getId(), removedAmount);
+                removeOrRefundBillingItem(labTest, billing, itemToRemove);
                 break;
             }
         }
+    }
+
+    private void removeOrRefundBillingItem(LabTest labTest, Billing billing, BillingItem itemToRemove) {
+        BigDecimal removedAmount = itemToRemove.getAmount() != null ? itemToRemove.getAmount() : BigDecimal.ZERO;
+        billing.getItems().remove(itemToRemove);
+        BigDecimal newTotal = billing.getTotalAmount().subtract(removedAmount).max(BigDecimal.ZERO);
+        BigDecimal discount = billing.getDiscount() != null ? billing.getDiscount() : BigDecimal.ZERO;
+        BigDecimal tax = billing.getTax() != null ? billing.getTax() : BigDecimal.ZERO;
+        BigDecimal ins = billing.getInsuranceAdjustment() != null ? billing.getInsuranceAdjustment() : BigDecimal.ZERO;
+        BigDecimal newNet = newTotal.subtract(discount).add(tax).subtract(ins).max(BigDecimal.ZERO);
+        BigDecimal paid = billing.getPaidAmount() != null ? billing.getPaidAmount() : BigDecimal.ZERO;
+
+        billing.setTotalAmount(newTotal);
+        billing.setNetAmount(newNet);
+        if (paid.compareTo(newNet) > 0) {
+            BigDecimal refundDue = paid.subtract(newNet).min(removedAmount);
+            labTest.setRefundedAmount(refundDue);
+        }
+        if (newNet.compareTo(BigDecimal.ZERO) > 0 && paid.compareTo(newNet) >= 0) {
+            billing.setPaymentStatus(com.curamatrix.hsm.enums.PaymentStatus.PAID);
+        } else if (paid.compareTo(BigDecimal.ZERO) > 0) {
+            billing.setPaymentStatus(com.curamatrix.hsm.enums.PaymentStatus.PARTIAL);
+        } else {
+            billing.setPaymentStatus(com.curamatrix.hsm.enums.PaymentStatus.PENDING);
+        }
+        billingRepository.save(billing);
+        labTest.setBillingItemId(null);
+        labAuditService.record(labTest.getTenantId(), "LAB_BILLING_CANCEL", labTest.getId(), "TEST_CANCEL_BILLING_SYNC",
+                "Cancelled billing item ₹" + removedAmount + " for " + labTest.getLabService().getServiceName()
+                        + (labTest.getRefundedAmount() != null ? (" · Refund due ₹" + labTest.getRefundedAmount()) : ""),
+                null, java.util.Map.of("billingId", billing.getId(), "removedAmount", removedAmount,
+                        "refundedAmount", labTest.getRefundedAmount() != null ? labTest.getRefundedAmount() : BigDecimal.ZERO));
     }
 
     private void createStatusLog(LabTest labTest, TestStatus previousStatus, TestStatus newStatus,
@@ -528,6 +565,18 @@ public class LabTestService {
                 .doctorName(doctor != null ? doctor.getUser().getFullName() : null)
                 .notes(labTest.getNotes())
                 .createdAt(labTest.getCreatedAt())
+                .fulfillmentType(labTest.getFulfillmentType() != null ? labTest.getFulfillmentType() : "IN_HOUSE")
+                .partnerId(labTest.getPartner() != null ? labTest.getPartner().getId() : null)
+                .partnerLabName(labTest.getPartnerLabName())
+                .billingResponsibility(labTest.getBillingResponsibility() != null ? labTest.getBillingResponsibility().name() : "HOSPITAL_COLLECTS")
+                .sampleStatus(labTest.getSampleStatus() != null ? labTest.getSampleStatus().name() : "PENDING_COLLECTION")
+                .reportStatus(labTest.getReportStatus() != null ? labTest.getReportStatus().name() : null)
+                .hasCriticalResult(Boolean.TRUE.equals(labTest.getHasCriticalResult()))
+                .criticalAcknowledged(Boolean.TRUE.equals(labTest.getCriticalAcknowledged()))
+                .expectedReportAt(labTest.getExpectedReportAt())
+                .overdue(labTest.getStatus() != TestStatus.COMPLETED && labTest.getStatus() != TestStatus.CANCELLED
+                        && labTest.getExpectedReportAt() != null && LocalDateTime.now().isAfter(labTest.getExpectedReportAt()))
+                .billingContext(labTest.getBillingContext())
                 .build();
     }
 
@@ -548,6 +597,34 @@ public class LabTestService {
                 .testDate(labTest.getTestDate())
                 .notes(labTest.getNotes())
                 .billedPrice(labTest.getBilledPrice())
+                .fulfillmentType(labTest.getFulfillmentType() != null ? labTest.getFulfillmentType() : "IN_HOUSE")
+                .partnerId(labTest.getPartner() != null ? labTest.getPartner().getId() : null)
+                .partnerLabName(labTest.getPartnerLabName())
+                .routingSource(labTest.getRoutingSource())
+                .billingResponsibility(labTest.getBillingResponsibility() != null ? labTest.getBillingResponsibility().name() : "HOSPITAL_COLLECTS")
+                .purchaseCost(labTest.getPurchaseCost())
+                .expectedTatHours(labTest.getExpectedTatHours())
+                .expectedReportAt(labTest.getExpectedReportAt())
+                .overdue(labTest.getStatus() != TestStatus.COMPLETED && labTest.getStatus() != TestStatus.CANCELLED
+                        && labTest.getExpectedReportAt() != null && LocalDateTime.now().isAfter(labTest.getExpectedReportAt()))
+                .sampleStatus(labTest.getSampleStatus() != null ? labTest.getSampleStatus().name() : "PENDING_COLLECTION")
+                .sampleCollectedAt(labTest.getSampleCollectedAt())
+                .dispatchedAt(labTest.getDispatchedAt())
+                .externalReceivedAt(labTest.getExternalReceivedAt())
+                .rejectedAt(labTest.getRejectedAt())
+                .rejectionReason(labTest.getRejectionReason())
+                .recollectionCount(labTest.getRecollectionCount() != null ? labTest.getRecollectionCount() : 0)
+                .dispatchBatchId(labTest.getDispatchBatch() != null ? labTest.getDispatchBatch().getId() : null)
+                .currentReportVersionId(labTest.getCurrentReportVersionId())
+                .reportStatus(labTest.getReportStatus() != null ? labTest.getReportStatus().name() : null)
+                .hasCriticalResult(Boolean.TRUE.equals(labTest.getHasCriticalResult()))
+                .criticalAcknowledged(Boolean.TRUE.equals(labTest.getCriticalAcknowledged()))
+                .billingItemId(labTest.getBillingItemId())
+                .billingContext(labTest.getBillingContext())
+                .packageCovered(Boolean.TRUE.equals(labTest.getPackageCovered()))
+                .packageExclusionNote(labTest.getPackageExclusionNote())
+                .refundedAmount(labTest.getRefundedAmount())
+                .vendorInvoiceItemId(labTest.getVendorInvoiceItemId())
                 .startedAt(labTest.getStartedAt())
                 .completedAt(labTest.getCompletedAt())
                 .cancellationReason(labTest.getCancellationReason())

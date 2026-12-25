@@ -22,5 +22,13 @@ public class LabPrescriptionItemRequest {
 
     private String fulfillmentType; // IN_HOUSE, OUTSOURCED, EXTERNAL
 
+    private Long partnerId;
+
     private String partnerLabName;
+
+    private String billingResponsibility; // HOSPITAL_COLLECTS, DIRECT_PATIENT_PAY
+
+    private Boolean packageCovered;
+
+    private String packageExclusionNote;
 }

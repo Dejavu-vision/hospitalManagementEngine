@@ -22,5 +22,13 @@ public class LabServiceResponse {
     private BigDecimal defaultPrice;
     private BigDecimal currentPrice;
     private boolean active;
+    private String availability;
+    private String fulfillmentType;
+    private Long defaultPartnerId;
+    private String partnerLabName;
+    private Integer defaultTurnaroundHours;
+    private BigDecimal defaultPurchasePrice;
+    private String defaultBillingResponsibility;
+    private String unavailableReason;
     private List<PricingTierResponse> pricingTiers;
 }

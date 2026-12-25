@@ -18,4 +18,11 @@ public class LabServiceSearchResponse {
     private String serviceCode;
     private ServiceCategory category;
     private BigDecimal currentPrice;
+    private String availability;
+    private String fulfillmentType;
+    private Long defaultPartnerId;
+    private String partnerLabName;
+    private Integer defaultTurnaroundHours;
+    private String defaultBillingResponsibility;
+    private String unavailableReason;
 }

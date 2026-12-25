@@ -24,4 +24,13 @@ public class LabServiceRequest {
     @NotNull(message = "Default price is required")
     @DecimalMin(value = "0.01", message = "Default price must be at least 0.01")
     private BigDecimal defaultPrice;
+
+    // Optional availability & outsourcing configuration
+    private String availability; // IN_HOUSE, OUTSOURCED, TEMPORARILY_UNAVAILABLE
+    private Long defaultPartnerId;
+    private String partnerLabName;
+    private Integer defaultTurnaroundHours;
+    private BigDecimal defaultPurchasePrice;
+    private String defaultBillingResponsibility; // HOSPITAL_COLLECTS, DIRECT_PATIENT_PAY
+    private String unavailableReason;
 }

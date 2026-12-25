@@ -50,8 +50,29 @@ public class LabService extends TenantAwareEntity {
     @Builder.Default
     private String fulfillmentType = "IN_HOUSE"; // IN_HOUSE, OUTSOURCED, EXTERNAL
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "availability", length = 30)
+    @Builder.Default
+    private com.curamatrix.hsm.enums.LabTestAvailability availability = com.curamatrix.hsm.enums.LabTestAvailability.IN_HOUSE;
+
+    @Column(name = "default_partner_id")
+    private Long defaultPartnerId;
+
     @Column(name = "partner_lab_name", length = 150)
     private String partnerLabName;
+
+    @Column(name = "default_turnaround_hours")
+    private Integer defaultTurnaroundHours;
+
+    @Column(name = "default_purchase_price", precision = 12, scale = 2)
+    private BigDecimal defaultPurchasePrice;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "default_billing_responsibility", length = 30)
+    private com.curamatrix.hsm.enums.LabBillingResponsibility defaultBillingResponsibility;
+
+    @Column(name = "unavailable_reason", length = 255)
+    private String unavailableReason;
 
     @Column(name = "created_at", updatable = false)
     @CreationTimestamp

@@ -44,6 +44,11 @@ public class LabPrescriptionService {
     private final HospitalInvestigationRepository hospitalInvestigationRepository;
     private final InvestigationTemplateRepository investigationTemplateRepository;
     private final InvestigationTemplateService investigationTemplateService;
+    private final ExternalLabPartnerRepository externalLabPartnerRepository;
+    private final ExternalLabTestMappingRepository externalLabTestMappingRepository;
+    private final IpdAdmissionRepository ipdAdmissionRepository;
+    private final BillingItemRepository billingItemRepository;
+    private final LabAuditService labAuditService;
     private final ObjectMapper objectMapper;
 
     // ==================== 7.1: Doctor Digital Prescription Workflow ====================
@@ -84,15 +89,22 @@ public class LabPrescriptionService {
 
         LabPrescription savedPrescription = labPrescriptionRepository.save(prescription);
 
-        // Only create/update a lab invoice if at least one non-EXTERNAL billable test exists
-        boolean hasBillableTest = labTests.stream()
-                .anyMatch(t -> !"EXTERNAL".equalsIgnoreCase(t.getFulfillmentType()));
+        // Only create/update a bill if at least one hospital-billed non-package test exists
+        boolean hasBillableTest = labTests.stream().anyMatch(this::isPatientBillable);
         Billing savedBilling = null;
         if (hasBillableTest) {
-            Billing billing = findOrCreateBillingForAppointment(appointment, patient, tenantId);
+            Optional<Billing> ipdBill = findActiveIpdBilling(patient.getId(), tenantId);
+            Billing billing = ipdBill.orElseGet(() -> findOrCreateBillingForAppointment(appointment, patient, tenantId));
+            String ctx = ipdBill.isPresent() ? "IPD" : "OPD";
+            labTests.forEach(t -> t.setBillingContext(isPatientBillable(t) ? ctx : "DIRECT_EXTERNAL"));
             createBillingItems(labTests, labServices, billing);
             savedBilling = billingRepository.save(billing);
+            linkBillingItemIds(labTests, savedBilling);
+        } else {
+            labTests.forEach(t -> t.setBillingContext(Boolean.TRUE.equals(t.getPackageCovered()) ? "PACKAGE_INCLUDED" : "DIRECT_EXTERNAL"));
+            labTestRepository.saveAll(labTests);
         }
+        auditCreatedTests(savedPrescription, labTests, tenantId);
 
         log.info("Doctor prescription created: id={}, patientId={}, appointmentId={}, tests={}",
                 savedPrescription.getId(), patient.getId(), appointment.getId(), labTests.size());
@@ -135,15 +147,22 @@ public class LabPrescriptionService {
 
         LabPrescription savedPrescription = labPrescriptionRepository.save(prescription);
 
-        // Create dedicated Billing only when at least one non-EXTERNAL test is present
-        boolean hasBillableTest = labTests.stream()
-                .anyMatch(t -> !"EXTERNAL".equalsIgnoreCase(t.getFulfillmentType()));
+        // Create/update bill only when at least one hospital-billed non-package test is present
+        boolean hasBillableTest = labTests.stream().anyMatch(this::isPatientBillable);
         Billing savedBilling = null;
         if (hasBillableTest) {
-            Billing billing = createDedicatedBillingForLabOrder(patient, tenantId);
+            Optional<Billing> ipdBill = findActiveIpdBilling(patient.getId(), tenantId);
+            Billing billing = ipdBill.orElseGet(() -> createDedicatedBillingForLabOrder(patient, tenantId));
+            String ctx = ipdBill.isPresent() ? "IPD" : "WALK_IN";
+            labTests.forEach(t -> t.setBillingContext(isPatientBillable(t) ? ctx : "DIRECT_EXTERNAL"));
             createBillingItems(labTests, labServices, billing);
             savedBilling = billingRepository.save(billing);
+            linkBillingItemIds(labTests, savedBilling);
+        } else {
+            labTests.forEach(t -> t.setBillingContext(Boolean.TRUE.equals(t.getPackageCovered()) ? "PACKAGE_INCLUDED" : "DIRECT_EXTERNAL"));
+            labTestRepository.saveAll(labTests);
         }
+        auditCreatedTests(savedPrescription, labTests, tenantId);
 
         log.info("Receptionist lab registration created: id={}, patientId={}, tests={}, billingId={}, invoiceNumber={}",
                 savedPrescription.getId(), patient.getId(), labTests.size(),
@@ -206,6 +225,12 @@ public class LabPrescriptionService {
             if (!labService.isActive()) {
                 throw new IllegalArgumentException(
                         "Lab service '" + labService.getServiceName() + "' (ID: " + labService.getId() + ") is inactive");
+            }
+            if (labService.getAvailability() == com.curamatrix.hsm.enums.LabTestAvailability.TEMPORARILY_UNAVAILABLE) {
+                String why = (labService.getUnavailableReason() != null && !labService.getUnavailableReason().isBlank())
+                        ? (" — " + labService.getUnavailableReason()) : "";
+                throw new IllegalArgumentException(
+                        "Lab test '" + labService.getServiceName() + "' is temporarily unavailable" + why);
             }
             labServices.add(labService);
         }
@@ -291,19 +316,79 @@ public class LabPrescriptionService {
             LabService labService = labServices.get(i);
             String reqFt = item.getFulfillmentType() != null && !item.getFulfillmentType().isBlank()
                     ? item.getFulfillmentType().trim().toUpperCase() : null;
-            String effFt = (reqFt != null && java.util.Set.of("IN_HOUSE", "OUTSOURCED", "EXTERNAL").contains(reqFt))
-                    ? reqFt
+            String catalogFt = (labService.getAvailability() == com.curamatrix.hsm.enums.LabTestAvailability.OUTSOURCED)
+                    ? "OUTSOURCED"
                     : (labService.getFulfillmentType() != null && !labService.getFulfillmentType().isBlank()
                             ? labService.getFulfillmentType().toUpperCase() : "IN_HOUSE");
-            String effPartner = (item.getPartnerLabName() != null && !item.getPartnerLabName().isBlank())
-                    ? item.getPartnerLabName().trim() : labService.getPartnerLabName();
-            boolean isExternal = "EXTERNAL".equals(effFt);
+            String effFt = (reqFt != null && java.util.Set.of("IN_HOUSE", "OUTSOURCED", "EXTERNAL").contains(reqFt))
+                    ? reqFt : catalogFt;
+            String routingSource = reqFt != null ? "MANUAL_OVERRIDE" : "AUTO_CATALOG";
 
-            BigDecimal resolvedPrice = isExternal
-                    ? BigDecimal.ZERO
-                    : ((item.getCustomPrice() != null && item.getCustomPrice().compareTo(BigDecimal.ZERO) > 0)
-                            ? item.getCustomPrice()
-                            : labServiceService.resolvePrice(labService.getId(), tenantId));
+            // Resolve external partner & test mapping for OUTSOURCED tests
+            ExternalLabPartner partner = null;
+            ExternalLabTestMapping mapping = null;
+            if ("OUTSOURCED".equals(effFt)) {
+                if (item.getPartnerId() != null) {
+                    partner = externalLabPartnerRepository.findByIdAndTenantId(item.getPartnerId(), tenantId).orElse(null);
+                    if (partner != null) {
+                        mapping = externalLabTestMappingRepository
+                                .findByTenantIdAndPartnerIdAndLabServiceId(tenantId, partner.getId(), labService.getId())
+                                .orElse(null);
+                    }
+                } else {
+                    List<ExternalLabTestMapping> maps = externalLabTestMappingRepository
+                            .findByTenantIdAndLabServiceIdAndActiveTrueOrderByPrimaryDescIdAsc(tenantId, labService.getId());
+                    if (!maps.isEmpty()) {
+                        mapping = maps.get(0);
+                        partner = mapping.getPartner();
+                    } else if (labService.getDefaultPartnerId() != null) {
+                        partner = externalLabPartnerRepository.findByIdAndTenantId(labService.getDefaultPartnerId(), tenantId).orElse(null);
+                    }
+                }
+            }
+
+            String effPartner = partner != null ? partner.getName()
+                    : ((item.getPartnerLabName() != null && !item.getPartnerLabName().isBlank())
+                            ? item.getPartnerLabName().trim() : labService.getPartnerLabName());
+
+            com.curamatrix.hsm.enums.LabBillingResponsibility resp = com.curamatrix.hsm.enums.LabBillingResponsibility.HOSPITAL_COLLECTS;
+            if ("EXTERNAL".equals(effFt)) {
+                resp = com.curamatrix.hsm.enums.LabBillingResponsibility.DIRECT_PATIENT_PAY;
+            } else if (item.getBillingResponsibility() != null && !item.getBillingResponsibility().isBlank()) {
+                resp = com.curamatrix.hsm.enums.LabBillingResponsibility.valueOf(item.getBillingResponsibility().trim().toUpperCase());
+            } else if (mapping != null && mapping.getBillingResponsibility() != null) {
+                resp = mapping.getBillingResponsibility();
+            } else if (labService.getDefaultBillingResponsibility() != null) {
+                resp = labService.getDefaultBillingResponsibility();
+            } else if (partner != null && partner.getDefaultBillingResponsibility() != null) {
+                resp = partner.getDefaultBillingResponsibility();
+            }
+
+            boolean isExternal = "EXTERNAL".equals(effFt) || resp == com.curamatrix.hsm.enums.LabBillingResponsibility.DIRECT_PATIENT_PAY;
+            boolean pkgCovered = Boolean.TRUE.equals(item.getPackageCovered());
+
+            BigDecimal purchaseCost = BigDecimal.ZERO;
+            if ("OUTSOURCED".equals(effFt)) {
+                purchaseCost = (mapping != null && mapping.getPurchasePrice() != null) ? mapping.getPurchasePrice()
+                        : (labService.getDefaultPurchasePrice() != null ? labService.getDefaultPurchasePrice() : BigDecimal.ZERO);
+            }
+
+            BigDecimal resolvedPrice;
+            if (isExternal || pkgCovered) {
+                resolvedPrice = BigDecimal.ZERO;
+            } else if (item.getCustomPrice() != null && item.getCustomPrice().compareTo(BigDecimal.ZERO) > 0) {
+                resolvedPrice = item.getCustomPrice();
+            } else if (mapping != null && mapping.getPatientPrice() != null && mapping.getPatientPrice().compareTo(BigDecimal.ZERO) > 0) {
+                resolvedPrice = mapping.getPatientPrice();
+            } else {
+                resolvedPrice = labServiceService.resolvePrice(labService.getId(), tenantId);
+            }
+
+            Integer tatHours = (mapping != null && mapping.getTatHours() != null) ? mapping.getTatHours()
+                    : (labService.getDefaultTurnaroundHours() != null ? labService.getDefaultTurnaroundHours()
+                            : (partner != null ? partner.getDefaultTatHours() : null));
+            java.time.LocalDateTime expectedReportAt = (tatHours != null && tatHours > 0)
+                    ? java.time.LocalDateTime.now().plusHours(tatHours) : null;
 
             String codePrefix = labService.getServiceCode() != null
                     ? labService.getServiceCode().replaceAll("[^A-Za-z0-9]", "")
@@ -344,7 +429,16 @@ public class LabPrescriptionService {
                     .notes(item.getNotes())
                     .billedPrice(resolvedPrice)
                     .fulfillmentType(effFt)
+                    .partner(partner)
                     .partnerLabName(effPartner)
+                    .routingSource(routingSource)
+                    .billingResponsibility(resp)
+                    .purchaseCost(purchaseCost)
+                    .expectedTatHours(tatHours)
+                    .expectedReportAt(expectedReportAt)
+                    .sampleStatus(com.curamatrix.hsm.enums.SampleTrackingStatus.PENDING_COLLECTION)
+                    .packageCovered(pkgCovered)
+                    .packageExclusionNote(item.getPackageExclusionNote())
                     .hospitalInvestigationId(hospitalInvestigationId)
                     .templateVersionId(templateVersionId)
                     .specimenBarcode(barcode)
@@ -391,18 +485,73 @@ public class LabPrescriptionService {
                 });
     }
 
+    private boolean isPatientBillable(LabTest labTest) {
+        return !"EXTERNAL".equalsIgnoreCase(labTest.getFulfillmentType())
+                && labTest.getBillingResponsibility() != com.curamatrix.hsm.enums.LabBillingResponsibility.DIRECT_PATIENT_PAY
+                && !Boolean.TRUE.equals(labTest.getPackageCovered())
+                && labTest.getBilledPrice() != null
+                && labTest.getBilledPrice().compareTo(BigDecimal.ZERO) > 0;
+    }
+
+    private Optional<Billing> findActiveIpdBilling(Long patientId, Long tenantId) {
+        return ipdAdmissionRepository.findByStatusAndTenantId(com.curamatrix.hsm.enums.AdmissionStatus.ADMITTED, tenantId).stream()
+                .filter(a -> a.getPatient().getId().equals(patientId))
+                .findFirst()
+                .flatMap(a -> billingRepository.findByIpdAdmissionIdAndTenantId(a.getId(), tenantId));
+    }
+
+    private void linkBillingItemIds(List<LabTest> labTests, Billing savedBilling) {
+        List<BillingItem> labItems = savedBilling.getItems().stream()
+                .filter(i -> i.getItemType() == BillingItemType.LAB)
+                .collect(Collectors.toList());
+        for (LabTest t : labTests) {
+            if (!isPatientBillable(t) || t.getBillingItemId() != null) continue;
+            String expectedDesc = buildBillingDescription(t, t.getLabService());
+            labItems.stream()
+                    .filter(i -> expectedDesc.equals(i.getDescription())
+                            && i.getAmount() != null && i.getAmount().compareTo(t.getBilledPrice()) == 0)
+                    .reduce((a, b) -> b)
+                    .ifPresent(item -> {
+                        t.setBillingItemId(item.getId());
+                        labItems.remove(item);
+                    });
+        }
+        labTestRepository.saveAll(labTests);
+    }
+
+    private String buildBillingDescription(LabTest labTest, LabService labService) {
+        return labService.getServiceName()
+                + ("OUTSOURCED".equalsIgnoreCase(labTest.getFulfillmentType()) && labTest.getPartnerLabName() != null
+                        ? " (Outsourced: " + labTest.getPartnerLabName() + ")" : "");
+    }
+
+    private void auditCreatedTests(LabPrescription rx, List<LabTest> tests, Long tenantId) {
+        for (LabTest t : tests) {
+            labAuditService.record(tenantId, "LAB_TEST_ROUTING", t.getId(), "ORDER_ROUTED",
+                    "Ordered " + t.getLabService().getServiceName()
+                            + " → " + t.getFulfillmentType()
+                            + (t.getPartnerLabName() != null ? " (" + t.getPartnerLabName() + ")" : "")
+                            + " [" + t.getRoutingSource() + "]",
+                    null, java.util.Map.of(
+                            "prescriptionId", rx.getId(),
+                            "fulfillmentType", t.getFulfillmentType(),
+                            "billingResponsibility", t.getBillingResponsibility() != null ? t.getBillingResponsibility().name() : "HOSPITAL_COLLECTS",
+                            "billedPrice", t.getBilledPrice() != null ? t.getBilledPrice() : BigDecimal.ZERO,
+                            "purchaseCost", t.getPurchaseCost() != null ? t.getPurchaseCost() : BigDecimal.ZERO,
+                            "billingContext", t.getBillingContext() != null ? t.getBillingContext() : "OPD"));
+        }
+    }
+
     private void createBillingItems(List<LabTest> labTests, List<LabService> labServices, Billing billing) {
         BigDecimal totalLabAmount = BigDecimal.ZERO;
         for (int i = 0; i < labTests.size(); i++) {
             LabTest labTest = labTests.get(i);
             LabService labService = labServices.get(i);
-            // EXTERNAL (patient goes outside, self-pay) tests are NEVER billed by the hospital
-            if ("EXTERNAL".equalsIgnoreCase(labTest.getFulfillmentType())) {
+            // Skip direct-pay / external / package-covered items (prevents duplicate or erroneous billing)
+            if (!isPatientBillable(labTest) || labTest.getBillingItemId() != null) {
                 continue;
             }
-            String desc = labService.getServiceName()
-                    + ("OUTSOURCED".equalsIgnoreCase(labTest.getFulfillmentType()) && labTest.getPartnerLabName() != null
-                            ? " (Outsourced: " + labTest.getPartnerLabName() + ")" : "");
+            String desc = buildBillingDescription(labTest, labService);
             BillingItem billingItem = BillingItem.builder()
                     .billing(billing)
                     .description(desc)
