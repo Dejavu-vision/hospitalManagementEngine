@@ -116,12 +116,27 @@ public class Patient360Service {
 
         // Determine medicine billing presence per appointment / globally (for pending pharmacy check)
         Set<Long> apptsWithMedBilling = new HashSet<>();
+        Set<Long> apptsWithPaidMedBilling = new HashSet<>();
+        Map<Long, String> billingItemPayStatus = new HashMap<>();
         boolean anyMedBillingRecent = false;
         for (Billing b : billings) {
             if (b.getPaymentStatus() == PaymentStatus.CANCELLED) continue;
-            boolean hasMed = b.getItems().stream().anyMatch(i -> i.getItemType() == BillingItemType.MEDICINE);
-            if (hasMed) {
-                if (b.getAppointment() != null) apptsWithMedBilling.add(b.getAppointment().getId());
+            if (b.getItems() != null) {
+                for (BillingItem bi : b.getItems()) {
+                    if (bi.getId() != null && bi.getPaymentStatus() != null) {
+                        billingItemPayStatus.put(bi.getId(), bi.getPaymentStatus().name());
+                    }
+                }
+            }
+            List<BillingItem> medItems = b.getItems() == null ? List.of() : b.getItems().stream()
+                    .filter(i -> i.getItemType() == BillingItemType.MEDICINE)
+                    .toList();
+            if (!medItems.isEmpty()) {
+                if (b.getAppointment() != null) {
+                    apptsWithMedBilling.add(b.getAppointment().getId());
+                    boolean allMedPaid = medItems.stream().allMatch(i -> i.getPaymentStatus() == PaymentStatus.PAID);
+                    if (allMedPaid) apptsWithPaidMedBilling.add(b.getAppointment().getId());
+                }
                 if (b.getCreatedAt() != null && b.getCreatedAt().isAfter(now.minusDays(30))) anyMedBillingRecent = true;
             }
         }
@@ -164,6 +179,7 @@ public class Patient360Service {
 
             List<Map<String, Object>> medList = new ArrayList<>();
             boolean billedMed = appt != null && apptsWithMedBilling.contains(appt.getId());
+            boolean paidMed = appt != null && apptsWithPaidMedBilling.contains(appt.getId());
             if (d.getPrescriptions() != null) {
                 for (Prescription rx : d.getPrescriptions()) {
                     String medName = rx.getMedicine() != null ? rx.getMedicine().getName()
@@ -183,6 +199,7 @@ public class Patient360Service {
                     mm.put("durationDays", rx.getDurationDays());
                     mm.put("instructions", rx.getInstructions());
                     mm.put("billed", billedMed);
+                    mm.put("paymentStatus", paidMed ? "PAID" : (billedMed ? "PENDING" : "UNBILLED"));
                     medList.add(mm);
                     allPrescriptions.add(mm);
                 }
@@ -261,6 +278,16 @@ public class Patient360Service {
             lm.put("refundedAmount", canSeeFinancial ? t.getRefundedAmount() : null);
             lm.put("billingContext", t.getBillingContext());
             lm.put("billingItemId", t.getBillingItemId());
+            String labPayStatus;
+            if (t.getBillingResponsibility() == com.curamatrix.hsm.enums.LabBillingResponsibility.DIRECT_PATIENT_PAY
+                    || "EXTERNAL".equalsIgnoreCase(t.getFulfillmentType())) {
+                labPayStatus = "DIRECT_PAY";
+            } else if (t.getBillingItemId() != null && billingItemPayStatus.containsKey(t.getBillingItemId())) {
+                labPayStatus = billingItemPayStatus.get(t.getBillingItemId());
+            } else {
+                labPayStatus = "PENDING";
+            }
+            lm.put("paymentStatus", labPayStatus);
             lm.put("reportStatus", t.getReportStatus() != null ? t.getReportStatus().name() : null);
             lm.put("awaitingVerification", awaitingVerify);
             lm.put("hasCriticalResult", Boolean.TRUE.equals(t.getHasCriticalResult()));
