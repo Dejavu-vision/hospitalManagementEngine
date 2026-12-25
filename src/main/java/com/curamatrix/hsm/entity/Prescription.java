@@ -45,13 +45,13 @@ public class Prescription {
     @Column(name = "draft_confirmed")
     private Boolean draftConfirmed;
 
-    @Column(nullable = false)
+    @Column(nullable = true)
     private String dosage;
 
-    @Column(nullable = false)
+    @Column(nullable = true)
     private String frequency;
 
-    @Column(name = "duration_days", nullable = false)
+    @Column(name = "duration_days", nullable = true)
     private Integer durationDays;
 
     @Column(columnDefinition = "TEXT")

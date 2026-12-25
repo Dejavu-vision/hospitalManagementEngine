@@ -26,13 +26,10 @@ public class PrescriptionItemRequest {
      */
     private Boolean draftConfirmed;
 
-    @NotBlank(message = "Dosage is required")
     private String dosage;
 
-    @NotBlank(message = "Frequency is required")
     private String frequency;
 
-    @NotNull(message = "Duration is required")
     @Positive(message = "Duration must be positive")
     private Integer durationDays;
 
