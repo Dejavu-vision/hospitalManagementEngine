@@ -118,7 +118,7 @@ public class DiagnosticController {
     // ─── Diagnostic Orders ───────────────────────────────────────────────────
 
     @PostMapping("/orders/batch")
-    @PreAuthorize("hasAnyRole('DOCTOR', 'ADMIN', 'SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('DOCTOR', 'RECEPTIONIST', 'ADMIN', 'SUPER_ADMIN')")
     public ResponseEntity<List<Map<String, Object>>> createOrdersBatch(@RequestBody Map<String, Object> req) {
         return ResponseEntity.status(HttpStatus.CREATED).body(diagnosticService.createOrdersBatch(req));
     }

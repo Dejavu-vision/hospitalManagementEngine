@@ -20,6 +20,7 @@ import java.util.List;
 public class LabTestResponse {
     private Long id;
     private Long labServiceId;
+    private String serviceCode;
     private Long hospitalInvestigationId;
     private Long templateVersionId;
     private String specimenBarcode;
@@ -61,6 +62,7 @@ public class LabTestResponse {
     private Long vendorInvoiceItemId;
     private LocalDateTime startedAt;
     private LocalDateTime completedAt;
+    private LocalDateTime createdAt;
     private String cancellationReason;
     private List<LabResultResponse> results;
     private List<LabDocumentResponse> documents;

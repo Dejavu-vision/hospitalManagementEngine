@@ -27,7 +27,7 @@ public class DoctorAvailabilityController {
     private final DoctorAvailabilityService availabilityService;
 
     @GetMapping("/api/doctors/availability/today")
-    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'ADMIN', 'DOCTOR')")
+    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'ADMIN', 'DOCTOR', 'LAB_STAFF', 'SUPER_ADMIN')")
     public ResponseEntity<List<DoctorAvailabilityResponse>> getTodayAvailability() {
         return ResponseEntity.ok(availabilityService.getTodayAvailability());
     }

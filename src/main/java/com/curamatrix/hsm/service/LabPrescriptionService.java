@@ -619,17 +619,31 @@ public class LabPrescriptionService {
         List<BillingItem> labItems = savedBilling.getItems().stream()
                 .filter(i -> i.getItemType() == BillingItemType.LAB)
                 .collect(Collectors.toList());
+        java.util.Set<Long> alreadyAssigned = labTests.stream()
+                .map(LabTest::getBillingItemId)
+                .filter(java.util.Objects::nonNull)
+                .collect(Collectors.toSet());
         for (LabTest t : labTests) {
             if (!isPatientBillable(t) || t.getBillingItemId() != null) continue;
             String expectedDesc = buildBillingDescription(t, t.getLabService());
-            labItems.stream()
+            Optional<BillingItem> match = labItems.stream()
+                    .filter(i -> i.getId() != null && !alreadyAssigned.contains(i.getId()))
+                    .filter(i -> i.getPaymentStatus() != PaymentStatus.PAID)
                     .filter(i -> expectedDesc.equals(i.getDescription())
                             && i.getAmount() != null && i.getAmount().compareTo(t.getBilledPrice()) == 0)
-                    .reduce((a, b) -> b)
-                    .ifPresent(item -> {
-                        t.setBillingItemId(item.getId());
-                        labItems.remove(item);
-                    });
+                    .reduce((a, b) -> b);
+            if (match.isEmpty()) {
+                match = labItems.stream()
+                        .filter(i -> i.getId() != null && !alreadyAssigned.contains(i.getId()))
+                        .filter(i -> expectedDesc.equals(i.getDescription())
+                                && i.getAmount() != null && i.getAmount().compareTo(t.getBilledPrice()) == 0)
+                        .reduce((a, b) -> b);
+            }
+            match.ifPresent(item -> {
+                t.setBillingItemId(item.getId());
+                alreadyAssigned.add(item.getId());
+                labItems.remove(item);
+            });
         }
         labTestRepository.saveAll(labTests);
     }
@@ -683,8 +697,24 @@ public class LabPrescriptionService {
         BigDecimal newTotal = currentTotal.add(totalLabAmount);
         BigDecimal discount = billing.getDiscount() != null ? billing.getDiscount() : BigDecimal.ZERO;
         BigDecimal tax = billing.getTax() != null ? billing.getTax() : BigDecimal.ZERO;
+        BigDecimal newNet = newTotal.subtract(discount).add(tax);
         billing.setTotalAmount(newTotal);
-        billing.setNetAmount(newTotal.subtract(discount).add(tax));
+        billing.setNetAmount(newNet);
+
+        // Recalculate payment status so newly added unpaid lab items never inherit PAID from an earlier settled invoice
+        if (totalLabAmount.compareTo(BigDecimal.ZERO) > 0) {
+            BigDecimal paidAmount = billing.getPaidAmount() != null ? billing.getPaidAmount() : BigDecimal.ZERO;
+            BigDecimal balance = newNet.subtract(paidAmount);
+            if (balance.compareTo(BigDecimal.ZERO) <= 0) {
+                billing.setPaymentStatus(PaymentStatus.PAID);
+            } else if (paidAmount.compareTo(BigDecimal.ZERO) > 0) {
+                billing.setPaymentStatus(PaymentStatus.PARTIAL);
+                billing.setPaidAt(null);
+            } else {
+                billing.setPaymentStatus(PaymentStatus.PENDING);
+                billing.setPaidAt(null);
+            }
+        }
     }
 
     // ==================== DTO Mapping ====================
@@ -714,6 +744,8 @@ public class LabPrescriptionService {
         return LabTestResponse.builder()
                 .id(labTest.getId())
                 .labServiceId(labTest.getLabService().getId())
+                .serviceCode(labTest.getLabService().getServiceCode())
+                .hospitalInvestigationId(labTest.getHospitalInvestigationId())
                 .labServiceName(labTest.getLabService().getServiceName())
                 .category(labTest.getLabService().getCategory())
                 .status(labTest.getStatus())
@@ -721,9 +753,17 @@ public class LabPrescriptionService {
                 .notes(labTest.getNotes())
                 .billedPrice(labTest.getBilledPrice())
                 .fulfillmentType(labTest.getFulfillmentType() != null ? labTest.getFulfillmentType() : "IN_HOUSE")
+                .partnerId(labTest.getPartner() != null ? labTest.getPartner().getId() : null)
                 .partnerLabName(labTest.getPartnerLabName())
+                .routingSource(labTest.getRoutingSource())
+                .billingResponsibility(labTest.getBillingResponsibility() != null ? labTest.getBillingResponsibility().name() : null)
+                .sampleStatus(labTest.getSampleStatus() != null ? labTest.getSampleStatus().name() : null)
+                .billingItemId(labTest.getBillingItemId())
+                .billingContext(labTest.getBillingContext())
+                .packageCovered(labTest.getPackageCovered())
                 .startedAt(labTest.getStartedAt())
                 .completedAt(labTest.getCompletedAt())
+                .createdAt(labTest.getCreatedAt())
                 .cancellationReason(labTest.getCancellationReason())
                 .results(labTest.getResults() != null
                         ? labTest.getResults().stream().map(this::mapResultToResponse).collect(Collectors.toList())

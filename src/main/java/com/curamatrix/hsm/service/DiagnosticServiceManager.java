@@ -763,7 +763,20 @@ public class DiagnosticServiceManager {
                     .orElseThrow(() -> new ResourceNotFoundException("IpdAdmission", "id", ipdAdmissionId));
         }
 
-        if (appt == null && ipdAdmission == null) {
+        boolean isSupplementary = Boolean.TRUE.equals(req.get("supplementary"))
+                || "true".equalsIgnoreCase(String.valueOf(req.get("supplementary")));
+        String suppReason = clean(asStr(req.get("supplementaryReason")));
+
+        Authentication callerAuth = SecurityContextHolder.getContext().getAuthentication();
+        boolean isPrivilegedOrderer = callerAuth != null && callerAuth.getAuthorities().stream()
+                .anyMatch(a -> Set.of("ROLE_DOCTOR", "ROLE_ADMIN", "ROLE_SUPER_ADMIN").contains(a.getAuthority()));
+        if (!isPrivilegedOrderer && !isSupplementary) {
+            throw new IllegalArgumentException("Receptionists must place supplementary radiology/diagnostic orders with an audit reason.");
+        }
+        if (isSupplementary && suppReason == null) {
+            throw new IllegalArgumentException("A reason is required for supplementary radiology/diagnostic orders.");
+        }
+        if (appt == null && ipdAdmission == null && !isSupplementary) {
             throw new IllegalArgumentException("Either appointmentId (OPD encounter) or ipdAdmissionId (IPD admission) is required to place authorized diagnostic orders.");
         }
 
@@ -771,12 +784,6 @@ public class DiagnosticServiceManager {
         if (consultationId == null && appt != null) {
             consultationId = diagnosisRepo.findByAppointmentIdAndTenantId(appt.getId(), tenantId)
                     .map(Diagnosis::getId).orElse(null);
-        }
-        boolean isSupplementary = Boolean.TRUE.equals(req.get("supplementary"))
-                || "true".equalsIgnoreCase(String.valueOf(req.get("supplementary")));
-        String suppReason = clean(asStr(req.get("supplementaryReason")));
-        if (isSupplementary && suppReason == null) {
-            throw new IllegalArgumentException("A reason is required for supplementary radiology/diagnostic orders.");
         }
 
         Doctor doctor = null;
@@ -816,12 +823,14 @@ public class DiagnosticServiceManager {
                 ? reqFulfillment.toUpperCase() : null;
         String reqPartnerLab = clean(asStr(req.get("partnerLabName")));
 
-        // Duplicate order prevention for the same patient + encounter/admission
-        List<DiagnosticOrder> scopedExisting = orderRepo.listFiltered(tenantId, null, null, patientId, apptId, ipdAdmissionId);
+        // Duplicate order prevention for the same patient + encounter/admission (skip cross-visit check for walk-in supplementary orders)
         Set<Long> existingActiveSvcIds = new HashSet<>();
-        for (DiagnosticOrder eo : scopedExisting) {
-            if (eo.getStatus() != DiagnosticOrderStatus.CANCELLED && eo.getService() != null) {
-                existingActiveSvcIds.add(eo.getService().getId());
+        if (apptId != null || ipdAdmissionId != null) {
+            List<DiagnosticOrder> scopedExisting = orderRepo.listFiltered(tenantId, null, null, patientId, apptId, ipdAdmissionId);
+            for (DiagnosticOrder eo : scopedExisting) {
+                if (eo.getStatus() != DiagnosticOrderStatus.CANCELLED && eo.getService() != null) {
+                    existingActiveSvcIds.add(eo.getService().getId());
+                }
             }
         }
         Set<Long> requestSeenIds = new HashSet<>();
