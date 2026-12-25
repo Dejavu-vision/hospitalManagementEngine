@@ -100,23 +100,23 @@ public class BillingService {
         }
 
         // 2. Add Consultation Fee
-        // Priority: Service Catalog rate (department-specific, then Hospital-wide) >
-        // Doctor's own fee (legacy default) > ₹0
+        // Priority: Doctor's personal custom fee (when set > 0) >
+        // Service Catalog rate (department-specific, then Hospital-wide) > ₹0
         Optional<HospitalService> consultOpt = catalogResolver.resolveConsultation(departmentId, tenantId);
         BigDecimal doctorOwnFee = appointment.getDoctor().getConsultationFee();
 
         BigDecimal fee;
         String desc;
-        if (consultOpt.isPresent()) {
-            // Catalog rate configured — it is the hospital's authoritative rate list
-            fee = consultOpt.get().getPrice();
-            desc = consultOpt.get().getServiceName();
-        } else if (doctorOwnFee != null && doctorOwnFee.compareTo(BigDecimal.ZERO) > 0) {
-            // Fall back to the doctor's own fee when no catalog entry exists
+        if (doctorOwnFee != null && doctorOwnFee.compareTo(BigDecimal.ZERO) > 0) {
+            // Doctor has an explicit custom Personal Fee configured in Staff/Access Management
             fee = doctorOwnFee;
             desc = "Consultation - " + appointment.getDoctor().getUser().getFullName();
+        } else if (consultOpt.isPresent()) {
+            // No personal override — use department/hospital-wide Service Catalog rate
+            fee = consultOpt.get().getPrice();
+            desc = consultOpt.get().getServiceName();
         } else {
-            // No catalog entry and no doctor fee — charge ₹0
+            // No personal fee and no catalog entry — charge ₹0
             fee = BigDecimal.ZERO;
             desc = "Consultation - " + appointment.getDoctor().getUser().getFullName();
         }

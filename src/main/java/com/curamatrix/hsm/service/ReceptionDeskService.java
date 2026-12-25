@@ -151,13 +151,13 @@ public class ReceptionDeskService {
                                 int queueLength = queueLengthByDoctorId
                                         .getOrDefault(doctor.getId(), 0L).intValue();
 
-                                // Consultation fee priority: Service Catalog rate (department-specific,
-                                // then Hospital-wide fallback) > Doctor's own fee (legacy default)
+                                // Consultation fee priority: Doctor's personal custom fee (when set > 0) >
+                                // Service Catalog rate (department-specific, then Hospital-wide fallback) > ₹0
                                 BigDecimal docFee = doctor.getConsultationFee();
                                 BigDecimal catalogFee = consultFeeByDeptId.get(dept.getId());
-                                BigDecimal effectiveFee = (catalogFee != null && catalogFee.compareTo(BigDecimal.ZERO) > 0)
-                                        ? catalogFee
-                                        : ((docFee != null && docFee.compareTo(BigDecimal.ZERO) > 0) ? docFee : BigDecimal.ZERO);
+                                BigDecimal effectiveFee = (docFee != null && docFee.compareTo(BigDecimal.ZERO) > 0)
+                                        ? docFee
+                                        : ((catalogFee != null && catalogFee.compareTo(BigDecimal.ZERO) > 0) ? catalogFee : BigDecimal.ZERO);
 
                                 return BookingContextResponse.DoctorInfo.builder()
                                         .doctorId(doctor.getId())
