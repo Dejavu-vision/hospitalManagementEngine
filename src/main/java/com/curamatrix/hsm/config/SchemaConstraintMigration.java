@@ -92,11 +92,14 @@ public class SchemaConstraintMigration implements CommandLineRunner {
     }
 
     private void ensurePrescriptionMedicineNullable() {
-        try {
-            jdbc.execute("ALTER TABLE prescriptions ALTER COLUMN medicine_id DROP NOT NULL");
-            log.info("SchemaConstraintMigration: ensured prescriptions.medicine_id is nullable for custom medicines");
-        } catch (Exception e) {
-            log.debug("SchemaConstraintMigration: prescriptions.medicine_id alter skipped: {}", e.getMessage());
+        String[] nullableCols = {"medicine_id", "dosage", "frequency", "duration_days"};
+        for (String col : nullableCols) {
+            try {
+                jdbc.execute("ALTER TABLE prescriptions ALTER COLUMN " + col + " DROP NOT NULL");
+                log.info("SchemaConstraintMigration: ensured prescriptions.{} is nullable", col);
+            } catch (Exception e) {
+                log.debug("SchemaConstraintMigration: prescriptions.{} alter skipped: {}", col, e.getMessage());
+            }
         }
     }
 
