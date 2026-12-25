@@ -10,6 +10,7 @@ import com.curamatrix.hsm.entity.Tenant;
 import com.curamatrix.hsm.entity.User;
 import com.curamatrix.hsm.enums.RoleName;
 import com.curamatrix.hsm.enums.SubscriptionPlan;
+import com.curamatrix.hsm.exception.DuplicateResourceException;
 import com.curamatrix.hsm.repository.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -45,6 +46,17 @@ public class TenantManagementService {
         // Validate tenant key uniqueness
         if (tenantRepository.existsByTenantKey(request.getTenantKey())) {
             throw new RuntimeException("Tenant key already exists: " + request.getTenantKey());
+        }
+
+        // Normalize and validate global admin email uniqueness across all hospitals
+        String normalizedAdminEmail = request.getAdminEmail() != null
+                ? request.getAdminEmail().trim().toLowerCase()
+                : "";
+        if (normalizedAdminEmail.isEmpty()) {
+            throw new IllegalArgumentException("Admin email is required.");
+        }
+        if (userRepository.existsByEmailIgnoreCase(normalizedAdminEmail)) {
+            throw new DuplicateResourceException("User", "email", normalizedAdminEmail);
         }
 
         // Validate subscription plan
@@ -94,8 +106,9 @@ public class TenantManagementService {
         Set<Role> roles = new HashSet<>();
         roles.add(adminRole);
 
+        String normalizedAdminEmail = request.getAdminEmail().trim().toLowerCase();
         User admin = User.builder()
-                .email(request.getAdminEmail())
+                .email(normalizedAdminEmail)
                 .password(passwordEncoder.encode(request.getAdminPassword()))
                 .fullName(request.getAdminFullName())
                 .employeeId(employeeIdGeneratorService.generateEmployeeId(tenant.getId(), RoleName.ROLE_ADMIN))

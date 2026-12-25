@@ -84,7 +84,10 @@ public class UserManagementService {
             }
         }
 
-        Optional<User> existingOpt = userRepository.findByEmail(request.getEmail());
+        String normalizedEmail = request.getEmail() != null ? request.getEmail().trim().toLowerCase() : "";
+        request.setEmail(normalizedEmail);
+
+        Optional<User> existingOpt = userRepository.findByEmailIgnoreCase(normalizedEmail);
         if (existingOpt.isPresent()) {
             return reactivateOrRejectExistingUser(existingOpt.get(), request, role, tenantId);
         }
@@ -92,7 +95,7 @@ public class UserManagementService {
         String generatedEmployeeId = employeeIdGeneratorService.generateEmployeeId(tenantId, effectiveRoleName);
 
         User user = User.builder()
-                .email(request.getEmail())
+                .email(normalizedEmail)
                 .password(passwordEncoder.encode(request.getPassword()))
                 .fullName(request.getFullName())
                 .employeeId(generatedEmployeeId)
@@ -184,9 +187,12 @@ public class UserManagementService {
         if (request.getEmail() != null && !request.getEmail().isBlank()) {
             String newEmail = request.getEmail().trim().toLowerCase();
             if (!newEmail.equals(user.getEmail())) {
-                userRepository.findByEmail(newEmail).ifPresent(existing -> {
-                    throw new DuplicateResourceException("User", "email", newEmail);
-                });
+                Long currentUserId = user.getId();
+                userRepository.findByEmailIgnoreCase(newEmail)
+                        .filter(existing -> !existing.getId().equals(currentUserId))
+                        .ifPresent(existing -> {
+                            throw new DuplicateResourceException("User", "email", newEmail);
+                        });
                 user.setEmail(newEmail);
             }
         }

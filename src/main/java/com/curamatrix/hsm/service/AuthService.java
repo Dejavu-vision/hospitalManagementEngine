@@ -41,7 +41,7 @@ public class AuthService {
     private final LoginAttemptService loginAttemptService;
 
     public LoginResponse login(LoginRequest request) {
-        String email = request.getEmail();
+        String email = request.getEmail() != null ? request.getEmail().trim().toLowerCase() : "";
 
         // ─── Brute-force protection: check if account is locked ─────
         if (loginAttemptService.isBlocked(email)) {
@@ -52,7 +52,7 @@ public class AuthService {
         }
 
         // Verify user exists first to provide clear login errors
-        User existingUser = userRepository.findByEmail(email)
+        User existingUser = userRepository.findByEmailIgnoreCase(email)
                 .orElseThrow(() -> {
                     loginAttemptService.recordFailure(email);
                     return new RuntimeException("Email is not correct");
@@ -117,7 +117,7 @@ public class AuthService {
             throw new RuntimeException("Invalid or expired token. Please login again.");
         }
 
-        User user = userRepository.findByEmail(username)
+        User user = userRepository.findByEmailIgnoreCase(username != null ? username.trim().toLowerCase() : "")
                 .orElseThrow(() -> new ResourceNotFoundException("User", "email", username));
 
         // Check if user is still active
