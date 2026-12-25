@@ -30,13 +30,15 @@ public class VoiceRxResponse {
         private String name;
         private String strength;
         private String form;
-        private int am;
-        private int noon;
-        private int pm;
+        private Integer am;
+        private Integer noon;
+        private Integer pm;
         private String timing;
-        private int durationDays;
+        private Integer durationDays;
         private boolean sos;
         private String instructions;
         private int matchScore;
+        private boolean needsReview;
+        private String reviewReason;
     }
 }

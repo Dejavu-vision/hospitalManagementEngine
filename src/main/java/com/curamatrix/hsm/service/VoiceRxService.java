@@ -25,11 +25,15 @@ import java.util.*;
 import java.util.regex.Pattern;
 
 /**
- * Multilingual AI Voice Prescription parser (English, Hindi, Kannada, Hinglish, Kanglish).
- * Reuses PlatformAiKeyService (Gemini native audio or OpenAI Whisper + Chat Completions)
- * and matches extracted medicines against the tenant's active Medicine Catalogue.
+ * Multilingual AI Voice Prescription parser (English, Hindi, Kannada, Hinglish,
+ * Kanglish).
+ * Reuses PlatformAiKeyService (Gemini native audio or OpenAI Whisper + Chat
+ * Completions)
+ * and matches extracted medicines against the tenant's active Medicine
+ * Catalogue.
  *
- * IMPORTANT: External AI HTTP calls run outside database transactions to avoid holding
+ * IMPORTANT: External AI HTTP calls run outside database transactions to avoid
+ * holding
  * Hikari pool connections.
  */
 @Slf4j
@@ -38,16 +42,14 @@ import java.util.regex.Pattern;
 public class VoiceRxService {
 
     private static final long MAX_AUDIO_BYTES = 10L * 1024 * 1024; // 10 MB
-    private static final int MATCH_THRESHOLD = 70;
+    private static final int MATCH_THRESHOLD = 85;
     private static final Set<String> VALID_FORMS = Set.of(
-            "TABLET", "CAPSULE", "SYRUP", "CREAM", "OINTMENT", "GEL", "SERUM", "DROPS", "INHALER", "INJECTION"
-    );
+            "TABLET", "CAPSULE", "SYRUP", "CREAM", "OINTMENT", "GEL", "SERUM", "DROPS", "INHALER", "INJECTION");
     private static final Set<String> VALID_TIMINGS = Set.of("AF", "BF", "WF", "Local");
     private static final Pattern CLEAN_PATTERN = Pattern.compile("[*`.,()\\[\\]{}:;!?/\\\\_-]+");
     private static final Pattern FORM_WORD_PATTERN = Pattern.compile(
             "\\b(tab|tablet|tablets|cap|capsule|capsules|syp|syrup|inj|injection|drops|drop|cream|oint|ointment|gel|inh|inhaler|respule)\\b",
-            Pattern.CASE_INSENSITIVE
-    );
+            Pattern.CASE_INSENSITIVE);
 
     private final PlatformAiKeyService aiKeyService;
     private final MedicineRepository medicineRepository;
@@ -149,7 +151,8 @@ public class VoiceRxService {
     private AiResult callGeminiAudio(byte[] audioBytes, String mimeType, String hint, String apiKey) throws Exception {
         String configuredModel = safeTrim(aiKeyService.getGeminiModel());
         LinkedHashSet<String> models = new LinkedHashSet<>();
-        if (!configuredModel.isEmpty()) models.add(configuredModel);
+        if (!configuredModel.isEmpty())
+            models.add(configuredModel);
         models.add("gemini-2.5-flash");
         models.add("gemini-flash-lite-latest");
 
@@ -161,17 +164,12 @@ public class VoiceRxService {
                         "parts", List.of(
                                 Map.of("inline_data", Map.of(
                                         "mime_type", mimeType,
-                                        "data", base64Audio
-                                )),
-                                Map.of("text", prompt)
-                        )
-                )),
+                                        "data", base64Audio)),
+                                Map.of("text", prompt)))),
                 "generationConfig", Map.of(
                         "temperature", 0.0,
                         "maxOutputTokens", 4096,
-                        "response_mime_type", "application/json"
-                )
-        );
+                        "response_mime_type", "application/json"));
         String payload = objectMapper.writeValueAsString(body);
         HttpClient client = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(15))
@@ -214,19 +212,22 @@ public class VoiceRxService {
         if (parts.isArray()) {
             for (JsonNode p : parts) {
                 String t = p.path("text").asText("");
-                if (!t.isBlank()) return t;
+                if (!t.isBlank())
+                    return t;
             }
         }
         return "";
     }
 
-    private AiResult callOpenAiAudio(byte[] audioBytes, String mimeType, String fileExt, String hint, String apiKey) throws Exception {
+    private AiResult callOpenAiAudio(byte[] audioBytes, String mimeType, String fileExt, String hint, String apiKey)
+            throws Exception {
         String baseUrl = openaiBaseUrl.replaceAll("/+$", "");
         HttpClient client = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(15))
                 .build();
 
-        // Step 1: Transcribe audio via Whisper (handles English, Hindi, Kannada, mixed speech)
+        // Step 1: Transcribe audio via Whisper (handles English, Hindi, Kannada, mixed
+        // speech)
         String boundary = "----CuraMatrixVoiceRx" + UUID.randomUUID().toString().replace("-", "");
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         writeFormField(baos, boundary, "model", "whisper-1");
@@ -259,7 +260,8 @@ public class VoiceRxService {
 
         // Step 2: Parse transcript into structured English prescription JSON
         String chatModel = safeTrim(aiKeyService.getOpenaiModel());
-        if (chatModel.isEmpty()) chatModel = "gpt-4o-mini";
+        if (chatModel.isEmpty())
+            chatModel = "gpt-4o-mini";
 
         Map<String, Object> chatBody = Map.of(
                 "model", chatModel,
@@ -267,9 +269,7 @@ public class VoiceRxService {
                 "response_format", Map.of("type", "json_object"),
                 "messages", List.of(
                         Map.of("role", "system", "content", buildVoiceRxPrompt(hint)),
-                        Map.of("role", "user", "content", "Doctor's spoken transcript:\n" + transcript)
-                )
-        );
+                        Map.of("role", "user", "content", "Doctor's spoken transcript:\n" + transcript)));
 
         HttpRequest chatReq = HttpRequest.newBuilder(URI.create(baseUrl + "/chat/completions"))
                 .timeout(Duration.ofSeconds(Math.max(25, timeoutSeconds)))
@@ -289,7 +289,8 @@ public class VoiceRxService {
                 .path("choices").path(0).path("message").path("content").asText("");
         AiResult parsed = parseAiResponse(jsonText, "OPENAI", "whisper-1+" + chatModel);
         String finalTranscript = parsed.transcript().isBlank() ? transcript : parsed.transcript();
-        return new AiResult(finalTranscript, parsed.detectedLanguage(), parsed.provider(), parsed.model(), parsed.items());
+        return new AiResult(finalTranscript, parsed.detectedLanguage(), parsed.provider(), parsed.model(),
+                parsed.items());
     }
 
     private AiResult parseAiResponse(String rawText, String provider, String model) throws Exception {
@@ -318,28 +319,52 @@ public class VoiceRxService {
         if (medsNode != null && medsNode.isArray()) {
             for (JsonNode n : medsNode) {
                 String name = n.path("name").asText("").trim();
-                if (name.length() < 2) continue;
+                if (name.length() < 2)
+                    continue;
 
                 String strength = n.path("strength").asText("").trim();
-                String form = n.path("form").asText("TABLET").trim().toUpperCase(Locale.ROOT);
-                if (!VALID_FORMS.contains(form)) form = "TABLET";
+                String rawForm = n.path("form").asText("").trim().toUpperCase(Locale.ROOT);
+                String form = VALID_FORMS.contains(rawForm) ? rawForm : "";
 
-                int am = clampDose(parseIntSafe(n.path("am"), 1));
-                int noon = clampDose(parseIntSafe(n.path("noon"), 0));
-                int pm = clampDose(parseIntSafe(n.path("pm"), 1));
+                Integer am = parseOptionalDose(n.path("am"));
+                Integer noon = parseOptionalDose(n.path("noon"));
+                Integer pm = parseOptionalDose(n.path("pm"));
 
-                String timing = n.path("timing").asText("AF").trim();
-                if (!VALID_TIMINGS.contains(timing)) {
-                    timing = timing.equalsIgnoreCase("LOCAL") ? "Local" : "AF";
+                String rawTiming = n.path("timing").asText("").trim();
+                String timing = "";
+                if (VALID_TIMINGS.contains(rawTiming)) {
+                    timing = rawTiming;
+                } else if (rawTiming.equalsIgnoreCase("LOCAL")) {
+                    timing = "Local";
                 }
 
-                int durationDays = parseIntSafe(n.path("durationDays"), 5);
-                durationDays = Math.max(1, Math.min(365, durationDays));
+                Integer durationDays = parseOptionalInt(n.path("durationDays"));
+                if (durationDays != null) {
+                    durationDays = Math.max(1, Math.min(365, durationDays));
+                }
 
                 boolean sos = n.path("sos").asBoolean(false);
                 String instructions = n.path("instructions").asText("").trim();
+                boolean needsReview = n.path("needsReview").asBoolean(false);
+                String reviewReason = n.path("reviewReason").asText("").trim();
 
-                items.add(new RawParsedMed(name, strength, form, am, noon, pm, timing, durationDays, sos, instructions));
+                List<String> missing = new ArrayList<>();
+                if (strength.isEmpty())
+                    missing.add("strength");
+                if (am == null && noon == null && pm == null && !sos)
+                    missing.add("dosage schedule");
+                if (timing.isEmpty())
+                    missing.add("food timing");
+                if (durationDays == null && !sos)
+                    missing.add("duration");
+                if (!missing.isEmpty()) {
+                    needsReview = true;
+                    String autoReason = "Not stated in dictation: " + String.join(", ", missing);
+                    reviewReason = reviewReason.isEmpty() ? autoReason : reviewReason + "; " + autoReason;
+                }
+
+                items.add(new RawParsedMed(name, strength, form, am, noon, pm, timing, durationDays, sos, instructions,
+                        needsReview, reviewReason));
             }
         }
         return new AiResult(transcript, detectedLanguage, provider, model, items);
@@ -361,11 +386,14 @@ public class VoiceRxService {
 
             LinkedHashSet<String> queries = new LinkedHashSet<>();
             queries.add(raw.name());
-            if (!core.isBlank() && !core.equalsIgnoreCase(raw.name())) queries.add(core);
-            if (firstToken.length() >= 2) queries.add(firstToken);
+            if (!core.isBlank() && !core.equalsIgnoreCase(raw.name()))
+                queries.add(core);
+            if (firstToken.length() >= 2)
+                queries.add(firstToken);
 
             for (String q : queries) {
-                List<Medicine> candidates = medicineRepository.searchActiveForTenant(q, tenantId, PageRequest.of(0, 20));
+                List<Medicine> candidates = medicineRepository.searchActiveForTenant(q, tenantId,
+                        PageRequest.of(0, 20));
                 for (Medicine cand : candidates) {
                     int score = scoreCatalogMatch(raw.name(), raw.strength(), cand);
                     if (score > bestScore) {
@@ -373,7 +401,8 @@ public class VoiceRxService {
                         best = cand;
                     }
                 }
-                if (bestScore >= 92) break;
+                if (bestScore >= 92)
+                    break;
             }
 
             boolean matched = best != null && bestScore >= MATCH_THRESHOLD;
@@ -386,8 +415,17 @@ public class VoiceRxService {
                     ? (safeTrim(best.getForm()).isEmpty() ? raw.form() : best.getForm().trim().toUpperCase(Locale.ROOT))
                     : raw.form();
 
+            boolean needsReview = raw.needsReview();
+            String reviewReason = raw.reviewReason();
+            if (!matched) {
+                needsReview = true;
+                String matchNote = "Not unambiguously matched in hospital catalogue; verify medicine name";
+                reviewReason = reviewReason.isEmpty() ? matchNote : reviewReason + "; " + matchNote;
+            }
+
             String dedupKey = medId != null ? ("ID:" + medId) : ("NM:" + finalName.toLowerCase(Locale.ROOT));
-            if (!seenKeys.add(dedupKey)) continue;
+            if (!seenKeys.add(dedupKey))
+                continue;
 
             out.add(VoiceRxMedicineItem.builder()
                     .spokenName(raw.name())
@@ -404,6 +442,8 @@ public class VoiceRxService {
                     .sos(raw.sos())
                     .instructions(raw.instructions())
                     .matchScore(bestScore)
+                    .needsReview(needsReview)
+                    .reviewReason(reviewReason)
                     .build());
         }
         return out;
@@ -417,46 +457,53 @@ public class VoiceRxService {
             default -> "Expected languages: English, Hindi, Kannada, or mixed speech (Hinglish / Kanglish).";
         };
         return """
-                You are an expert clinical medical scribe for an Indian hospital.
+                You are a clinical transcription and medical language correction assistant for CuraMatrix (NOT a doctor, diagnostician, or prescriber).
                 %s
-                Listen carefully to the doctor's spoken prescription (single or multiple medicines) and extract ALL prescribed medications into strictly valid JSON.
+                Listen carefully to the doctor's spoken prescription and extract ONLY explicitly prescribed medications into strictly valid JSON.
+
+                FINAL PRIORITY: SOURCE ACCURACY > CLINICAL SAFETY > MEANING PRESERVATION > GRAMMAR > DOCUMENTATION COMPLETENESS.
 
                 Common Hindi & Kannada clinical phrases to understand accurately:
                 - Hindi timing: subah (morning/am=1), dopahar (afternoon/noon=1), shaam/raat/sone se pehle (night/pm=1), khane ke baad (AF), khane se pehle / khaali pet (BF), din mein do baar (1-0-1), teen baar (1-1-1), ek baar (1-0-0), zaroorat padne par (sos=true), paanch din (5 days), saat din (7 days), ek hafta (7 days), ek mahina (30 days).
                 - Kannada timing: beligge (morning/am=1), madhyahna (afternoon/noon=1), sanje/ratri/malaguva munche (night/pm=1), oota aadmele / oota aada mele (AF), ootada munche / khali hotte (BF), dinakke eradu sala (1-0-1), mooru sala (1-1-1), ondu sala (1-0-0), bekadaga / avashyakate iddaga (sos=true), aidu dina (5 days), elu dina (7 days), ondu vaara (7 days), eradu vaara (14 days), ondu tingalu (30 days).
                 - English abbreviations: OD (1-0-0), BD/BID (1-0-1), TID/TDS (1-1-1), HS (0-0-1), QID (1-1-1), AF (after food), BF (before food), WF (with food), SOS (sos=true).
 
-                CRITICAL RULES:
-                1. Output ALL medicine names, strengths, and instructions in standard ENGLISH (Latin script), even if spoken in Hindi or Kannada.
-                2. Correct obvious phonetic spelling/pronunciation errors ONLY to real Indian/global brand or generic medicines (e.g. "dollo 650" -> "Dolo 650", "agumentin" -> "Augmentin 625", "ceston" -> "Cheston Cold", "meftal" -> "Meftal").
-                3. Do NOT invent or hallucinate medicines that were not spoken. If no medicine is spoken, return "medicines": [].
-                4. Default durationDays to 5 only if no duration was spoken. Default timing to "AF" if not specified (use "Local" for creams, ointments, gels, drops, inhalers).
-                5. Return ONLY this exact JSON object (no markdown, no explanation):
+                STRICT ZERO-ASSUMPTION RULES:
+                1. Output medicine names, strengths, and instructions in English (Latin script), preserving exact spoken meaning.
+                2. Correct spelling ONLY when unambiguous. NEVER guess a medicine from pronunciation alone or replace an unclear term with a similar-sounding/probable drug.
+                3. Do NOT invent or hallucinate medicines that were not spoken. Do NOT include patient-reported history or self-medication as new prescriptions. If no medicine is explicitly prescribed, return "medicines": [].
+                4. Do NOT default or guess missing strength, form, am, noon, pm, timing, durationDays, or instructions. Use null for unstated integers (am, noon, pm, durationDays) and "" for unstated strings (strength, form, timing, instructions).
+                5. If any medicine name, strength, dosage, timing, or instruction is unclear, incomplete, or contradictory, set "needsReview": true and explain clearly in "reviewReason" WITHOUT suggesting a replacement medicine.
+                6. Return ONLY this exact JSON object (no markdown, no explanation):
                 {
-                  "transcript": "brief verbatim summary of what the doctor said",
+                  "transcript": "verbatim English summary of ONLY what the doctor said",
                   "detectedLanguage": "en | hi | kn | mixed",
                   "medicines": [
                     {
-                      "name": "Dolo 650",
-                      "strength": "650mg",
-                      "form": "TABLET",
-                      "am": 1,
-                      "noon": 0,
-                      "pm": 1,
-                      "timing": "AF",
-                      "durationDays": 5,
+                      "name": "",
+                      "strength": "",
+                      "form": "",
+                      "am": null,
+                      "noon": null,
+                      "pm": null,
+                      "timing": "",
+                      "durationDays": null,
                       "sos": false,
-                      "instructions": "Take after food"
+                      "instructions": "",
+                      "needsReview": false,
+                      "reviewReason": ""
                     }
                   ]
                 }
-                Allowed "form" values: TABLET, CAPSULE, SYRUP, CREAM, OINTMENT, GEL, SERUM, DROPS, INHALER, INJECTION.
-                Allowed "timing" values: AF, BF, WF, Local.
-                """.formatted(langNote);
+                Allowed "form" values (only when explicitly stated, else ""): TABLET, CAPSULE, SYRUP, CREAM, OINTMENT, GEL, SERUM, DROPS, INHALER, INJECTION.
+                Allowed "timing" values (only when explicitly stated, else ""): AF, BF, WF, Local.
+                """
+                .formatted(langNote);
     }
 
     private String normalizeMedText(String s) {
-        if (s == null) return "";
+        if (s == null)
+            return "";
         String t = CLEAN_PATTERN.matcher(s.toLowerCase(Locale.ROOT)).replaceAll(" ");
         t = FORM_WORD_PATTERN.matcher(t).replaceAll(" ");
         return t.replaceAll("\\s+", " ").trim();
@@ -464,7 +511,8 @@ public class VoiceRxService {
 
     private int scoreCatalogMatch(String spokenName, String spokenStrength, Medicine candidate) {
         String q = normalizeMedText(spokenName);
-        if (q.isEmpty()) return 0;
+        if (q.isEmpty())
+            return 0;
 
         String cName = normalizeMedText(candidate.getName());
         String cBrand = normalizeMedText(candidate.getBrand());
@@ -484,18 +532,29 @@ public class VoiceRxService {
         if (qTokens.length > 0 && Arrays.stream(qTokens).allMatch(cFull::contains)) {
             return 80 + (!sStr.isEmpty() && cFull.replaceAll("\\s+", "").contains(sStr) ? 10 : 0);
         }
-        if (q.length() >= 4 && cName.contains(q)) return 75;
+        if (q.length() >= 4 && cName.contains(q))
+            return 75;
         return 0;
     }
 
-    private int parseIntSafe(JsonNode node, int fallback) {
-        if (node == null || node.isMissingNode() || node.isNull()) return fallback;
-        if (node.isNumber()) return node.asInt(fallback);
+    private Integer parseOptionalInt(JsonNode node) {
+        if (node == null || node.isMissingNode() || node.isNull())
+            return null;
+        if (node.isNumber())
+            return node.asInt();
+        String s = node.asText("").trim();
+        if (s.isEmpty())
+            return null;
         try {
-            return Integer.parseInt(node.asText("").trim());
+            return Integer.parseInt(s);
         } catch (NumberFormatException e) {
-            return fallback;
+            return null;
         }
+    }
+
+    private Integer parseOptionalDose(JsonNode node) {
+        Integer v = parseOptionalInt(node);
+        return v == null ? null : clampDose(v);
     }
 
     private int clampDose(int v) {
@@ -506,15 +565,21 @@ public class VoiceRxService {
         String base = rawMime != null ? rawMime.split(";")[0].trim().toLowerCase(Locale.ROOT) : "";
         if (base.isEmpty() && filename != null) {
             String f = filename.toLowerCase(Locale.ROOT);
-            if (f.endsWith(".ogg")) base = "audio/ogg";
-            else if (f.endsWith(".mp4") || f.endsWith(".m4a")) base = "audio/mp4";
-            else if (f.endsWith(".mp3")) base = "audio/mpeg";
-            else if (f.endsWith(".wav")) base = "audio/wav";
-            else base = "audio/webm";
+            if (f.endsWith(".ogg"))
+                base = "audio/ogg";
+            else if (f.endsWith(".mp4") || f.endsWith(".m4a"))
+                base = "audio/mp4";
+            else if (f.endsWith(".mp3"))
+                base = "audio/mpeg";
+            else if (f.endsWith(".wav"))
+                base = "audio/wav";
+            else
+                base = "audio/webm";
         }
         return switch (base) {
-            case "audio/webm", "audio/ogg", "audio/mp4", "audio/x-m4a", "audio/mpeg", "audio/wav", "audio/aac", "audio/flac" ->
-                    "audio/x-m4a".equals(base) ? "audio/mp4" : base;
+            case "audio/webm", "audio/ogg", "audio/mp4", "audio/x-m4a", "audio/mpeg", "audio/wav", "audio/aac",
+                    "audio/flac" ->
+                "audio/x-m4a".equals(base) ? "audio/mp4" : base;
             case "video/webm" -> "audio/webm";
             default -> "audio/webm";
         };
@@ -532,14 +597,16 @@ public class VoiceRxService {
         };
     }
 
-    private void writeFormField(ByteArrayOutputStream out, String boundary, String name, String value) throws Exception {
+    private void writeFormField(ByteArrayOutputStream out, String boundary, String name, String value)
+            throws Exception {
         String part = "--" + boundary + "\r\n"
                 + "Content-Disposition: form-data; name=\"" + name + "\"\r\n\r\n"
                 + value + "\r\n";
         out.write(part.getBytes(StandardCharsets.UTF_8));
     }
 
-    private void writeFilePart(ByteArrayOutputStream out, String boundary, String fieldName, String filename, String contentType, byte[] data) throws Exception {
+    private void writeFilePart(ByteArrayOutputStream out, String boundary, String fieldName, String filename,
+            String contentType, byte[] data) throws Exception {
         String header = "--" + boundary + "\r\n"
                 + "Content-Disposition: form-data; name=\"" + fieldName + "\"; filename=\"" + filename + "\"\r\n"
                 + "Content-Type: " + contentType + "\r\n\r\n";
@@ -549,7 +616,8 @@ public class VoiceRxService {
     }
 
     private String extractRemoteError(String body) {
-        if (body == null || body.isBlank()) return "";
+        if (body == null || body.isBlank())
+            return "";
         try {
             JsonNode errNode = objectMapper.readTree(body).path("error");
             String msg = errNode.path("message").asText("").trim();
@@ -574,12 +642,13 @@ public class VoiceRxService {
 
     private record RawParsedMed(
             String name, String strength, String form,
-            int am, int noon, int pm, String timing,
-            int durationDays, boolean sos, String instructions
-    ) {}
+            Integer am, Integer noon, Integer pm, String timing,
+            Integer durationDays, boolean sos, String instructions,
+            boolean needsReview, String reviewReason) {
+    }
 
     private record AiResult(
             String transcript, String detectedLanguage,
-            String provider, String model, List<RawParsedMed> items
-    ) {}
+            String provider, String model, List<RawParsedMed> items) {
+    }
 }
