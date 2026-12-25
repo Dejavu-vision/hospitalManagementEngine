@@ -1,6 +1,8 @@
 package com.curamatrix.hsm.service;
 
 import com.curamatrix.hsm.context.TenantContext;
+import com.curamatrix.hsm.dto.MedicineSearchDto;
+import com.curamatrix.hsm.dto.response.MedicineResolutionResponse.MedicineResolutionResult;
 import com.curamatrix.hsm.dto.response.VoiceRxResponse;
 import com.curamatrix.hsm.dto.response.VoiceRxResponse.VoiceRxMedicineItem;
 import com.curamatrix.hsm.entity.Medicine;
@@ -53,6 +55,7 @@ public class VoiceRxService {
 
     private final PlatformAiKeyService aiKeyService;
     private final MedicineRepository medicineRepository;
+    private final MedicineService medicineService;
     private final ObjectMapper objectMapper;
 
     @Value("${ai.template.openai.base-url:https://api.openai.com/v1}")
@@ -375,55 +378,32 @@ public class VoiceRxService {
         Set<String> seenKeys = new HashSet<>();
 
         for (RawParsedMed raw : rawItems) {
-            Medicine best = null;
-            int bestScore = 0;
+            MedicineResolutionResult resolved = medicineService.resolveSingleForTenant(
+                    raw.name(), raw.strength(), raw.form(), tenantId);
 
-            String core = normalizeMedText(raw.name());
-            String firstToken = Arrays.stream(core.split(" "))
-                    .filter(t -> t.length() >= 2)
-                    .findFirst()
-                    .orElse(raw.name());
+            String status = resolved.getStatus();
+            MedicineSearchDto matchedDto = "MATCHED".equals(status) ? resolved.getMatchedMedicine() : null;
+            boolean matched = matchedDto != null;
 
-            LinkedHashSet<String> queries = new LinkedHashSet<>();
-            queries.add(raw.name());
-            if (!core.isBlank() && !core.equalsIgnoreCase(raw.name()))
-                queries.add(core);
-            if (firstToken.length() >= 2)
-                queries.add(firstToken);
-
-            for (String q : queries) {
-                List<Medicine> candidates = medicineRepository.searchActiveForTenant(q, tenantId,
-                        PageRequest.of(0, 20));
-                for (Medicine cand : candidates) {
-                    int score = scoreCatalogMatch(raw.name(), raw.strength(), cand);
-                    if (score > bestScore) {
-                        bestScore = score;
-                        best = cand;
-                    }
-                }
-                if (bestScore >= 92)
-                    break;
-            }
-
-            boolean matched = best != null && bestScore >= MATCH_THRESHOLD;
-            Long medId = matched ? best.getId() : null;
-            String finalName = matched ? best.getName() : raw.name();
+            Long medId = matched ? matchedDto.getId() : null;
+            String finalName = matched ? matchedDto.getName() : raw.name();
+            String finalBrand = matched ? safeTrim(matchedDto.getBrand()) : "";
+            String finalGeneric = matched ? safeTrim(matchedDto.getGenericName()) : "";
+            String finalComp = matched ? safeTrim(matchedDto.getComposition()) : "";
             String finalStrength = matched
-                    ? (safeTrim(best.getStrength()).isEmpty() ? raw.strength() : best.getStrength().trim())
+                    ? (safeTrim(matchedDto.getStrength()).isEmpty() ? raw.strength() : matchedDto.getStrength().trim())
                     : raw.strength();
             String finalForm = matched
-                    ? (safeTrim(best.getForm()).isEmpty() ? raw.form() : best.getForm().trim().toUpperCase(Locale.ROOT))
+                    ? (safeTrim(matchedDto.getForm()).isEmpty() ? raw.form() : matchedDto.getForm().trim().toUpperCase(Locale.ROOT))
                     : raw.form();
 
-            boolean needsReview = raw.needsReview();
+            boolean needsReview = raw.needsReview() || !matched;
             String reviewReason = raw.reviewReason();
-            if (!matched) {
-                needsReview = true;
-                String matchNote = "Not unambiguously matched in hospital catalogue; verify medicine name";
-                reviewReason = reviewReason.isEmpty() ? matchNote : reviewReason + "; " + matchNote;
+            if (!matched && !safeTrim(resolved.getReason()).isEmpty()) {
+                reviewReason = reviewReason.isEmpty() ? resolved.getReason() : reviewReason + "; " + resolved.getReason();
             }
 
-            String dedupKey = medId != null ? ("ID:" + medId) : ("NM:" + finalName.toLowerCase(Locale.ROOT));
+            String dedupKey = medId != null ? ("ID:" + medId) : ("NM:" + status + ":" + finalName.toLowerCase(Locale.ROOT));
             if (!seenKeys.add(dedupKey))
                 continue;
 
@@ -431,7 +411,12 @@ public class VoiceRxService {
                     .spokenName(raw.name())
                     .medicineId(medId)
                     .custom(!matched)
+                    .matchStatus(status)
+                    .candidates(resolved.getCandidates() != null ? resolved.getCandidates() : List.of())
                     .name(finalName)
+                    .brand(finalBrand)
+                    .genericName(finalGeneric)
+                    .composition(finalComp)
                     .strength(finalStrength)
                     .form(finalForm)
                     .am(raw.am())
@@ -441,7 +426,7 @@ public class VoiceRxService {
                     .durationDays(raw.durationDays())
                     .sos(raw.sos())
                     .instructions(raw.instructions())
-                    .matchScore(bestScore)
+                    .matchScore(matched ? 100 : ("AMBIGUOUS".equals(status) ? 50 : 0))
                     .needsReview(needsReview)
                     .reviewReason(reviewReason)
                     .build());

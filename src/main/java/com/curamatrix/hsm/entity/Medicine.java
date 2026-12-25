@@ -35,6 +35,12 @@ public class Medicine {
     @Column(columnDefinition = "TEXT")
     private String composition;
 
+    /**
+     * Comma-separated approved clinical/dictation aliases (configured by hospital admin).
+     */
+    @Column(name = "aliases", columnDefinition = "TEXT")
+    private String aliases;
+
     @Column(length = 100)
     private String strength;
 

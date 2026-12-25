@@ -33,6 +33,18 @@ public class Prescription {
     @Column(name = "custom_medicine_form", length = 60)
     private String customMedicineForm;
 
+    /**
+     * Original dictated medicine name preserved for audit trail (AI Scribe / Voice Rx).
+     */
+    @Column(name = "dictated_medicine_name", length = 255)
+    private String dictatedMedicineName;
+
+    /**
+     * Explicitly confirmed by the prescribing doctor before finalizing.
+     */
+    @Column(name = "draft_confirmed")
+    private Boolean draftConfirmed;
+
     @Column(nullable = false)
     private String dosage;
 

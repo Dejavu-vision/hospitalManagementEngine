@@ -16,6 +16,8 @@ public class PrescriptionResponse {
     private String medicineStrength;
     private String medicineForm;
     private Boolean isCustom;
+    private String dictatedMedicineName;
+    private Boolean draftConfirmed;
     private String dosage;
     private String frequency;
     private Integer durationDays;

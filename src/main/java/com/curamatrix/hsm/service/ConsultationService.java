@@ -198,16 +198,22 @@ public class ConsultationService {
         List<Prescription> prescriptions = Collections.emptyList();
         if (request.getPrescriptions() != null && !request.getPrescriptions().isEmpty()) {
             Diagnosis savedDiagnosis = diagnosis;
+            Long apptId = appointment.getId();
             prescriptions = request.getPrescriptions().stream()
                     .map(item -> {
                         Medicine medicine = null;
                         String customName = null;
                         String customStrength = null;
                         String customForm = null;
+                        if (Boolean.FALSE.equals(item.getDraftConfirmed())) {
+                            throw new IllegalStateException(
+                                    "Prescription draft item '" + (item.getDictatedMedicineName() != null ? item.getDictatedMedicineName()
+                                            : item.getCustomMedicineName()) + "' must be explicitly confirmed by the doctor before saving.");
+                        }
                         if (item.getMedicineId() != null && item.getMedicineId() > 0) {
-                            medicine = medicineRepository.findById(item.getMedicineId())
+                            medicine = medicineRepository.findActiveByIdForTenant(item.getMedicineId(), tenantId)
                                     .orElseThrow(() -> new ResourceNotFoundException(
-                                            "Medicine", "id", item.getMedicineId()));
+                                            "Active medicine in this hospital's catalogue", "id", item.getMedicineId()));
                         } else if (item.getCustomMedicineName() != null && !item.getCustomMedicineName().isBlank()) {
                             customName = item.getCustomMedicineName().trim();
                             customStrength = item.getCustomMedicineStrength() != null
@@ -220,12 +226,23 @@ public class ConsultationService {
                         } else {
                             throw new IllegalArgumentException("Either medicineId or customMedicineName is required.");
                         }
+                        String dictatedName = item.getDictatedMedicineName() != null && !item.getDictatedMedicineName().isBlank()
+                                ? item.getDictatedMedicineName().trim() : null;
+                        if (dictatedName != null) {
+                            log.info("AUDIT RX_VERIFIED appt={} tenant={} dictated='{}' resolvedId={} resolvedName='{}' confirmed={}",
+                                    apptId, tenantId, dictatedName,
+                                    medicine != null ? medicine.getId() : null,
+                                    medicine != null ? medicine.getName() : customName,
+                                    item.getDraftConfirmed());
+                        }
                         return Prescription.builder()
                                 .diagnosis(savedDiagnosis)
                                 .medicine(medicine)
                                 .customMedicineName(customName)
                                 .customMedicineStrength(customStrength)
                                 .customMedicineForm(customForm)
+                                .dictatedMedicineName(dictatedName)
+                                .draftConfirmed(item.getDraftConfirmed() == null ? Boolean.TRUE : item.getDraftConfirmed())
                                 .dosage(item.getDosage())
                                 .frequency(item.getFrequency())
                                 .durationDays(item.getDurationDays())
@@ -534,6 +551,8 @@ public class ConsultationService {
                 .medicineStrength(med != null ? med.getStrength() : prescription.getCustomMedicineStrength())
                 .medicineForm(med != null ? med.getForm() : prescription.getCustomMedicineForm())
                 .isCustom(med == null)
+                .dictatedMedicineName(prescription.getDictatedMedicineName())
+                .draftConfirmed(prescription.getDraftConfirmed())
                 .dosage(prescription.getDosage())
                 .frequency(prescription.getFrequency())
                 .durationDays(prescription.getDurationDays())

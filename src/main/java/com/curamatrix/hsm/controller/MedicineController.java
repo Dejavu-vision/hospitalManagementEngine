@@ -2,6 +2,8 @@ package com.curamatrix.hsm.controller;
 
 import com.curamatrix.hsm.dto.MedicineSearchDto;
 import com.curamatrix.hsm.dto.request.MedicineRequest;
+import com.curamatrix.hsm.dto.request.MedicineResolutionRequest;
+import com.curamatrix.hsm.dto.response.MedicineResolutionResponse;
 import com.curamatrix.hsm.dto.response.MedicineResponse;
 import com.curamatrix.hsm.dto.response.VoiceRxResponse;
 import com.curamatrix.hsm.entity.MedicineAuditLog;
@@ -64,6 +66,16 @@ public class MedicineController {
                     "message", ex.getMessage() != null ? ex.getMessage() : "Unable to process voice prescription."
             ));
         }
+    }
+
+    @PostMapping("/resolve-dictated")
+    @PreAuthorize("hasAnyRole('DOCTOR', 'ADMIN', 'SUPER_ADMIN')")
+    @Operation(summary = "Resolve Dictated Medicines Against Hospital Catalogue",
+               description = "Strictly matches dictated medicine names against the authenticated hospital's active catalogue using name, brand, generic name, composition, strength, form, and approved aliases. Never guesses; returns AMBIGUOUS with candidates when multiple match.")
+    public ResponseEntity<MedicineResolutionResponse> resolveDictatedMedicines(
+            @RequestBody MedicineResolutionRequest request) {
+        return ResponseEntity.ok(medicineService.resolveDictatedMedicines(
+                request != null ? request.getItems() : List.of()));
     }
 
     @GetMapping("/search")

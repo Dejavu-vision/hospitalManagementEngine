@@ -12,6 +12,7 @@ public class MedicineSearchDto {
     private String genericName;
     private String brand;
     private String composition;
+    private String aliases;
     private String strength;
     private String form;
     private String category;

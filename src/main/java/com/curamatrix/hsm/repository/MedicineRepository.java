@@ -24,6 +24,7 @@ public interface MedicineRepository extends JpaRepository<Medicine, Long> {
             OR LOWER(COALESCE(m.genericName, '')) LIKE LOWER(CONCAT('%', :query, '%'))
             OR LOWER(COALESCE(m.brand, '')) LIKE LOWER(CONCAT('%', :query, '%'))
             OR LOWER(COALESCE(m.composition, '')) LIKE LOWER(CONCAT('%', :query, '%'))
+            OR LOWER(COALESCE(m.aliases, '')) LIKE LOWER(CONCAT('%', :query, '%'))
             OR LOWER(COALESCE(m.manufacturer, '')) LIKE LOWER(CONCAT('%', :query, '%'))
             OR LOWER(COALESCE(m.category, '')) LIKE LOWER(CONCAT('%', :query, '%'))
             OR LOWER(COALESCE(m.strength, '')) LIKE LOWER(CONCAT('%', :query, '%'))
@@ -33,7 +34,8 @@ public interface MedicineRepository extends JpaRepository<Medicine, Long> {
                 WHEN LOWER(m.name) LIKE LOWER(CONCAT(:query, '%')) THEN 1
                 WHEN LOWER(COALESCE(m.genericName, '')) LIKE LOWER(CONCAT(:query, '%')) THEN 2
                 WHEN LOWER(COALESCE(m.brand, '')) LIKE LOWER(CONCAT(:query, '%')) THEN 3
-                ELSE 4
+                WHEN LOWER(COALESCE(m.aliases, '')) LIKE LOWER(CONCAT('%', :query, '%')) THEN 4
+                ELSE 5
             END,
             (SELECT COUNT(p.id) FROM Prescription p WHERE p.medicine = m AND p.diagnosis.tenantId = :tenantId) DESC,
             m.name ASC
@@ -63,6 +65,7 @@ public interface MedicineRepository extends JpaRepository<Medicine, Long> {
             LOWER(COALESCE(m.genericName, '')) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')) OR
             LOWER(COALESCE(m.brand, '')) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')) OR
             LOWER(COALESCE(m.composition, '')) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')) OR
+            LOWER(COALESCE(m.aliases, '')) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')) OR
             LOWER(COALESCE(m.manufacturer, '')) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')) OR
             LOWER(COALESCE(m.strength, '')) LIKE LOWER(CONCAT('%', CAST(:search AS string), '%')))
         ORDER BY m.name ASC, m.strength ASC
@@ -87,6 +90,9 @@ public interface MedicineRepository extends JpaRepository<Medicine, Long> {
 
     @Query("SELECT m FROM Medicine m WHERE m.id = :id AND (m.tenantId = :tenantId OR m.tenantId IS NULL)")
     Optional<Medicine> findByIdForTenant(@Param("id") Long id, @Param("tenantId") Long tenantId);
+
+    @Query("SELECT m FROM Medicine m WHERE m.id = :id AND m.isActive = true AND (m.tenantId = :tenantId OR m.tenantId IS NULL)")
+    Optional<Medicine> findActiveByIdForTenant(@Param("id") Long id, @Param("tenantId") Long tenantId);
 
     // Legacy methods kept for backward compatibility
     @Query("""

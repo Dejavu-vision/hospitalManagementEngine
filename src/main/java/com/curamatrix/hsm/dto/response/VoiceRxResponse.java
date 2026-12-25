@@ -1,5 +1,6 @@
 package com.curamatrix.hsm.dto.response;
 
+import com.curamatrix.hsm.dto.MedicineSearchDto;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -27,7 +28,13 @@ public class VoiceRxResponse {
         private String spokenName;
         private Long medicineId;
         private boolean custom;
+        /** MATCHED | AMBIGUOUS | NOT_FOUND */
+        private String matchStatus;
+        private List<MedicineSearchDto> candidates;
         private String name;
+        private String brand;
+        private String genericName;
+        private String composition;
         private String strength;
         private String form;
         private Integer am;

@@ -16,6 +16,16 @@ public class PrescriptionItemRequest {
     private String customMedicineStrength;
     private String customMedicineForm;
 
+    /**
+     * Original dictated medicine name (AI Scribe / Voice Rx) preserved for audit.
+     */
+    private String dictatedMedicineName;
+
+    /**
+     * Whether the prescribing doctor explicitly confirmed this item (true by default for manual entry).
+     */
+    private Boolean draftConfirmed;
+
     @NotBlank(message = "Dosage is required")
     private String dosage;
 

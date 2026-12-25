@@ -20,6 +20,9 @@ public class MedicineRequest {
     @Size(max = 1000, message = "Composition must not exceed 1000 characters")
     private String composition;
 
+    @Size(max = 1000, message = "Aliases must not exceed 1000 characters")
+    private String aliases;
+
     @Size(max = 100, message = "Strength must not exceed 100 characters")
     private String strength;
 
