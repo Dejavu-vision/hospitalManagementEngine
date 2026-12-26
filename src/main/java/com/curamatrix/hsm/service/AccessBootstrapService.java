@@ -76,9 +76,10 @@ public class AccessBootstrapService {
 
     private void seedRolePages() {
         Map<String, UiPage> pageMap = uiPageRepository.findAll().stream()
-                .collect(Collectors.toMap(UiPage::getPageKey, p -> p));
+                .filter(p -> Boolean.TRUE.equals(p.getIsActive()))
+                .collect(Collectors.toMap(UiPage::getPageKey, p -> p, (existing, ignored) -> existing));
 
-        // Hospital Admin gets all hospital operational, clinical-view, lab, and admin pages
+        // Hospital Admin gets all active hospital operational, clinical-view, lab, and admin pages
         assignRolePages(RoleName.ROLE_ADMIN, pageMap.keySet(), pageMap);
 
         // Doctor gets doctor pages
@@ -101,7 +102,7 @@ public class AccessBootstrapService {
         assignRolePages(RoleName.ROLE_NURSE, Set.of("RECEPTIONIST_PATIENTS"), pageMap);
         assignRolePages(RoleName.ROLE_PHARMACIST, Set.of("RECEPTIONIST_PATIENTS"), pageMap);
 
-        // Super Admin gets everything
+        // Super Admin gets everything active
         assignRolePages(RoleName.ROLE_SUPER_ADMIN, pageMap.keySet(), pageMap);
     }
 
@@ -109,14 +110,17 @@ public class AccessBootstrapService {
         Role role = roleRepository.findByName(roleName).orElse(null);
         if (role == null) return;
 
-        List<String> existingKeys = rolePageRepository.findActivePageKeysByRoleId(role.getId());
-        Set<String> existingSet = Set.copyOf(existingKeys);
+        // Load ALL existing role_pages rows (including inactive pages) to avoid uk_role_page violations.
+        Set<Long> existingPageIds = rolePageRepository.findByRoleId(role.getId()).stream()
+                .map(rp -> rp.getPage().getId())
+                .collect(Collectors.toSet());
 
         for (String key : pageKeys) {
-            if (!existingSet.contains(key) && pageMap.containsKey(key)) {
+            UiPage page = pageMap.get(key);
+            if (page != null && existingPageIds.add(page.getId())) {
                 rolePageRepository.save(RolePage.builder()
                         .role(role)
-                        .page(pageMap.get(key))
+                        .page(page)
                         .build());
             }
         }
