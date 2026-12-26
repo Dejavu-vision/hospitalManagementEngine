@@ -32,7 +32,7 @@ public class PatientController {
     private final PatientService patientService;
 
     @PostMapping
-    @PreAuthorize("hasRole('RECEPTIONIST')")
+    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'ADMIN')")
     public ResponseEntity<PatientResponse> registerPatient(@Valid @RequestBody PatientRequest request) {
         log.info("Registering new patient: {} {}", request.getFirstName(), request.getLastName());
         PatientResponse response = patientService.registerPatient(request);
@@ -40,13 +40,13 @@ public class PatientController {
     }
 
     @PostMapping("/check-duplicate")
-    @PreAuthorize("hasRole('RECEPTIONIST')")
+    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'ADMIN')")
     public ResponseEntity<com.curamatrix.hsm.dto.response.DuplicateCheckResponse> checkDuplicate(@RequestBody PatientRequest request) {
         return ResponseEntity.ok(patientService.checkDuplicate(request));
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'DOCTOR')")
+    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'DOCTOR', 'ADMIN')")
     public ResponseEntity<Page<PatientResponse>> searchPatients(
             @RequestParam(required = false) String search,
             @RequestParam(required = false) String gender,
@@ -65,14 +65,14 @@ public class PatientController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'DOCTOR')")
+    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'DOCTOR', 'ADMIN')")
     public ResponseEntity<PatientResponse> getPatientById(@PathVariable Long id) {
         PatientResponse response = patientService.getPatientById(id);
         return ResponseEntity.ok(response);
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasRole('RECEPTIONIST')")
+    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'ADMIN')")
     public ResponseEntity<PatientResponse> updatePatient(
             @PathVariable Long id,
             @Valid @RequestBody PatientRequest request) {
@@ -82,21 +82,21 @@ public class PatientController {
     }
 
     @PutMapping("/{id}/checkin")
-    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'DOCTOR')")
+    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'DOCTOR', 'ADMIN')")
     public ResponseEntity<PatientResponse> checkInPatient(@PathVariable Long id) {
         log.info("Checking in patient: {}", id);
         return ResponseEntity.ok(patientService.checkInPatient(id));
     }
 
     @PutMapping("/{id}/checkout")
-    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'DOCTOR')")
+    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'DOCTOR', 'ADMIN')")
     public ResponseEntity<PatientResponse> checkOutPatient(@PathVariable Long id) {
         log.info("Checking out patient: {}", id);
         return ResponseEntity.ok(patientService.checkOutPatient(id));
     }
 
     @GetMapping("/{id}/history")
-    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'DOCTOR')")
+    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'DOCTOR', 'ADMIN')")
     public ResponseEntity<PatientVisitHistoryResponse> getVisitHistory(@PathVariable Long id) {
         return ResponseEntity.ok(patientService.getVisitHistory(id));
     }

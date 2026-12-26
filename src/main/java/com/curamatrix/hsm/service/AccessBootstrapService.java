@@ -78,11 +78,8 @@ public class AccessBootstrapService {
         Map<String, UiPage> pageMap = uiPageRepository.findAll().stream()
                 .collect(Collectors.toMap(UiPage::getPageKey, p -> p));
 
-        // Admin gets all admin + lab config pages
-        assignRolePages(RoleName.ROLE_ADMIN, Set.of(
-                "ADMIN_DASHBOARD", "ADMIN_USERS", "ADMIN_ROLES", "ADMIN_PAGES",
-                "ADMIN_SETTINGS", "LAB_SERVICES", "LAB_CATALOG", "LAB_CATEGORIES", "LAB_TEMPLATE_BUILDER"
-        ), pageMap);
+        // Hospital Admin gets all hospital operational, clinical-view, lab, and admin pages
+        assignRolePages(RoleName.ROLE_ADMIN, pageMap.keySet(), pageMap);
 
         // Doctor gets doctor pages
         assignRolePages(RoleName.ROLE_DOCTOR, Set.of(

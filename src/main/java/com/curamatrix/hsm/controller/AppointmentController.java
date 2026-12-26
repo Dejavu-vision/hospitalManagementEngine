@@ -33,7 +33,7 @@ public class AppointmentController {
     private final AppointmentService appointmentService;
 
     @PostMapping
-    @PreAuthorize("hasRole('RECEPTIONIST')")
+    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'ADMIN')")
     public ResponseEntity<AppointmentResponse> bookAppointment(@Valid @RequestBody AppointmentRequest request) {
         log.info("Booking appointment for patient: {}", request.getPatientId());
         AppointmentResponse response = appointmentService.bookAppointment(request);
@@ -41,7 +41,7 @@ public class AppointmentController {
     }
 
     @PostMapping("/walk-in")
-    @PreAuthorize("hasRole('RECEPTIONIST')")
+    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'ADMIN')")
     public ResponseEntity<AppointmentResponse> createWalkIn(@Valid @RequestBody WalkInRequest request) {
         log.info("Creating walk-in appointment for patient: {}", request.getPatientId());
         AppointmentResponse response = appointmentService.createWalkIn(request);
@@ -73,7 +73,7 @@ public class AppointmentController {
     }
 
     @GetMapping("/doctor/{doctorId}/slots")
-    @PreAuthorize("hasRole('RECEPTIONIST')")
+    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'ADMIN')")
     public ResponseEntity<SlotResponse> getAvailableSlots(
             @PathVariable Long doctorId,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
@@ -82,14 +82,14 @@ public class AppointmentController {
     }
 
     @GetMapping("/doctor/{doctorId}/today")
-    @PreAuthorize("hasRole('DOCTOR')")
+    @PreAuthorize("hasAnyRole('DOCTOR', 'ADMIN')")
     public ResponseEntity<List<AppointmentResponse>> getTodayQueue(@PathVariable Long doctorId) {
         List<AppointmentResponse> queue = appointmentService.getTodayQueue(doctorId);
         return ResponseEntity.ok(queue);
     }
 
     @PutMapping("/{id}/status")
-    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'DOCTOR')")
+    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'DOCTOR', 'ADMIN')")
     public ResponseEntity<AppointmentResponse> updateStatus(
             @PathVariable Long id,
             @RequestParam AppointmentStatus status,
@@ -100,7 +100,7 @@ public class AppointmentController {
     }
 
     @PostMapping("/{id}/recall")
-    @PreAuthorize("hasRole('RECEPTIONIST')")
+    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'ADMIN')")
     public ResponseEntity<AppointmentResponse> recallToken(@PathVariable Long id) {
         log.info("Recalling token for appointment: {}", id);
         AppointmentResponse response = appointmentService.recallToken(id);
@@ -108,7 +108,7 @@ public class AppointmentController {
     }
 
     @PostMapping("/{id}/hold")
-    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'DOCTOR')")
+    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'DOCTOR', 'ADMIN')")
     public ResponseEntity<AppointmentResponse> holdAppointment(@PathVariable Long id) {
         log.info("Holding appointment: {}", id);
         AppointmentResponse response = appointmentService.holdAppointment(id);
@@ -116,7 +116,7 @@ public class AppointmentController {
     }
 
     @PostMapping("/{id}/resume")
-    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'DOCTOR')")
+    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'DOCTOR', 'ADMIN')")
     public ResponseEntity<AppointmentResponse> resumeAppointment(@PathVariable Long id) {
         log.info("Resuming appointment: {}", id);
         AppointmentResponse response = appointmentService.resumeAppointment(id);
@@ -124,7 +124,7 @@ public class AppointmentController {
     }
 
     @PutMapping("/{id}/reassign")
-    @PreAuthorize("hasRole('RECEPTIONIST')")
+    @PreAuthorize("hasAnyRole('RECEPTIONIST', 'ADMIN')")
     public ResponseEntity<AppointmentResponse> reassignDoctor(
             @PathVariable Long id,
             @RequestParam Long newDoctorId,
