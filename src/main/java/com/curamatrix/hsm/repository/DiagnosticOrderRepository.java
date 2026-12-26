@@ -33,4 +33,5 @@ public interface DiagnosticOrderRepository extends JpaRepository<DiagnosticOrder
                                        @Param("ipdAdmissionId") Long ipdAdmissionId);
 
     long countByTenantId(Long tenantId);
+    boolean existsByServiceIdAndTenantId(Long serviceId, Long tenantId);
 }

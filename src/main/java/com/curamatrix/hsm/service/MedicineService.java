@@ -242,6 +242,30 @@ public class MedicineService {
         return medicineMapper.toResponse(med);
     }
 
+    @Transactional
+    public void deleteMedicine(Long id) {
+        Long tenantId = requireTenantId();
+        Medicine med = medicineRepository.findByIdForTenant(id, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Medicine", "id", id));
+
+        if (med.getTenantId() == null) {
+            throw new IllegalStateException(
+                    "Cannot delete shared global medicine '" + med.getName() + "'. Please deactivate it instead.");
+        }
+        if (!med.getTenantId().equals(tenantId)) {
+            throw new AccessDeniedException("You cannot delete a medicine belonging to another hospital.");
+        }
+        String name = med.getName();
+        try {
+            medicineRepository.delete(med);
+            medicineRepository.flush();
+            writeAudit(tenantId, id, name, "DELETE", "Deleted medicine: " + name);
+        } catch (org.springframework.dao.DataIntegrityViolationException ex) {
+            throw new IllegalStateException(
+                    "Cannot delete '" + name + "' because it is referenced in existing prescriptions. Please deactivate it instead.");
+        }
+    }
+
     // ─── Bulk Excel / CSV Import ─────────────────────────────────────────────
 
     @Transactional

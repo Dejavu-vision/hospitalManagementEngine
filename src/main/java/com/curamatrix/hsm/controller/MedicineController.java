@@ -122,6 +122,14 @@ public class MedicineController {
         return ResponseEntity.ok(medicineService.setMedicineActive(id, active));
     }
 
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
+    @Operation(summary = "Permanently delete a hospital medicine if not referenced in prescriptions")
+    public ResponseEntity<Void> deleteMedicine(@PathVariable Long id) {
+        medicineService.deleteMedicine(id);
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/bulk")
     @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
     @Operation(summary = "Bulk Import Medicines", description = "Imports up to 1,000 medicines with duplicate detection, validation, and audit logging.")

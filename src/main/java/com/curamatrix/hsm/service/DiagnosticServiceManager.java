@@ -479,6 +479,63 @@ public class DiagnosticServiceManager {
     }
 
     @Transactional
+    public void deleteService(Long id) {
+        Long tenantId = requireTenantId();
+        DiagnosticService svc = serviceRepo.findByIdAndTenantId(id, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("DiagnosticService", "id", id));
+        if (orderRepo.existsByServiceIdAndTenantId(id, tenantId)) {
+            throw new IllegalStateException(
+                    "Cannot delete '" + svc.getName() + "' because it is referenced in existing orders. Please deactivate it instead.");
+        }
+        try {
+            serviceRepo.delete(svc);
+            serviceRepo.flush();
+            audit(tenantId, "SERVICE", id, "SERVICE_DELETE",
+                    "Deleted diagnostic service " + svc.getName() + " (" + svc.getCode() + ")");
+        } catch (org.springframework.dao.DataIntegrityViolationException ex) {
+            throw new IllegalStateException(
+                    "Cannot delete '" + svc.getName() + "' because it is referenced in existing records. Please deactivate it instead.");
+        }
+    }
+
+    @Transactional
+    public Map<String, Object> bulkDeleteServices(List<Long> ids) {
+        Long tenantId = requireTenantId();
+        if (ids == null || ids.isEmpty()) {
+            throw new IllegalArgumentException("At least one service ID is required.");
+        }
+        int deleted = 0;
+        List<String> skipped = new ArrayList<>();
+        for (Long id : ids) {
+            if (id == null) continue;
+            Optional<DiagnosticService> opt = serviceRepo.findByIdAndTenantId(id, tenantId);
+            if (opt.isEmpty()) continue;
+            DiagnosticService svc = opt.get();
+            if (orderRepo.existsByServiceIdAndTenantId(id, tenantId)) {
+                skipped.add(svc.getName());
+                continue;
+            }
+            try {
+                serviceRepo.delete(svc);
+                serviceRepo.flush();
+                deleted++;
+            } catch (org.springframework.dao.DataIntegrityViolationException ex) {
+                skipped.add(svc.getName());
+            }
+        }
+        if (deleted > 0) {
+            audit(tenantId, "CATALOGUE", null, "BULK_DELETE",
+                    "Bulk deleted " + deleted + " diagnostic service(s)."
+                            + (!skipped.isEmpty() ? " Skipped (in use): " + skipped.size() : ""));
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("deleted", deleted);
+        out.put("skipped", skipped.size());
+        out.put("skippedNames", skipped);
+        return out;
+    }
+
+    @Transactional
     public Map<String, Object> bulkUpdateServices(Map<String, Object> req) {
         Long tenantId = requireTenantId();
         @SuppressWarnings("unchecked")

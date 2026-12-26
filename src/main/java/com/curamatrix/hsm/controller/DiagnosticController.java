@@ -101,6 +101,27 @@ public class DiagnosticController {
         return ResponseEntity.ok(diagnosticService.bulkSetServiceActive(ids, active));
     }
 
+    @DeleteMapping("/services/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
+    @Operation(summary = "Permanently delete a diagnostic service if not referenced in orders")
+    public ResponseEntity<Void> deleteService(@PathVariable Long id) {
+        diagnosticService.deleteService(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/services/bulk-delete")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
+    @Operation(summary = "Bulk delete unreferenced diagnostic services")
+    public ResponseEntity<Map<String, Object>> bulkDeleteServices(@RequestBody Map<String, Object> req) {
+        @SuppressWarnings("unchecked")
+        List<Object> rawIds = req.get("ids") instanceof List<?> l ? (List<Object>) l : List.of();
+        List<Long> ids = rawIds.stream()
+                .filter(v -> v != null && !String.valueOf(v).isBlank())
+                .map(v -> Long.parseLong(String.valueOf(v).trim()))
+                .toList();
+        return ResponseEntity.ok(diagnosticService.bulkDeleteServices(ids));
+    }
+
     @PatchMapping("/services/bulk-update")
     @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
     @Operation(summary = "Bulk edit price, status, category, TAT, DICOM, and instructions for diagnostic services")
