@@ -129,9 +129,7 @@ public class TenantManagementService {
     }
 
     public List<TenantResponse> getAllTenants() {
-        return tenantRepository.findAll().stream()
-                .map(this::mapToResponse)
-                .collect(Collectors.toList());
+        return mapListToResponse(tenantRepository.findAll());
     }
 
     public TenantResponse getTenantById(Long id) {
@@ -296,7 +294,8 @@ public class TenantManagementService {
         } else {
             page = tenantRepository.findAll(pageable);
         }
-        return page.map(this::mapToResponse);
+        List<TenantResponse> mapped = mapListToResponse(page.getContent());
+        return new org.springframework.data.domain.PageImpl<>(mapped, pageable, page.getTotalElements());
     }
 
     @Transactional
@@ -428,9 +427,50 @@ public class TenantManagementService {
         log.info("Admin password reset for tenant: {}, admin email: {}", tenantId, adminUser.getEmail());
     }
 
+    private List<TenantResponse> mapListToResponse(List<Tenant> tenants) {
+        if (tenants == null || tenants.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<Long> tenantIds = tenants.stream().map(Tenant::getId).filter(Objects::nonNull).toList();
+        Map<Long, Long> userCounts = new HashMap<>();
+        Map<Long, Long> patientCounts = new HashMap<>();
+        if (!tenantIds.isEmpty()) {
+            for (Object[] row : userRepository.countUsersByTenantIds(tenantIds)) {
+                if (row[0] instanceof Long id && row[1] instanceof Number cnt) {
+                    userCounts.put(id, cnt.longValue());
+                }
+            }
+            for (Object[] row : patientRepository.countPatientsByTenantIds(tenantIds)) {
+                if (row[0] instanceof Long id && row[1] instanceof Number cnt) {
+                    patientCounts.put(id, cnt.longValue());
+                }
+            }
+        }
+        return tenants.stream()
+                .map(t -> mapToResponse(
+                        t,
+                        userCounts.getOrDefault(t.getId(), 0L),
+                        patientCounts.getOrDefault(t.getId(), 0L),
+                        false))
+                .collect(Collectors.toList());
+    }
+
     private TenantResponse mapToResponse(Tenant tenant) {
         long userCount = userRepository.countByTenantId(tenant.getId());
         long patientCount = patientRepository.countByTenantId(tenant.getId());
+        return mapToResponse(tenant, userCount, patientCount, true);
+    }
+
+    private TenantResponse mapToResponse(Tenant tenant, long userCount, long patientCount, boolean includeInlineImages) {
+        String rawLogo = tenant.getLogo();
+        String rawSignature = tenant.getSignature();
+        boolean hasLogo = rawLogo != null && !rawLogo.isBlank();
+        boolean hasSignature = rawSignature != null && !rawSignature.isBlank();
+
+        // Keep list responses fast and small by omitting large base64 data URIs.
+        // External/relative image URLs stay inline; full images are returned by GET /{id}.
+        String responseLogo = (includeInlineImages || isLightweightImageUrl(rawLogo)) ? rawLogo : null;
+        String responseSignature = (includeInlineImages || isLightweightImageUrl(rawSignature)) ? rawSignature : null;
 
         return TenantResponse.builder()
                 .id(tenant.getId())
@@ -448,12 +488,23 @@ public class TenantManagementService {
                 .contactEmail(tenant.getContactEmail())
                 .contactPhone(tenant.getContactPhone())
                 .address(tenant.getAddress())
-                .logo(tenant.getLogo())
-                .signature(tenant.getSignature())
+                .logo(responseLogo)
+                .signature(responseSignature)
+                .hasLogo(hasLogo)
+                .hasSignature(hasSignature)
                 .settings(tenant.getSettings())
                 .createdAt(tenant.getCreatedAt())
                 .currentUsers((int) userCount)
                 .currentPatients((int) patientCount)
                 .build();
+    }
+
+    private static boolean isLightweightImageUrl(String value) {
+        if (value == null || value.isBlank()) {
+            return false;
+        }
+        String trimmed = value.trim().toLowerCase(Locale.ROOT);
+        return (trimmed.startsWith("http://") || trimmed.startsWith("https://") || trimmed.startsWith("/"))
+                && trimmed.length() <= 1024;
     }
 }

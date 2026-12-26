@@ -16,6 +16,9 @@ public interface PatientRepository extends JpaRepository<Patient, Long> {
 
     long countByTenantId(Long tenantId);
 
+    @Query("SELECT p.tenantId, COUNT(p) FROM Patient p WHERE p.tenantId IN :tenantIds GROUP BY p.tenantId")
+    java.util.List<Object[]> countPatientsByTenantIds(@Param("tenantIds") java.util.Collection<Long> tenantIds);
+
     long countByTenantIdAndRegisteredAtGreaterThanEqual(Long tenantId, java.time.LocalDateTime start);
 
     @Query("SELECT YEAR(p.registeredAt), MONTH(p.registeredAt), COUNT(p) " +

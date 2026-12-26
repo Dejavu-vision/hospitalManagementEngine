@@ -8,12 +8,12 @@ spring:
     password: ${SPRING_DATASOURCE_PASSWORD:Curamatrix99}
     driver-class-name: org.postgresql.Driver
     hikari:
-      connection-timeout: 60000
-      maximum-pool-size: 5
-      minimum-idle: 1
+      connection-timeout: 15000
+      maximum-pool-size: 15
+      minimum-idle: 2
       max-lifetime: 1800000
       keepalive-time: 30000
-      leak-detection-threshold: 0
+      leak-detection-threshold: 30000
 
   jpa:
     open-in-view: false

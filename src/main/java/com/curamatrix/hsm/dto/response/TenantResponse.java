@@ -30,6 +30,8 @@ public class TenantResponse {
     private String address;
     private String logo;
     private String signature;
+    private Boolean hasLogo;
+    private Boolean hasSignature;
     private String wakeWord;
     private LocalDateTime createdAt;
     

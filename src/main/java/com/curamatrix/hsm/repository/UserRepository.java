@@ -13,4 +13,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
     boolean existsByEmployeeIdAndTenantId(String employeeId, Long tenantId);
     java.util.List<User> findAllByTenantId(Long tenantId);
     long countByTenantId(Long tenantId);
+
+    @org.springframework.data.jpa.repository.Query(
+            "SELECT u.tenantId, COUNT(u) FROM User u WHERE u.tenantId IN :tenantIds GROUP BY u.tenantId")
+    java.util.List<Object[]> countUsersByTenantIds(
+            @org.springframework.data.repository.query.Param("tenantIds") java.util.Collection<Long> tenantIds);
 }
