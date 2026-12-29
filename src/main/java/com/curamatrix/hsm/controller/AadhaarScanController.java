@@ -65,11 +65,11 @@ public class AadhaarScanController {
             Long tenantId = TenantContext.getTenantId();
             String username = auth != null ? auth.getName() : null;
             AadhaarScanSessionResponse res = sessionService.createSession(tenantId, username, consentGiven);
-            return ResponseEntity.status(HttpStatus.CREATED).body(res);
+            return ResponseEntity.status(HttpStatus.CREATED).headers(noStoreHeaders()).body(res);
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+            return ResponseEntity.badRequest().headers(noStoreHeaders()).body(Map.of("message", e.getMessage()));
         } catch (IllegalStateException e) {
-            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(Map.of("message", e.getMessage()));
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).headers(noStoreHeaders()).body(Map.of("message", e.getMessage()));
         }
     }
 
@@ -79,11 +79,11 @@ public class AadhaarScanController {
         try {
             Long tenantId = TenantContext.getTenantId();
             String username = auth != null ? auth.getName() : null;
-            return ResponseEntity.ok(sessionService.getDesktopStatus(token, tenantId, username));
+            return ResponseEntity.ok().headers(noStoreHeaders()).body(sessionService.getDesktopStatus(token, tenantId, username));
         } catch (SecurityException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", e.getMessage()));
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).headers(noStoreHeaders()).body(Map.of("message", e.getMessage()));
         } catch (IllegalStateException | IllegalArgumentException e) {
-            return ResponseEntity.status(HttpStatus.GONE).body(Map.of("message", e.getMessage()));
+            return ResponseEntity.status(HttpStatus.GONE).headers(noStoreHeaders()).body(Map.of("message", e.getMessage()));
         }
     }
 
@@ -95,9 +95,9 @@ public class AadhaarScanController {
             String username = auth != null ? auth.getName() : null;
             return ResponseEntity.ok().headers(noStoreHeaders()).body(sessionService.consumeDesktopResult(token, tenantId, username));
         } catch (SecurityException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", e.getMessage()));
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).headers(noStoreHeaders()).body(Map.of("message", e.getMessage()));
         } catch (IllegalStateException | IllegalArgumentException e) {
-            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", e.getMessage()));
+            return ResponseEntity.status(HttpStatus.CONFLICT).headers(noStoreHeaders()).body(Map.of("message", e.getMessage()));
         }
     }
 
@@ -107,9 +107,9 @@ public class AadhaarScanController {
         try {
             sessionService.cancelSession(token, TenantContext.getTenantId(), auth != null ? auth.getName() : null);
         } catch (SecurityException ignored) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).headers(noStoreHeaders()).build();
         }
-        return ResponseEntity.noContent().build();
+        return ResponseEntity.noContent().headers(noStoreHeaders()).build();
     }
 
     @PostMapping("/extract-qr")
