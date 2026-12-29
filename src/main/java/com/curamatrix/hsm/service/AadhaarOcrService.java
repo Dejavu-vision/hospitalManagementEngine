@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.net.URI;
@@ -60,16 +61,31 @@ public class AadhaarOcrService {
     private final PlatformAiKeyService aiKeyService;
     private final ObjectMapper objectMapper;
 
+    /**
+     * Disabled by default so no Aadhaar card image ever leaves the server to an external AI API
+     * unless explicitly enabled by deployment configuration (AADHAAR_OCR_EXTERNAL_ENABLED=true).
+     */
+    @Value("${aadhaar.ocr.external-enabled:false}")
+    private boolean externalOcrEnabled;
+
     private final HttpClient httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
             .build();
 
+    public boolean isExternalOcrEnabled() {
+        return externalOcrEnabled;
+    }
+
     public boolean isOcrConfigured() {
+        if (!externalOcrEnabled) return false;
         return !safe(aiKeyService.getGeminiApiKey()).isEmpty()
                 || !safe(aiKeyService.getOpenaiApiKey()).isEmpty();
     }
 
     public AadhaarExtractedData extractFromImage(byte[] imageBytes, String contentType) {
+        if (!externalOcrEnabled) {
+            throw new IllegalStateException("OCR_DISABLED: External cloud OCR is disabled by security policy so Aadhaar images never leave the server. Please scan the Aadhaar Secure QR code (processed 100% locally) or enter details manually.");
+        }
         if (imageBytes == null || imageBytes.length == 0) {
             throw new IllegalArgumentException("Image file is empty.");
         }

@@ -8,6 +8,8 @@ import com.curamatrix.hsm.service.AadhaarScanSessionService;
 import com.curamatrix.hsm.service.AadhaarSecureQrDecoder;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -34,13 +36,25 @@ public class AadhaarScanController {
     private final AadhaarSecureQrDecoder qrDecoder;
     private final AadhaarOcrService ocrService;
 
+    private static final int MAX_QR_PAYLOAD_CHARS = 32_768;
+
+    private HttpHeaders noStoreHeaders() {
+        HttpHeaders h = new HttpHeaders();
+        h.setCacheControl(CacheControl.noStore().mustRevalidate());
+        h.setPragma("no-cache");
+        h.set("X-Content-Type-Options", "nosniff");
+        h.set("Referrer-Policy", "no-referrer");
+        return h;
+    }
+
     @GetMapping("/capabilities")
     @PreAuthorize("hasAnyRole('RECEPTIONIST', 'ADMIN', 'SUPER_ADMIN')")
     public ResponseEntity<Map<String, Object>> getCapabilities() {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("uidaiCertConfigured", qrDecoder.isCertificateConfigured());
+        map.put("ocrExternalEnabled", ocrService.isExternalOcrEnabled());
         map.put("ocrConfigured", ocrService.isOcrConfigured());
-        return ResponseEntity.ok(map);
+        return ResponseEntity.ok().headers(noStoreHeaders()).body(map);
     }
 
     @PostMapping("/sessions")
@@ -79,7 +93,7 @@ public class AadhaarScanController {
         try {
             Long tenantId = TenantContext.getTenantId();
             String username = auth != null ? auth.getName() : null;
-            return ResponseEntity.ok(sessionService.consumeDesktopResult(token, tenantId, username));
+            return ResponseEntity.ok().headers(noStoreHeaders()).body(sessionService.consumeDesktopResult(token, tenantId, username));
         } catch (SecurityException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", e.getMessage()));
         } catch (IllegalStateException | IllegalArgumentException e) {
@@ -106,8 +120,12 @@ public class AadhaarScanController {
                 return ResponseEntity.badRequest().body(Map.of("message", "Patient consent is required before Aadhaar processing."));
             }
             String payload = body.get("payload") instanceof String s ? s : "";
+            if (payload.length() > MAX_QR_PAYLOAD_CHARS) {
+                return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).headers(noStoreHeaders())
+                        .body(Map.of("message", "QR payload exceeds safe maximum size."));
+            }
             AadhaarExtractedData data = qrDecoder.decodeAndVerify(payload);
-            return ResponseEntity.ok(data);
+            return ResponseEntity.ok().headers(noStoreHeaders()).body(data);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         }
@@ -130,8 +148,10 @@ public class AadhaarScanController {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         } catch (IllegalStateException e) {
             String msg = e.getMessage() != null ? e.getMessage() : "OCR processing failed.";
-            HttpStatus status = msg.startsWith("OCR_NOT_CONFIGURED") ? HttpStatus.SERVICE_UNAVAILABLE : HttpStatus.BAD_GATEWAY;
-            return ResponseEntity.status(status).body(Map.of("message", msg, "code", msg.startsWith("OCR_NOT_CONFIGURED") ? "OCR_NOT_CONFIGURED" : "OCR_ERROR"));
+            boolean isPolicy = msg.startsWith("OCR_NOT_CONFIGURED") || msg.startsWith("OCR_DISABLED");
+            HttpStatus status = isPolicy ? HttpStatus.SERVICE_UNAVAILABLE : HttpStatus.BAD_GATEWAY;
+            String code = msg.startsWith("OCR_DISABLED") ? "OCR_DISABLED" : (msg.startsWith("OCR_NOT_CONFIGURED") ? "OCR_NOT_CONFIGURED" : "OCR_ERROR");
+            return ResponseEntity.status(status).headers(noStoreHeaders()).body(Map.of("message", msg, "code", code));
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("message", "Failed to read uploaded document."));
         } finally {
