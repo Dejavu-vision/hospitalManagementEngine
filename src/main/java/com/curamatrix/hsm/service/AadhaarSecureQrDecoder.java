@@ -171,17 +171,39 @@ public class AadhaarSecureQrDecoder {
             }
 
             // Parse delimiter (0xFF = -1 signed byte) fields per UIDAI Secure QR spec.
-            // V2/V3/V4 start with "V2"/"V3"/"V4" (or numeric email/mobile indicator in V1).
-            List<String> fields = splitByDelimiter(signedData, (byte) 0xFF, 20);
-            int offset = 0;
-            String first = fields.isEmpty() ? "" : fields.get(0);
-            if (first.matches("^V\\d+$")) {
-                // V2/V3/V4 header: [0]=version, [1]=emailMobileIndicator, [2]=referenceId (DISCARD!), [3]=name...
-                offset = 2;
-            } else {
-                // V1 header: [0]=emailMobileIndicator, [1]=referenceId (DISCARD!), [2]=name...
-                offset = 1;
+            // V2/V3/V4/V5 start with "V2"/"V3"/"V4"/"V5"; V1 starts directly with email/mobile indicator ("0"-"3").
+            List<String> fields = splitByDelimiter(signedData, (byte) 0xFF, 22);
+            // Skip any unexpected leading empty tokens before detecting header
+            int base = 0;
+            while (base < fields.size() && base < 3 && fields.get(base).isEmpty()) {
+                base++;
             }
+            String first = base < fields.size() ? fields.get(base) : "";
+            int offset;
+            if (first.matches("(?i)^V\\d+$")) {
+                // V2/V3/V4 header: [base]=version, [base+1]=emailMobileIndicator, [base+2]=referenceId (DISCARD!), [base+3]=name...
+                offset = base + 2;
+            } else {
+                // V1 header: [base]=emailMobileIndicator, [base+1]=referenceId (DISCARD!), [base+2]=name...
+                offset = base + 1;
+            }
+
+            // Fallback offset check: if expected name/gender slot doesn't look right, locate gender ("M"/"F"/"T")
+            String probeGender = normalizeGender(fieldAt(fields, offset + 3));
+            if (fieldAt(fields, offset + 1).isEmpty() || probeGender.isEmpty()) {
+                for (int gi = 3; gi <= Math.min(8, fields.size() - 1); gi++) {
+                    String g = fieldAt(fields, gi).toUpperCase();
+                    if ("M".equals(g) || "F".equals(g) || "T".equals(g) || "MALE".equals(g) || "FEMALE".equals(g)) {
+                        String candName = fieldAt(fields, gi - 2);
+                        String candDob = fieldAt(fields, gi - 1);
+                        if (!candName.isEmpty() && (!candDob.isEmpty())) {
+                            offset = gi - 3;
+                            break;
+                        }
+                    }
+                }
+            }
+
             // fields.get(offset) is Reference ID / last-4 Aadhaar digits -> intentionally DISCARDED!
             String name = fieldAt(fields, offset + 1);
             String dobRaw = fieldAt(fields, offset + 2);
@@ -204,7 +226,21 @@ public class AadhaarSecureQrDecoder {
 
             String[] parts = AadhaarExtractedData.splitName(name);
             ParsedDob dob = parseDob(dobRaw);
+            String normGender = normalizeGender(genderRaw);
             String address = joinAddress(house, street, landmark, location, vtc, postOffice, subDistrict, district, state, pincode);
+
+            // Log non-PII diagnostic metadata only
+            log.info("Aadhaar Secure QR parsed: version={}, decompressedBytes={}, fieldCount={}, hasName={}, hasDob={}, hasGender={}, hasAddress={}, status={}",
+                    first.matches("(?i)^V\\d+$") ? first : "V1",
+                    decompressed.length, fields.size(),
+                    !name.isEmpty(), dob.isoDate != null || dob.year != null,
+                    !normGender.isEmpty(), !address.isEmpty(), verificationStatus);
+
+            if (name.isEmpty() && dob.isoDate == null && dob.year == null && normGender.isEmpty() && address.isEmpty()) {
+                throw new IllegalArgumentException(
+                        "Aadhaar QR was decoded (fields=" + fields.size() + "), but no demographic fields could be read. Please retry or enter details manually."
+                );
+            }
 
             return AadhaarExtractedData.builder()
                     .fullName(cleanText(name))
@@ -212,7 +248,7 @@ public class AadhaarSecureQrDecoder {
                     .lastName(parts[1])
                     .dateOfBirth(dob.isoDate)
                     .yearOfBirth(dob.year)
-                    .gender(normalizeGender(genderRaw))
+                    .gender(normGender)
                     .guardianName(cleanGuardian(careOf))
                     .address(address)
                     .verificationStatus(verificationStatus)
