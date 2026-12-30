@@ -27,4 +27,5 @@ public class DiagnosisRequest {
     private String bloodPressure;
     private String weight;
     private String investigations;
+    private String quickPicksJson;
 }

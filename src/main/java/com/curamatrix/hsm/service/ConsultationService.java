@@ -162,6 +162,7 @@ public class ConsultationService {
             diagnosis.setBloodPressure(request.getBloodPressure());
             diagnosis.setWeight(request.getWeight());
             diagnosis.setInvestigations(request.getInvestigations());
+            diagnosis.setQuickPicksJson(request.getQuickPicksJson());
             if (wasCompletedBefore) {
                 diagnosis.setAmended(true);
                 diagnosis.setAmendedAt(LocalDateTime.now());
@@ -190,6 +191,7 @@ public class ConsultationService {
                     .bloodPressure(request.getBloodPressure())
                     .weight(request.getWeight())
                     .investigations(request.getInvestigations())
+                    .quickPicksJson(request.getQuickPicksJson())
                     .build();
         }
         diagnosis = diagnosisRepository.save(diagnosis);
@@ -367,6 +369,7 @@ public class ConsultationService {
                 .weight(diagnosis.getWeight())
                 .symptoms(diagnosis.getSymptoms())
                 .investigations(diagnosis.getInvestigations())
+                .quickPicksJson(diagnosis.getQuickPicksJson())
                 .diagnosis(diagnosis.getDiagnosis())
                 .clinicalNotes(diagnosis.getClinicalNotes())
                 .severity(diagnosis.getSeverity())
@@ -433,16 +436,22 @@ public class ConsultationService {
                     });
         }
 
-        // Batch-load today's appointments for this tenant in 1 query (prevents N+1 & enforces tenant isolation)
-        java.util.Map<Long, List<Appointment>> todayApptsByPatient = appointmentRepository
-                .findAllByDateAndTenant(LocalDate.now(), tenantId)
-                .stream()
+        // Batch-load today's appointments AND all active/waiting appointments from earlier dates
+        // so waiting patients from previous days are never hidden or mislabeled as "Past Visit".
+        LocalDate today = LocalDate.now();
+        Map<Long, Appointment> mergedById = new java.util.LinkedHashMap<>();
+        appointmentRepository.findActiveByTenantUpToDate(today, tenantId)
+                .forEach(a -> mergedById.put(a.getId(), a));
+        appointmentRepository.findAllByDateAndTenant(today, tenantId)
+                .forEach(a -> mergedById.putIfAbsent(a.getId(), a));
+
+        java.util.Map<Long, List<Appointment>> activeAndTodayByPatient = mergedById.values().stream()
                 .filter(a -> a.getPatient() != null)
                 .collect(Collectors.groupingBy(a -> a.getPatient().getId()));
 
         return patients.stream()
                 .map(p -> {
-                    PatientResponse resp = mapToPatientResponse(p, todayApptsByPatient.get(p.getId()), doctorId);
+                    PatientResponse resp = mapToPatientResponse(p, activeAndTodayByPatient.get(p.getId()), doctorId);
                     resp.setLastVisitDate(lastVisitMap.get(p.getId()));
                     return resp;
                 })
@@ -531,6 +540,7 @@ public class ConsultationService {
                 .bloodPressure(diagnosis.getBloodPressure())
                 .weight(diagnosis.getWeight())
                 .investigations(diagnosis.getInvestigations())
+                .quickPicksJson(diagnosis.getQuickPicksJson())
                 .prescriptions(diagnosis.getPrescriptions().stream()
                         .map(this::mapToPrescriptionResponse)
                         .collect(Collectors.toList()))
@@ -596,13 +606,14 @@ public class ConsultationService {
                 .build();
 
         if (todayAppts != null && !todayAppts.isEmpty()) {
-            todayAppts.stream()
+            java.util.Optional<Appointment> activeOpt = todayAppts.stream()
                     .filter(a -> a.getStatus() == AppointmentStatus.IN_PROGRESS ||
                             a.getStatus() == AppointmentStatus.RECALLED ||
                             a.getStatus() == AppointmentStatus.CHECKED_IN ||
+                            a.getStatus() == AppointmentStatus.ON_HOLD ||
                             a.getStatus() == AppointmentStatus.BOOKED)
                     .sorted((a1, a2) -> {
-                        // Prefer the logged-in doctor's appointment first, then highest active status priority
+                        // Prefer logged-in doctor first, then highest active status priority, then newest date
                         boolean own1 = preferredDoctorId != null && a1.getDoctor() != null
                                 && preferredDoctorId.equals(a1.getDoctor().getId());
                         boolean own2 = preferredDoctorId != null && a2.getDoctor() != null
@@ -612,28 +623,69 @@ public class ConsultationService {
                         }
                         int p1 = a1.getStatus() == AppointmentStatus.IN_PROGRESS ? 0
                                 : a1.getStatus() == AppointmentStatus.RECALLED ? 1
-                                        : a1.getStatus() == AppointmentStatus.CHECKED_IN ? 2 : 3;
+                                        : a1.getStatus() == AppointmentStatus.CHECKED_IN ? 2
+                                                : a1.getStatus() == AppointmentStatus.ON_HOLD ? 3 : 4;
                         int p2 = a2.getStatus() == AppointmentStatus.IN_PROGRESS ? 0
                                 : a2.getStatus() == AppointmentStatus.RECALLED ? 1
-                                        : a2.getStatus() == AppointmentStatus.CHECKED_IN ? 2 : 3;
-                        return Integer.compare(p1, p2);
+                                        : a2.getStatus() == AppointmentStatus.CHECKED_IN ? 2
+                                                : a2.getStatus() == AppointmentStatus.ON_HOLD ? 3 : 4;
+                        if (p1 != p2) {
+                            return Integer.compare(p1, p2);
+                        }
+                        LocalDate d1 = a1.getAppointmentDate();
+                        LocalDate d2 = a2.getAppointmentDate();
+                        if (d1 != null && d2 != null && !d1.equals(d2)) {
+                            return d2.compareTo(d1);
+                        }
+                        return Long.compare(a2.getId() != null ? a2.getId() : 0L, a1.getId() != null ? a1.getId() : 0L);
                     })
-                    .findFirst()
-                    .ifPresent(appt -> {
-                        resp.setActiveAppointmentId(appt.getId());
-                        resp.setActiveAppointmentStatus(appt.getStatus().name());
-                        resp.setActiveTokenNumber(appt.getTokenNumber());
-                        if (appt.getDoctor() != null) {
-                            resp.setActiveAppointmentDoctorId(appt.getDoctor().getId());
-                            resp.setActiveAppointmentDoctorName(appt.getDoctor().getUser().getFullName());
-                        }
-                        if (appt.getStatus() == AppointmentStatus.IN_PROGRESS
-                                || appt.getStatus() == AppointmentStatus.RECALLED
-                                || appt.getStatus() == AppointmentStatus.CHECKED_IN) {
-                            resp.setCheckedIn(true);
-                            resp.setCheckedOut(false);
-                        }
-                    });
+                    .findFirst();
+
+            if (activeOpt.isPresent()) {
+                Appointment appt = activeOpt.get();
+                resp.setActiveAppointmentId(appt.getId());
+                resp.setActiveAppointmentStatus(appt.getStatus().name());
+                resp.setActiveAppointmentDate(appt.getAppointmentDate());
+                resp.setActiveTokenNumber(appt.getTokenNumber());
+                if (appt.getDoctor() != null && appt.getDoctor().getUser() != null) {
+                    resp.setActiveAppointmentDoctorId(appt.getDoctor().getId());
+                    resp.setActiveAppointmentDoctorName(appt.getDoctor().getUser().getFullName());
+                }
+                if (appt.getStatus() == AppointmentStatus.IN_PROGRESS
+                        || appt.getStatus() == AppointmentStatus.RECALLED
+                        || appt.getStatus() == AppointmentStatus.CHECKED_IN
+                        || appt.getStatus() == AppointmentStatus.ON_HOLD) {
+                    resp.setCheckedIn(true);
+                    resp.setCheckedOut(false);
+                } else if (appt.getStatus() == AppointmentStatus.BOOKED) {
+                    resp.setCheckedOut(false);
+                }
+            } else {
+                // No active appointment — expose today's latest terminal status (COMPLETED / NO_SHOW / CANCELLED)
+                // so the UI renders the real status instead of stale patient-level flags.
+                todayAppts.stream()
+                        .sorted((a1, a2) -> {
+                            boolean own1 = preferredDoctorId != null && a1.getDoctor() != null
+                                    && preferredDoctorId.equals(a1.getDoctor().getId());
+                            boolean own2 = preferredDoctorId != null && a2.getDoctor() != null
+                                    && preferredDoctorId.equals(a2.getDoctor().getId());
+                            if (own1 != own2) {
+                                return own1 ? -1 : 1;
+                            }
+                            return Long.compare(a2.getId() != null ? a2.getId() : 0L, a1.getId() != null ? a1.getId() : 0L);
+                        })
+                        .findFirst()
+                        .ifPresent(appt -> {
+                            resp.setActiveAppointmentId(appt.getId());
+                            resp.setActiveAppointmentStatus(appt.getStatus() != null ? appt.getStatus().name() : null);
+                            resp.setActiveAppointmentDate(appt.getAppointmentDate());
+                            resp.setActiveTokenNumber(appt.getTokenNumber());
+                            if (appt.getDoctor() != null && appt.getDoctor().getUser() != null) {
+                                resp.setActiveAppointmentDoctorId(appt.getDoctor().getId());
+                                resp.setActiveAppointmentDoctorName(appt.getDoctor().getUser().getFullName());
+                            }
+                        });
+            }
         }
 
         return resp;

@@ -48,6 +48,7 @@ public class PrintPreviewResponse {
     private String weight;
     private String symptoms;
     private String investigations;
+    private String quickPicksJson;
     private String diagnosis;
     private String clinicalNotes;
     private Severity severity;

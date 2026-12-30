@@ -26,6 +26,8 @@ public class ConsultationSubmitRequest {
     private String weight;
     private String investigations;
 
+    private String quickPicksJson;
+
     private String amendmentReason;
 
     @Valid

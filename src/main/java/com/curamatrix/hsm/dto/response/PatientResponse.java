@@ -38,6 +38,7 @@ public class PatientResponse {
     private String activeAppointmentDoctorName;
     private Integer activeTokenNumber;
     private String activeAppointmentStatus;
+    private LocalDate activeAppointmentDate;
     private Boolean casePaperValid;
     private String casePaperExpiresAt;
     private String insuranceProvider;

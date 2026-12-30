@@ -6,10 +6,24 @@ import lombok.Data;
 @Data
 public class DoctorMedicinePresetRequest {
 
+    /**
+     * Quick Pick type: MEDICINE (default for backward compat), EXERCISE, YOUTUBE_VIDEO,
+     * PATIENT_INSTRUCTION, FOLLOWUP_CARE_PLAN, or CUSTOM.
+     */
+    @Size(max = 40, message = "Item type must not exceed 40 characters")
+    private String itemType;
+
+    @Size(max = 100, message = "Category must not exceed 100 characters")
+    private String category;
+
+    /** PRIVATE (default) or HOSPITAL (shared across tenant). */
+    @Size(max = 20, message = "Visibility must be PRIVATE or HOSPITAL")
+    private String visibility;
+
     private Long medicineId;
 
-    @NotBlank(message = "Medicine name is required")
-    @Size(min = 2, max = 250, message = "Medicine name must be between 2 and 250 characters")
+    @NotBlank(message = "Item name is required")
+    @Size(min = 2, max = 250, message = "Item name must be between 2 and 250 characters")
     private String medicineName;
 
     @Size(max = 100, message = "Strength must not exceed 100 characters")
@@ -17,6 +31,9 @@ public class DoctorMedicinePresetRequest {
 
     @Size(max = 60, message = "Form must not exceed 60 characters")
     private String medicineForm;
+
+    @Size(max = 60, message = "Route must not exceed 60 characters")
+    private String route;
 
     @DecimalMin(value = "0.0", message = "Morning dose cannot be negative")
     @DecimalMax(value = "100.0", message = "Morning dose is too large")
@@ -39,8 +56,15 @@ public class DoctorMedicinePresetRequest {
 
     private Boolean sos;
 
-    @Size(max = 1000, message = "Instructions must not exceed 1000 characters")
+    @Size(max = 4000, message = "Description must not exceed 4000 characters")
+    private String description;
+
+    @Size(max = 4000, message = "Instructions must not exceed 4000 characters")
     private String instructions;
+
+    /** Flexible JSON object holding type-specific and custom doctor-defined fields. */
+    @Size(max = 16000, message = "Details payload is too large")
+    private String detailsJson;
 
     private Boolean pinned;
 

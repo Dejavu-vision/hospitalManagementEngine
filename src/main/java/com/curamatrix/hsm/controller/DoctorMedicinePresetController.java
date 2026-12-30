@@ -19,39 +19,59 @@ import java.util.List;
 @RequestMapping("/api/doctor/medicine-presets")
 @RequiredArgsConstructor
 @PreAuthorize("hasAnyRole('DOCTOR', 'ADMIN', 'SUPER_ADMIN')")
-@Tag(name = "Doctor Medicine Bookmarks", description = "Personal quick-access medicine bookmarks and default dosage presets per doctor")
+@Tag(name = "Doctor Quick Picks & Medicine Bookmarks", description = "Unified reusable Quick Picks (Medicines, Exercises, YouTube Videos, Patient Instructions, Care Plans, Custom) with private and hospital-shared visibility")
 public class DoctorMedicinePresetController {
 
     private final DoctorMedicinePresetService presetService;
 
     @GetMapping
-    @Operation(summary = "List my saved medicine bookmarks & default dosages")
-    public ResponseEntity<List<DoctorMedicinePresetResponse>> list(Authentication auth) {
-        return ResponseEntity.ok(presetService.listForDoctor(auth.getName()));
+    @Operation(summary = "List visible Quick Picks (doctor-private + hospital-shared) with optional filters")
+    public ResponseEntity<List<DoctorMedicinePresetResponse>> list(
+            Authentication auth,
+            @RequestParam(required = false) String type,
+            @RequestParam(required = false) String scope,
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false, defaultValue = "false") boolean pinnedOnly) {
+        return ResponseEntity.ok(presetService.listForDoctor(auth.getName(), type, scope, category, q, pinnedOnly));
     }
 
     @PostMapping
-    @Operation(summary = "Save or update a bookmarked medicine with default dosage, timing, days, and instructions")
-    public ResponseEntity<DoctorMedicinePresetResponse> save(
+    @Operation(summary = "Save or update a Quick Pick item (medicine bookmark, exercise, video, instruction, care plan, or custom)")
+    public ResponseEntity<?> save(
             Authentication auth,
             @Valid @RequestBody DoctorMedicinePresetRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(presetService.upsertForDoctor(auth.getName(), request));
+        try {
+            return ResponseEntity.status(HttpStatus.CREATED)
+                    .body(presetService.upsertForDoctor(auth.getName(), request));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(java.util.Map.of("message", e.getMessage()));
+        }
     }
 
     @PutMapping("/{id}")
-    @Operation(summary = "Update an existing medicine bookmark")
-    public ResponseEntity<DoctorMedicinePresetResponse> update(
+    @Operation(summary = "Update an existing Quick Pick item (owner, or admin for hospital-shared items)")
+    public ResponseEntity<?> update(
             Authentication auth,
             @PathVariable Long id,
             @Valid @RequestBody DoctorMedicinePresetRequest request) {
-        return ResponseEntity.ok(presetService.updateForDoctor(auth.getName(), id, request));
+        try {
+            return ResponseEntity.ok(presetService.updateForDoctor(auth.getName(), id, request));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(java.util.Map.of("message", e.getMessage()));
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(java.util.Map.of("message", e.getMessage()));
+        }
     }
 
     @DeleteMapping("/{id}")
-    @Operation(summary = "Delete a saved medicine bookmark")
-    public ResponseEntity<Void> delete(Authentication auth, @PathVariable Long id) {
-        presetService.deleteForDoctor(auth.getName(), id);
-        return ResponseEntity.noContent().build();
+    @Operation(summary = "Delete a Quick Pick item (owner, or admin for hospital-shared items)")
+    public ResponseEntity<?> delete(Authentication auth, @PathVariable Long id) {
+        try {
+            presetService.deleteForDoctor(auth.getName(), id);
+            return ResponseEntity.noContent().build();
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(java.util.Map.of("message", e.getMessage()));
+        }
     }
 }

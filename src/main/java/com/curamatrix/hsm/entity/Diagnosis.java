@@ -58,6 +58,14 @@ public class Diagnosis extends TenantAwareEntity {
     @Column(name = "investigations", columnDefinition = "TEXT")
     private String investigations;
 
+    /**
+     * Flexible JSON array of selected Quick Picks (Exercises, YouTube Videos, Patient Instructions,
+     * Follow-up/Care Plans, Custom Items) attached to this consultation for persistence,
+     * amendment reload, summary display, and patient printouts.
+     */
+    @Column(name = "quick_picks_json", columnDefinition = "TEXT")
+    private String quickPicksJson;
+
     @OneToMany(mappedBy = "diagnosis", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     private List<Prescription> prescriptions = new ArrayList<>();

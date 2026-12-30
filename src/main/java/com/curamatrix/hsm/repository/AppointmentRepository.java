@@ -240,6 +240,18 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long>,
            "JOIN FETCH a.doctor d " +
            "JOIN FETCH d.user " +
            "LEFT JOIN FETCH d.department " +
+           "WHERE a.tenantId = :tenantId " +
+           "AND a.appointmentDate <= :upToDate " +
+           "AND a.status IN ('BOOKED', 'CHECKED_IN', 'IN_PROGRESS', 'ON_HOLD', 'RECALLED') " +
+           "ORDER BY a.appointmentDate ASC, a.doctor.id, a.tokenNumber, a.appointmentTime")
+    List<Appointment> findActiveByTenantUpToDate(@Param("upToDate") LocalDate upToDate,
+                                                 @Param("tenantId") Long tenantId);
+
+    @Query("SELECT a FROM Appointment a " +
+           "JOIN FETCH a.patient " +
+           "JOIN FETCH a.doctor d " +
+           "JOIN FETCH d.user " +
+           "LEFT JOIN FETCH d.department " +
            "WHERE a.appointmentDate >= :fromDate AND a.appointmentDate <= :toDate AND a.tenantId = :tenantId " +
            "ORDER BY a.doctor.id, a.tokenNumber, a.appointmentTime")
     List<Appointment> findAllByDateRangeAndTenant(@Param("fromDate") LocalDate fromDate,

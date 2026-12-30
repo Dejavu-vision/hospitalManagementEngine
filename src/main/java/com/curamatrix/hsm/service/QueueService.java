@@ -153,11 +153,20 @@ public class QueueService {
         LocalDate effectiveFrom = fromDate != null ? fromDate : today;
         LocalDate effectiveTo = toDate != null ? toDate : today;
 
-        // All today's appointments (all statuses — for stats and recent activity)
-        // Deduplicate duplicate appointments for the same patient with the same doctor on the same date
-        List<Appointment> rawToday = ((fromDate != null || toDate != null)
-                ? appointmentRepository.findAllByDateRangeAndTenant(effectiveFrom, effectiveTo, tenantId)
-                : appointmentRepository.findAllByDateAndTenant(today, tenantId));
+        // Default load (no explicit date range): show all today's appointments PLUS all active/waiting
+        // appointments carried over from earlier dates so no waiting patient is ever hidden on load.
+        // When the user selects an explicit date range, honor that exact date range.
+        List<Appointment> rawToday;
+        if (fromDate != null || toDate != null) {
+            rawToday = appointmentRepository.findAllByDateRangeAndTenant(effectiveFrom, effectiveTo, tenantId);
+        } else {
+            Map<Long, Appointment> merged = new LinkedHashMap<>();
+            appointmentRepository.findActiveByTenantUpToDate(today, tenantId)
+                    .forEach(a -> merged.put(a.getId(), a));
+            appointmentRepository.findAllByDateAndTenant(today, tenantId)
+                    .forEach(a -> merged.putIfAbsent(a.getId(), a));
+            rawToday = new ArrayList<>(merged.values());
+        }
         List<Appointment> allToday = deduplicateAppointments(rawToday);
 
         // Active only (BOOKED, CHECKED_IN, IN_PROGRESS, ON_HOLD, RECALLED) — for queue logic

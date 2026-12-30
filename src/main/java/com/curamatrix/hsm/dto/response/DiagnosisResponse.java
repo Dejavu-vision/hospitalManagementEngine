@@ -30,6 +30,7 @@ public class DiagnosisResponse {
     private String bloodPressure;
     private String weight;
     private String investigations;
+    private String quickPicksJson;
     private List<PrescriptionResponse> prescriptions;
     private Boolean amended;
     private LocalDateTime amendedAt;
